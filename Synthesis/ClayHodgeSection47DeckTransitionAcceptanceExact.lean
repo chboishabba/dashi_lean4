@@ -1,0 +1,9 @@
+import Synthesis.MillenniumHodgeDicksonOriginalDeckTransitionCocycleExact
+import Synthesis.MillenniumHodgeDicksonConeChartEqualityExact
+import Synthesis.MillenniumHodgeDicksonOriginalTwoLiftSaturationIndependenceExact
+
+#print axioms DASHI.Hodge.DicksonCoupled.original_root_transition_reconstruct
+#print axioms DASHI.Hodge.DicksonCoupled.original_root_transition_identity
+#print axioms DASHI.Hodge.DicksonCoupled.original_root_transition_cocycle
+#print axioms DASHI.Hodge.DicksonCoupled.chart_cross_numerator_equality
+#print axioms DASHI.Hodge.DicksonCoupled.original_two_denominator_lifts_all_power_consistency

@@ -98,5 +98,40 @@ theorem sourceMoment_defect_positive (μ : Measure Ω)
       intro t ht
       exact ne_of_gt ht)))
 
+/-- Consume the strict measure geometry with the original all-degree
+sign propagation, retaining the identical moment integral. -/
+theorem sourceMoment_all_higher_positive (μ : Measure Ω)
+    (x f : Ω → ℝ) (a b : ℝ)
+    (ha : 0 < a) (hb : 0 < b)
+    (hx : ∀ᵐ t ∂μ, 0 ≤ x t)
+    (hs : ∀ᵐ t ∂μ, 0 ≤ f t * (x t-a) * (x t-b))
+    (hpos : μ {t | 0 < f t * (x t-a) * (x t-b)} ≠ 0)
+    (hi : ∀ j : ℕ, Integrable (fun t => f t * (x t)^j) μ)
+    (hzero : sourceMoment μ x f 0 = 0)
+    (hfirst : 0 ≤ sourceMoment μ x f 1) :
+    ∀ n : ℕ, 0 < sourceMoment μ x f (n+2) := by
+  apply original_two_crossing_all_higher_moments_positive a b
+    (sourceMoment μ x f) ha hb hzero hfirst
+  intro n
+  exact sourceMoment_defect_positive μ x f a b ha hb hx hs hpos hi n
+
+/-- A second-moment zero cannot coexist with the supplied strict
+crossing geometry and nonnegative first moment. No L-jet identity
+is inferred from this conditional measure theorem. -/
+theorem sourceMoment_second_zero_obstruction (μ : Measure Ω)
+    (x f : Ω → ℝ) (a b : ℝ)
+    (ha : 0 < a) (hb : 0 < b)
+    (hx : ∀ᵐ t ∂μ, 0 ≤ x t)
+    (hs : ∀ᵐ t ∂μ, 0 ≤ f t * (x t-a) * (x t-b))
+    (hpos : μ {t | 0 < f t * (x t-a) * (x t-b)} ≠ 0)
+    (hi : ∀ j : ℕ, Integrable (fun t => f t * (x t)^j) μ)
+    (hzero : sourceMoment μ x f 0 = 0)
+    (hsecond : sourceMoment μ x f 2 = 0) :
+    sourceMoment μ x f 1 < 0 := by
+  by_contra hn
+  have hp := sourceMoment_all_higher_positive μ x f a b ha hb hx hs
+    hpos hi hzero (le_of_not_gt hn) 0
+  simpa [hsecond] using hp
+
 end
 end DASHI.BSD.SignedCrossing

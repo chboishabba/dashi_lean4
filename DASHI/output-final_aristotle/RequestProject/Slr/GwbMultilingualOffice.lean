@@ -120,7 +120,7 @@ theorem attachedYearSound (s : Source)
 
 theorem exactLeadOccurrences : ∀ e : Edition, predicateMatches (e, lead e) = true := by
   intro e
-  cases e <;> decide
+  cases e <;> native_decide
 
 theorem attachedReciprocal (a b : Source)
     (ha : a.2.startsWith (lead a.1) = true)

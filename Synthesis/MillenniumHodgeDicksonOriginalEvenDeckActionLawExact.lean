@@ -61,7 +61,7 @@ theorem original_even_deck_self_inverse (e : EvenDeck F) :
     originalEvenDeckMul e e = originalEvenDeckOne := by
   apply Subtype.ext
   funext i
-  exact e.2.1 i
+  simpa [pow_two] using e.2.1 i
 
 /-- True identity of the ORIGINAL even-sign action on the
 genuine coupled root fibre, verified in signed derivatives. -/

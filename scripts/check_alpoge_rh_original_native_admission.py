@@ -41,8 +41,10 @@ def native_lean_version_is_pinned(output: str) -> bool:
     A substring match would admit 4.33.10 or 4.33.1.1.
     The check is strict across numeric and dotted version suffixes.
     """
-    pinned = re.escape(REQUIRED_VERSION.removeprefix("v"))
-    return re.search(r"(?<![0-9.])" + pinned + r"(?![0-9.])", output) is not None
+    # The release is the version field of the *Lean executable*.
+    # Never accept an incidental string in an error or help banner.
+    match = re.search(r"(?m)^Lean \\(version ([0-9]+\\.[0-9]+\\.[0-9]+)(?:,|\\s|\\))", output)
+    return match is not None and match.group(1) == REQUIRED_VERSION.removeprefix("v")
 
 
 

@@ -1,0 +1,3 @@
+import Synthesis.NavierStokesOriginalJointModalPressureWitnessExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_periodic_joint_modal_pressure_witness

@@ -1,5 +1,9 @@
-import Synthesis.MillenniumHodgeDicksonOriginalDistinctChartRatioExact
+import Synthesis.MillenniumHodgeDicksonOriginalOverlapLocalizationExact
 
 #print axioms DASHI.Hodge.DicksonCoupled.originalChartRatio_cocycle
 #print axioms DASHI.Hodge.DicksonCoupled.originalChartRatio_inverse
 #print axioms DASHI.Hodge.DicksonCoupled.original_chart_cross_field_transport
+
+#print axioms DASHI.Hodge.DicksonCoupled.original_unit_chart_numerator_transport
+#print axioms DASHI.Hodge.DicksonCoupled.originalTripleOverlap_cocycle
+#print axioms DASHI.Hodge.DicksonCoupled.originalDoubleOverlap_units

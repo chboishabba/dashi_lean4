@@ -1,0 +1,5 @@
+import Synthesis.MillenniumBSDNumberFieldSelmerShaOriginalWeldExact
+
+#print axioms BSDCohomology.numberField_globalKummer_mem_selmer
+#print axioms BSDCohomology.numberField_selmerToSha_surjective
+#print axioms BSDCohomology.numberField_selmerToSha_kernel

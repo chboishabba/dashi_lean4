@@ -43,7 +43,7 @@ def native_lean_version_is_pinned(output: str) -> bool:
     """
     # The release is the version field of the *Lean executable*.
     # Never accept an incidental string in an error or help banner.
-    match = re.search(r"(?m)^Lean \\(version ([0-9]+\\.[0-9]+\\.[0-9]+)(?:,|\\s|\\))", output)
+    match = re.search(r"(?m)^Lean \(version ([0-9]+\.[0-9]+\.[0-9]+)(?:,|\s|\))", output)
     return match is not None and match.group(1) == REQUIRED_VERSION.removeprefix("v")
 
 

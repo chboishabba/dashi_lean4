@@ -1,7 +1,7 @@
 import RequestProject.Slr.GwbExactEntityOffice
 open Lean
 open Wikidata.Slr.GwbExactEntityOffice
-open Wikidata.Slr.GwbArticleSystemSoundness
+open Wikidata.Slr.GwbArticleSystem
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -9,7 +9,7 @@ def main (args : List String) : IO UInt32 := do
     let some rev := revision.toNat? | return 2
     let raw ← IO.FS.readFile path
     let .ok entity := Json.parse raw | return 3
-    if entityRevision entity "Q207" != some rev then return 3
+    if Wikidata.Slr.GwbArticleSystem.entityRevision entity "Q207" != some rev then return 3
     let result ← IO.Process.output { cmd := "sha256sum", args := #[path] }
     if result.exitCode != 0 then return 3
     let sha := (result.stdout.splitOn " ").head!

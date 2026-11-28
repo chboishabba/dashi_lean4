@@ -50,6 +50,24 @@ class ExactOriginalSourceAdmissionFailClosed(unittest.TestCase):
         self.assertIn("#print axioms _root_.riemannHypothesis",source)
         self.assertIn("exactly one original-witness axiom report required",source)
 
+    def test_actual_lean_version_text_is_accepted(self):
+        checker=load()
+        self.assertTrue(checker.native_lean_version_is_pinned(
+            "Lean (version 4.33.1, x86_64-unknown-linux-gnu, commit abcdef)"))
+
+    def test_similar_versions_are_rejected(self):
+        checker=load()
+        for version in ("4.33.10", "4.33.1.1", "4.33.11",
+                        "4.32.1", "4.33.0", "4.34.1"):
+            with self.subTest(version=version):
+                self.assertFalse(checker.native_lean_version_is_pinned(
+                    "Lean (version "+version+", x86_64-unknown-linux-gnu)"))
+
+    def test_incidental_prefixed_versions_rejected(self):
+        checker=load()
+        self.assertFalse(checker.native_lean_version_is_pinned(
+            "Lean (version 4.33.10, release code 4.33.1.1)"))
+
     def test_cannot_override_compiler_version(self):
         module=load()
         self.assertEqual(module.REQUIRED_VERSION,"v4.33.1")

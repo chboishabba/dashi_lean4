@@ -1,0 +1,51 @@
+import Synthesis.MillenniumBSDOriginalSignedMellinMomentOrientationWeldExact
+import Synthesis.MillenniumBSDOriginalTwoCrossingAllDegreeSignPropagationExact
+
+/-! Integrate the exact signed polynomial against a real signed density,
+on a measure space with the actual crossing coordinate. Integrability
+and strict positive measure are explicit analytic hypotheses, not
+claims about the selected modular L-function. -/
+namespace DASHI.BSD.SignedCrossing
+open MeasureTheory
+noncomputable section
+variable {Ω : Type*} [MeasurableSpace Ω]
+
+def sourceMoment (μ : Measure Ω) (x f : Ω → ℝ) (n : ℕ) : ℝ :=
+  ∫ t, f t * (x t)^n ∂μ
+
+theorem sourceMoment_defect_integral (μ : Measure Ω)
+    (x f : Ω → ℝ) (a b : ℝ) (n : ℕ)
+    (hi : ∀ j : ℕ, Integrable (fun t => f t * (x t)^j) μ) :
+    originalCrossingMomentDefect a b (sourceMoment μ x f) n =
+      ∫ t, f t * signedPolynomial a b (x t) n ∂μ := by
+  have h0 := hi 0
+  have h1 := (hi (n+1)).const_mul (h a b (n+1))
+  have h2 := (hi (n+2)).const_mul (h a b n)
+  have h3 := h0.const_mul ((a*b)^(n+1))
+  have he : (fun t => f t * signedPolynomial a b (x t) n) =
+      (fun t => h a b n * (f t * (x t)^(n+2)) -
+        h a b (n+1) * (f t * (x t)^(n+1)) +
+        (a*b)^(n+1) * (f t * (x t)^0)) := by
+    funext t
+    unfold signedPolynomial
+    simp only [pow_zero, mul_one]
+    ring
+  rw [he, integral_add (h2.sub h1) h3, integral_sub h2 h1]
+  simp only [integral_const_mul, originalCrossingMomentDefect, sourceMoment]
+
+theorem sourceMoment_defect_nonnegative (μ : Measure Ω)
+    (x f : Ω → ℝ) (a b : ℝ)
+    (ha : 0 < a) (hb : 0 < b)
+    (hx : ∀ᵐ t ∂μ, 0 ≤ x t)
+    (hs : ∀ᵐ t ∂μ, 0 ≤ f t * (x t-a) * (x t-b))
+    (hi : ∀ j : ℕ, Integrable (fun t => f t * (x t)^j) μ)
+    (n : ℕ) :
+    0 ≤ originalCrossingMomentDefect a b (sourceMoment μ x f) n := by
+  rw [sourceMoment_defect_integral μ x f a b n hi]
+  apply integral_nonneg_of_ae
+  filter_upwards [hx, hs] with t hxt hst
+  exact density_times_signedPolynomial_nonneg ha hb hxt
+    (by convert hst using 1 <;> ring) n
+
+end
+end DASHI.BSD.SignedCrossing

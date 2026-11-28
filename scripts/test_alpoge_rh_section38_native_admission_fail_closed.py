@@ -63,6 +63,15 @@ class ExactOriginalSourceAdmissionFailClosed(unittest.TestCase):
                 self.assertFalse(checker.native_lean_version_is_pinned(
                     "Lean (version "+version+", x86_64-unknown-linux-gnu)"))
 
+    def test_version_must_be_from_real_lean_banner(self):
+        checker=load()
+        self.assertFalse(checker.native_lean_version_is_pinned(
+            "error: expected Lean version 4.33.1, got something else"))
+        self.assertFalse(checker.native_lean_version_is_pinned(
+            "Lean (version 4.33.10, note: earlier version 4.33.1)"))
+        self.assertTrue(checker.native_lean_version_is_pinned(
+            "Lean (version 4.33.1, x86_64-unknown-linux-gnu)"))
+
     def test_incidental_prefixed_versions_rejected(self):
         checker=load()
         self.assertFalse(checker.native_lean_version_is_pinned(

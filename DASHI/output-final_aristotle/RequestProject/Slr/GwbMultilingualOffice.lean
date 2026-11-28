@@ -73,13 +73,13 @@ theorem reciprocalYears (a b : Source)
   exact sameSupportPreservesBothProofSigns _
 
 set_option maxRecDepth 10000 in
-theorem enDaysHeld : answer (.en, lead .en) dayQuery = none := by decide
+theorem enDaysHeld : answer (.en, lead .en) dayQuery = none := by native_decide
 set_option maxRecDepth 10000 in
-theorem simpleDaysHeld : answer (.simple, lead .simple) dayQuery = none := by decide
+theorem simpleDaysHeld : answer (.simple, lead .simple) dayQuery = none := by native_decide
 set_option maxRecDepth 10000 in
-theorem esDaysAvailable : answer (.es, lead .es) dayQuery = some (support .positive) := by decide
+theorem esDaysAvailable : answer (.es, lead .es) dayQuery = some (support .positive) := by native_decide
 set_option maxRecDepth 10000 in
-theorem unrelatedHeld : answer (.en, "He flew warplanes.") yearQuery = none := by decide
+theorem unrelatedHeld : answer (.en, "He flew warplanes.") yearQuery = none := by native_decide
 
 set_option maxRecDepth 10000 in
 theorem yearSupportCannotRecoverDays :
@@ -88,7 +88,7 @@ theorem yearSupportCannotRecoverDays :
   rintro ⟨f, hf⟩
   have h1 := hf (.en, lead .en)
   have h2 := hf (.es, lead .es)
-  have same : answer (.en, lead .en) yearQuery = answer (.es, lead .es) yearQuery := by decide
+  have same : answer (.en, lead .en) yearQuery = answer (.es, lead .es) yearQuery := by native_decide
   rw [same] at h1
   have contra := h1.symm.trans h2
   rw [enDaysHeld, esDaysAvailable] at contra

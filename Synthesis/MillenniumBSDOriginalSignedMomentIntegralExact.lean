@@ -47,5 +47,56 @@ theorem sourceMoment_defect_nonnegative (μ : Measure Ω)
   exact density_times_signedPolynomial_nonneg ha hb hxt
     (by convert hst using 1 <;> ring) n
 
+/-- Strictness is supplied by positive measure of the original signed
+crossing geometry, not by a pointwise witness on a null set. -/
+theorem sourceMoment_defect_positive (μ : Measure Ω)
+    (x f : Ω → ℝ) (a b : ℝ)
+    (ha : 0 < a) (hb : 0 < b)
+    (hx : ∀ᵐ t ∂μ, 0 ≤ x t)
+    (hs : ∀ᵐ t ∂μ, 0 ≤ f t * (x t-a) * (x t-b))
+    (hpos : μ {t | 0 < f t * (x t-a) * (x t-b)} ≠ 0)
+    (hi : ∀ j : ℕ, Integrable (fun t => f t * (x t)^j) μ)
+    (n : ℕ) :
+    0 < originalCrossingMomentDefect a b (sourceMoment μ x f) n := by
+  let g : Ω → ℝ := fun t => f t * signedPolynomial a b (x t) n
+  have he : g = (fun t => h a b n * (f t * (x t)^(n+2)) -
+        h a b (n+1) * (f t * (x t)^(n+1)) +
+        (a*b)^(n+1) * (f t * (x t)^0)) := by
+    funext t
+    dsimp [g, signedPolynomial]
+    ring
+  have hg : Integrable g μ := by
+    rw [he]
+    exact (((hi (n+2)).const_mul (h a b n)).sub
+      ((hi (n+1)).const_mul (h a b (n+1)))).add
+      ((hi 0).const_mul ((a*b)^(n+1)))
+  have hgn : 0 ≤ᵐ[μ] g := by
+    filter_upwards [hx, hs] with t ht hst
+    exact density_times_signedPolynomial_nonneg ha hb ht
+      (by convert hst using 1 <;> ring) n
+  have hgp : μ {t | 0 < g t} ≠ 0 := by
+    intro hz
+    have hzero : ∀ᵐ t ∂μ, ¬ 0 < g t := by
+      rw [ae_iff]
+      simpa only [not_not] using hz
+    have hfalse : ∀ᵐ t ∂μ, ¬ 0 < f t * (x t-a) * (x t-b) := by
+      filter_upwards [hx, hzero] with t ht hgt
+      intro hst
+      apply hgt
+      exact density_times_signedPolynomial_pos ha hb ht
+        (by convert hst using 1 <;> ring) n
+    apply hpos
+    rw [ae_iff] at hfalse
+    simpa only [not_not] using hfalse
+  rw [sourceMoment_defect_integral μ x f a b n hi]
+  exact (integral_pos_iff_support_of_nonneg_ae hgn hg).2 (by
+    apply ne_of_gt
+    exact lt_of_le_of_ne (zero_le _) (Ne.symm (by
+      intro hz
+      apply hgp
+      apply measure_mono_null _ hz
+      intro t ht
+      exact ne_of_gt ht)))
+
 end
 end DASHI.BSD.SignedCrossing

@@ -1,0 +1,5 @@
+import Synthesis.MillenniumHodgeDicksonOriginalDistinctChartRatioExact
+
+#print axioms DASHI.Hodge.DicksonCoupled.originalChartRatio_cocycle
+#print axioms DASHI.Hodge.DicksonCoupled.originalChartRatio_inverse
+#print axioms DASHI.Hodge.DicksonCoupled.original_chart_cross_field_transport

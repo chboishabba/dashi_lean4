@@ -11,7 +11,7 @@ Usage with an actual checked-out external original source:
    --external-root /path/to/pinned/external \\
    --main-sha256 <sha256-of-original-Main.lean> \\\n   --expected-git-head <40-hex-original-source-commit> \\
    --tree-manifest /path/to/original-source-sha256.json \\
-   --lean-version v4.33.1 --lake /path/to/lake
+   --lake /path/to/lake
 
 It compares the actual Main bytes to the required hash, checks the
 installed pinned Lean version, runs the actual external Main in its
@@ -34,6 +34,16 @@ import tempfile
 
 WHITELIST = {"propext", "Classical.choice", "Quot.sound"}
 REQUIRED_VERSION = "v4.33.1"
+
+def native_lean_version_is_pinned(output: str) -> bool:
+    """Match actual Lean --version text, not a nonprinted v-prefix.
+
+    A substring match would admit 4.33.10 or 4.33.1.1.
+    The check is strict across numeric and dotted version suffixes.
+    """
+    pinned = re.escape(REQUIRED_VERSION.removeprefix("v"))
+    return re.search(r"(?<![0-9.])" + pinned + r"(?![0-9.])", output) is not None
+
 
 
 def run(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -116,7 +126,7 @@ def main() -> int:
         print("FAIL: pinned native compiler unavailable", e)
         return 2
     print("Compiler version:", v.stdout.strip())
-    if v.returncode or REQUIRED_VERSION not in v.stdout:
+    if v.returncode or not native_lean_version_is_pinned(v.stdout):
         print("FAIL: wrong Lean version")
         return 2
     try:

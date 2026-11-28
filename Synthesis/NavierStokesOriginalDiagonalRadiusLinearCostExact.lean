@@ -36,9 +36,12 @@ theorem original_shell_radius_schedule_monotone
   rw [original_shell_radius_schedule_linear_formula ν Emax hν j,
       original_shell_radius_schedule_linear_formula ν Emax hν (j+1)]
   have hd : 0 < 2*ν := by positivity
-  apply (div_le_div_iff₀ hd hd).2
-  push_cast
-  nlinarith [mul_nonneg hE hd.le]
+  have hnum :
+      Emax * ((j : ℝ)+1) ≤ Emax * (((j+1:ℕ) : ℝ)+1) := by
+    push_cast
+    nlinarith [hE]
+  exact add_le_add_left
+    (div_le_div_of_nonneg_right hnum hd.le) 1
 
 end
 end DASHI.NavierStokes.PhysicalMixed

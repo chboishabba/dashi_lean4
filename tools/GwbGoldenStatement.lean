@@ -14,5 +14,5 @@ run_cmd do
       ("declaration", toJson name.toString),
       ("level_params", toJson (info.levelParams.map Name.toString)),
       ("type_expr_repr", toJson (reprStr info.type))]
-    liftIO (IO.println ("GWB_ELABORATED_THEOREM " ++ result.compress))
+    logInfo m!"GWB_ELABORATED_THEOREM {result.compress}"
   | _ => throwError "expected checked theorem not found"

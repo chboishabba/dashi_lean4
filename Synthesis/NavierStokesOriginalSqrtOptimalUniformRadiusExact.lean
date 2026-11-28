@@ -1,4 +1,4 @@
-import Synthesis.NavierStokesOriginalUniformAllCutoffsHighShellRadiusExact
+import Synthesis.NavierStokesOriginalAllCutoffDiagonalShellPrecisionExact
 
 /-!
 Section44: geometry-forward reverse solve of the ACTUAL original

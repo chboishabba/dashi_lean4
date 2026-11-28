@@ -49,7 +49,8 @@ theorem original_even_deck_actual_root_signed_coordinates
     (actualRootFibreEquiv a y δ
        (originalEvenDeckActsOnActualRoot a y δ e s)).1 =
       (fun i => e.1 i * (actualRootFibreEquiv a y δ s).1 i) := by
-  exact (actualRootFibreEquiv a y δ).apply_symm_apply _ |>.congrArg Subtype.val
+  exact congrArg Subtype.val
+    ((actualRootFibreEquiv a y δ).apply_symm_apply _)
 
 /-- Every other coupled root has a UNIQUE original even-sign deck
 representative relative to a genuine punctured source root.

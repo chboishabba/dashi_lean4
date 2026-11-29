@@ -1,0 +1,7 @@
+import Welds.PNPOriginalCNFSyntaxExhaustiveSATExact
+
+#print axioms PNPOriginalCNFSyntax.decideCNF_correct
+#print axioms PNPOriginalCNFSyntax.decideCNF_unsat
+#print axioms PNPOriginalCNFSyntax.cnf_assignment_count
+#print axioms PNPOriginalCNFSyntax.empty_cnf_eval
+#print axioms PNPOriginalCNFSyntax.empty_clause_eval

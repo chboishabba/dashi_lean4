@@ -1,0 +1,6 @@
+import Synthesis.NavierStokesOriginalAllModeFiniteFourierTestExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_raw_momentum_zero_mode
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_raw_momentum_all_modes
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_raw_momentum_finite_test
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_selected_finite_fourier_test_witness

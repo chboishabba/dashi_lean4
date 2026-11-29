@@ -1,0 +1,5 @@
+import Synthesis.MillenniumHodgeDicksonOriginalBoundaryAnnihilatorExact
+
+#print axioms DASHI.Hodge.DicksonCoupled.original_cone_coordinate_annihilator
+#print axioms DASHI.Hodge.DicksonCoupled.original_cone_h_annihilator
+#print axioms DASHI.Hodge.DicksonCoupled.original_cone_coordinate_cancel_of_regular

@@ -67,7 +67,7 @@ theorem cnf_encoding_length_bound {n : Nat} (φ : CNF n) :
   | nil => simp [sourceBitBudget, cnfLiteralCount]
   | cons c cs ih =>
       simp only [sourceBitBudget, cnfLiteralCount, List.map_cons,
-        List.sum_cons, List.length_cons]
+        List.sum_cons, List.length_cons] at ih ⊢
       have hl (l : Literal n) : l.index.val + 4 ≤ n + 3 := by
         omega
       have hc : (c.map (fun l => l.index.val + 4)).sum ≤

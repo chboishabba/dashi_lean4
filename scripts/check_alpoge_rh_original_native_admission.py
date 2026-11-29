@@ -47,7 +47,7 @@ def native_lean_version_is_pinned(output: str) -> bool:
     if len(lines) != 1:
         return False
     match = re.fullmatch(
-        r"Lean \\(version ([0-9]+\\.[0-9]+\\.[0-9]+)(?:,.*|\\))",
+        r"Lean \\(version ([0-9]+\\.[0-9]+\\.[0-9]+)(?:,.*)?\\)",
         lines[0],
     )
     return match is not None and match.group(1) == REQUIRED_VERSION.removeprefix("v")

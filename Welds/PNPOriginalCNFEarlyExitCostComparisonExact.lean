@@ -28,10 +28,8 @@ theorem evalClauseEarly_value {n : Nat}
   induction c with
   | nil => rfl
   | cons l ls ih =>
-      by_cases h : evalLiteral l x = true
-      · simp [evalClauseEarly, evalClause, h]
-      · have hf : evalLiteral l x = false := Bool.eq_false_iff.mpr h
-        simp [evalClauseEarly, evalClause, hf, ih]
+      cases h : evalLiteral l x <;>
+        simp [evalClauseEarly, evalClause, h, ih]
 
 theorem evalClauseEarly_cost_le {n : Nat}
     (x : Fin n → Bool) (c : Clause n) :
@@ -39,11 +37,10 @@ theorem evalClauseEarly_cost_le {n : Nat}
   induction c with
   | nil => simp [evalClauseEarly]
   | cons l ls ih =>
-      by_cases h : evalLiteral l x = true
+      cases h : evalLiteral l x
       · simp [evalClauseEarly, h]
-      · have hf : evalLiteral l x = false := Bool.eq_false_iff.mpr h
-        simp [evalClauseEarly, hf]
         omega
+      · simp [evalClauseEarly, h]
 
 /-- Successful first literal avoids all later reads on this actual
 run, even when the clause has arbitrary length. -/

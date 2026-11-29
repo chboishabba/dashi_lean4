@@ -46,5 +46,16 @@ theorem coefficient_dictionary :
     ((a : ℚ) = -66) ∧ ((b : ℚ) = 289) := by
   norm_num [a,b]
 
+/-- Two actual integral points on the selected rational curve. Their
+existence alone proves neither independence nor Mordell-Weil rank. -/
+theorem integral_point_zero :
+    (17 : ℤ) ^ 2 = (0 : ℤ) ^ 3 - 66 * 0 + 289 := by
+  norm_num
+
+theorem integral_point_twelve :
+    (35 : ℤ) ^ 2 = (12 : ℤ) ^ 3 - 66 * 12 + 289 := by
+  norm_num
+
+
 end
 end BSDCohomology.SelectedSourceCurve

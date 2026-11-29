@@ -40,7 +40,8 @@ theorem original_pressure_integral_limit_of_modal_error
   have hε : 0 < ε := by dsimp [ε]; positivity
   have hεBT : ε*(B*T) ≤ δ/4 := by
     dsimp [ε]
-    apply (div_mul_le_iff₀ (by positivity : 0 < 4*(B*T+1))).mpr
+    rw [div_mul_eq_mul_div]
+    apply (div_le_iff₀ (by positivity : 0 < 4*(B*T+1))).2
     nlinarith
   have hεδ : 0 < ε*δ/2 := by positivity
   filter_upwards [Metric.tendsto_nhds.mp hsmall (ε*δ/2) hεδ] with n hn
@@ -63,7 +64,6 @@ theorem original_pressure_integral_limit_of_modal_error
   have hediv : (∑' p : Lattice, ∫ t in 0..T,
       phaseMass (U n p t - V p t))/ε < δ/2 :=
     (div_lt_iff₀ hε).mpr (by nlinarith [herr])
-  dsimp [ε] at hεBT
   linarith
 
 /-- Final direct bridge: selected original Galerkin energy+weighted

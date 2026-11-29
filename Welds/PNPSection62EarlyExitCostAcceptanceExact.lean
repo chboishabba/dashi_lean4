@@ -1,0 +1,10 @@
+import Welds.PNPOriginalCNFEarlyExitCostComparisonExact
+
+#print axioms PNPOriginalCNFSyntax.evalClauseEarly_value
+#print axioms PNPOriginalCNFSyntax.evalClauseEarly_cost_le
+#print axioms PNPOriginalCNFSyntax.evalClauseEarly_first_hit
+#print axioms PNPOriginalCNFSyntax.evalCNFEarly_value
+#print axioms PNPOriginalCNFSyntax.evalCNFEarly_cost_le
+#print axioms PNPOriginalCNFSyntax.evalCNFEarly_first_reject
+#print axioms PNPOriginalCNFSyntax.early_full_semantic_agreement
+#print axioms PNPOriginalCNFSyntax.early_le_full_traversal_cost

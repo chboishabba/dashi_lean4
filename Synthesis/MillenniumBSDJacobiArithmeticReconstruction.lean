@@ -1,6 +1,7 @@
 import Synthesis.MillenniumBSDJacobiEta32Reduction
 import Synthesis.MillenniumBSDGlobalCoefficientReconstruction
 import Synthesis.MillenniumBSDCMSplitPrimeCanonicalWitness
+import Synthesis.MillenniumBSDCMInertCharacterSum
 import Mathlib.NumberTheory.ArithmeticFunction.Misc
 import Mathlib.Tactic
 
@@ -92,27 +93,6 @@ def JacobiSplitPrimeAgreement : Prop :=
   ∀ (p : ℕ) (hp : p.Prime) (hmod : p % 4 = 1),
     cmJacobiArithmeticFunction p =
       ((@frobeniusCoefficient p ⟨hp⟩ : ℤ) : ℂ)
-
-theorem jacobi_inertPrimeAgreement_paid
-    {p : ℕ} (hp : p.Prime) (hmod : p % 4 = 3) :
-    cmJacobiArithmeticFunction p =
-      ((@frobeniusCoefficient p ⟨hp⟩ : ℤ) : ℂ) := by
-  have hj : cmJacobiArithmeticFunction p = 0 := by
-    exact cmJacobiArithmeticCoefficient_eq_zero_of_mod_four_ne_one (by omega)
-  letI : Fact p.Prime := ⟨hp⟩
-  have he : frobeniusCoefficient p = 0 :=
-    inert_frobeniusCoefficient_eq_zero hmod
-  rw [hj, he]
-  norm_num
-
-theorem jacobiOddPrimeAgreement_of_split
-    (hsplit : JacobiSplitPrimeAgreement) :
-    JacobiOddPrimeAgreement := by
-  intro p hp hp2
-  rcases (Nat.odd_mod_four_iff.mp
-      (hp.eq_two_or_odd.resolve_left hp2)) with h1 | h3
-  · exact hsplit p hp h1
-  · exact jacobi_inertPrimeAgreement_paid hp h3
 
 theorem cmJacobiOddCoeff_ne_zero_exists_square
     {N : ℕ} (h : cmJacobiOddCoeff N ≠ 0) :
@@ -363,6 +343,27 @@ theorem cmJacobiArithmeticCoefficient_eq_zero_of_mod_four_ne_one
     · rw [cmJacobiEvenCoeff_eq_zero_of_mod_four_ne_zero hj, mul_zero]
   · rw [cmJacobiOddCoeff_eq_zero_of_mod_four_ne_one hi, zero_mul]
 
+theorem jacobi_inertPrimeAgreement_paid
+    {p : ℕ} (hp : p.Prime) (hmod : p % 4 = 3) :
+    cmJacobiArithmeticFunction p =
+      ((@frobeniusCoefficient p ⟨hp⟩ : ℤ) : ℂ) := by
+  have hj : cmJacobiArithmeticFunction p = 0 := by
+    exact cmJacobiArithmeticCoefficient_eq_zero_of_mod_four_ne_one (by omega)
+  letI : Fact p.Prime := ⟨hp⟩
+  have he : frobeniusCoefficient p = 0 :=
+    inert_frobeniusCoefficient_eq_zero hmod
+  rw [hj, he]
+  norm_num
+
+theorem jacobiOddPrimeAgreement_of_split
+    (hsplit : JacobiSplitPrimeAgreement) :
+    JacobiOddPrimeAgreement := by
+  intro p hp hp2
+  rcases (Nat.odd_mod_four_iff.mp
+      (hp.eq_two_or_odd.resolve_left hp2)) with h1 | h3
+  · exact hsplit p hp h1
+  · exact jacobi_inertPrimeAgreement_paid hp h3
+
 @[simp] theorem cmJacobiArithmeticFunction_one :
     cmJacobiArithmeticFunction 1 = 1 := by
   simp [cmJacobiArithmeticFunction, cmJacobiArithmeticCoefficient,
@@ -385,6 +386,174 @@ theorem jacobiTwoPowerAgreement_paid :
       refine ⟨2 ^ k, ?_⟩
       simp [pow_succ, two_mul]
     exact cmJacobiArithmeticCoefficient_eq_zero_of_even heven
+
+
+/-! Inert local Euler factor on the actual Jacobi convolution.
+The norm argument uses the existing nonsquare-of-minus-one theorem;
+there is no supplied prime-power coefficient law. Attribution: classical
+Gaussian norm factorization, DASHI explicit Jacobi coordinate transport. -/
+
+theorem inert_norm_dvd_both {p a b : ℕ} (hp : p.Prime)
+    (hmod : p % 4 = 3) (h : p ∣ a ^ 2 + b ^ 2) :
+    p ∣ a ∧ p ∣ b := by
+  letI : Fact p.Prime := ⟨hp⟩
+  have hz : ((a : ZMod p) ^ 2 + (b : ZMod p) ^ 2) = 0 := by
+    exact_mod_cast ((ZMod.natCast_eq_zero_iff (a ^ 2 + b ^ 2) p).2 h)
+  have hb : (b : ZMod p) = 0 := by
+    by_contra hne
+    apply inert_neg_one_nonsquare (p := p) hmod
+    refine ⟨(a : ZMod p) / (b : ZMod p), ?_⟩
+    have ha : (a : ZMod p) ^ 2 = -((b : ZMod p) ^ 2) := by
+      exact eq_neg_of_add_eq_zero_left hz
+    rw [← pow_two, div_pow, ha, neg_div, div_self (pow_ne_zero _ hne)]
+  have ha : (a : ZMod p) = 0 := by
+    rw [hb, zero_pow (by decide : (2 : ℕ) ≠ 0), add_zero] at hz
+    exact (pow_eq_zero_iff (by decide : (2 : ℕ) ≠ 0)).mp hz
+  exact ⟨(ZMod.natCast_eq_zero_iff a p).1 ha,
+    (ZMod.natCast_eq_zero_iff b p).1 hb⟩
+
+/-- For inert p, a norm p^(2k) has only the two axis representations.
+The recursive inverse divides BOTH coordinates, so no norm-only
+identification loses the sign/orientation data. -/
+theorem inert_even_power_norm_axes {p : ℕ} (hp : p.Prime)
+    (hmod : p % 4 = 3) (k : ℕ) (a b : ℕ)
+    (h : a ^ 2 + b ^ 2 = p ^ (2 * k)) :
+    (a = p ^ k ∧ b = 0) ∨ (a = 0 ∧ b = p ^ k) := by
+  induction k generalizing a b with
+  | zero =>
+    simp only [mul_zero, pow_zero] at h
+    have ha : a ≤ 1 := by nlinarith
+    have hb : b ≤ 1 := by nlinarith
+    interval_cases a <;> interval_cases b <;> norm_num at h ⊢
+  | succ k ih =>
+    have hpow : p ^ (2 * (k + 1)) = p ^ 2 * p ^ (2 * k) := by
+      rw [show 2 * (k + 1) = 2 + 2 * k by omega, pow_add]
+    have hd : p ∣ a ^ 2 + b ^ 2 := by
+      rw [h, hpow, pow_two, mul_assoc]
+      exact dvd_mul_right p _
+    obtain ⟨⟨a', ha⟩, ⟨b', hb⟩⟩ := inert_norm_dvd_both hp hmod hd
+    have heq : p ^ 2 * (a' ^ 2 + b' ^ 2) = p ^ 2 * p ^ (2 * k) := by
+      calc
+        p ^ 2 * (a' ^ 2 + b' ^ 2) = a ^ 2 + b ^ 2 := by rw [ha,hb]; ring
+        _ = p ^ 2 * p ^ (2 * k) := h.trans hpow
+    have hsmall := mul_left_cancel₀ (pow_ne_zero 2 hp.ne_zero) heq
+    rcases ih a' b' hsmall with ⟨ha',hb'⟩ | ⟨ha',hb'⟩
+    · left
+      simp [ha,hb,ha',hb',pow_succ,mul_comm]
+    · right
+      simp [ha,hb,ha',hb',pow_succ,mul_comm]
+
+theorem inert_pow_mod_four {p : ℕ} (hmod : p % 4 = 3) (k : ℕ) :
+    p ^ k % 4 = if Even k then 1 else 3 := by
+  induction k with
+  | zero => simp
+  | succ k ih =>
+    rw [pow_succ, Nat.mul_mod, ih, hmod]
+    rcases Nat.even_or_odd k with he | ho
+    · have hnot : ¬ Even (k + 1) := by
+        rcases he with ⟨a,ha⟩
+        rintro ⟨b,hb⟩
+        omega
+      simp [he,hnot]
+    · have hnot : ¬ Even k := by
+        rcases ho with ⟨a,ha⟩
+        rintro ⟨b,hb⟩
+        omega
+      have hs : Even (k + 1) := by
+        rcases ho with ⟨a,ha⟩
+        exact ⟨a+1, by omega⟩
+      simp [hnot,hs]
+
+theorem inert_odd_power_jacobi_zero {p : ℕ}
+    (hmod : p % 4 = 3) (k : ℕ) :
+    cmJacobiArithmeticFunction (p ^ (2*k+1)) = 0 := by
+  apply cmJacobiArithmeticCoefficient_eq_zero_of_mod_four_ne_one
+  rw [inert_pow_mod_four hmod]
+  have hnot : ¬ Even (2*k+1) := by rintro ⟨a,ha⟩; omega
+  simp [hnot]
+
+/-- The unique surviving pair of Jacobi indices is (p^(2k),0).
+Its signed odd coordinate is the exact coefficient (-p)^k. -/
+theorem inert_even_power_jacobi {p : ℕ} (hp : p.Prime)
+    (hmod : p % 4 = 3) (k : ℕ) :
+    cmJacobiArithmeticFunction (p ^ (2*k)) = (-(p : ℂ)) ^ k := by
+  let N := p ^ (2*k)
+  have hmodk := inert_pow_mod_four hmod k
+  have hodd : Odd (p ^ k) := by
+    rcases Nat.even_or_odd k with he | ho
+    · have h : p ^ k % 4 = 1 := by simpa [he] using hmodk
+      exact ⟨p^k/2, by omega⟩
+    · have hnot : ¬ Even k := by
+        rcases ho with ⟨a,ha⟩
+        rintro ⟨b,hb⟩
+        omega
+      have h : p ^ k % 4 = 3 := by simpa [hnot] using hmodk
+      exact ⟨p^k/2, by omega⟩
+  obtain ⟨r,hr⟩ := hodd
+  have hcoord : p^k = 2*r+1 := by omega
+  have hN : N = (2*r+1)^2 := by
+    dsimp [N]
+    rw [show 2*k = k*2 by omega,pow_mul,hcoord]
+  change cmJacobiArithmeticCoefficient N = _
+  unfold cmJacobiArithmeticCoefficient
+  have hmem : (N,0) ∈ Finset.Nat.antidiagonal N := by simp
+  rw [Finset.sum_eq_single_of_mem (N,0) hmem]
+  · simp only [Prod.fst,Prod.snd]
+    have hz : cmJacobiEvenCoeff 0 = 1 := by simp [cmJacobiEvenCoeff]
+    rw [hz,mul_one,hN,cmJacobiOddCoeff_canonicalSquare]
+    have hparity : Even r ↔ Even k := by
+      constructor
+      · intro he
+        by_contra hk
+        rw [if_neg hk,hcoord] at hmodk
+        rcases he with ⟨a,ha⟩
+        omega
+      · intro hk
+        rw [if_pos hk,hcoord] at hmodk
+        exact ⟨r/2, by omega⟩
+    have hsign : (-1 : ℂ)^r = (-1 : ℂ)^k := neg_one_pow_congr hparity
+    have hc : (p : ℂ)^k = (2*r+1 : ℂ) := by exact_mod_cast hcoord
+    rw [hsign, ← hc]
+    rw [show -(p : ℂ) = (-1 : ℂ)*p by ring,mul_pow]
+  · rintro ⟨i,j⟩ hij hne
+    simp only [Prod.fst,Prod.snd]
+    by_cases hi : cmJacobiOddCoeff i = 0
+    · simp [hi]
+    by_cases hj : cmJacobiEvenCoeff j = 0
+    · simp [hj]
+    by_cases hj0 : j = 0
+    · subst j
+      have hiN : i = N := by simpa using Finset.mem_antidiagonal.mp hij
+      exact (hne (by simp [hiN])).elim
+    obtain ⟨u,hu⟩ := cmJacobiOddCoeff_ne_zero_exists_square hi
+    obtain ⟨v,hv,hv2⟩ := cmJacobiEvenCoeff_ne_zero_exists_square hj0 hj
+    have hsum : i+j=N := Finset.mem_antidiagonal.mp hij
+    have hnorm : (2*u+1)^2 + (2*v)^2 = p^(2*k) := by
+      change i+j = p^(2*k) at hsum
+      rw [← hu,← hv2] at hsum
+      convert hsum using 1 <;> ring
+    rcases inert_even_power_norm_axes hp hmod k (2*u+1) (2*v) hnorm with haxis | haxis
+    · omega
+    · omega
+
+theorem jacobi_inertPrimePowerRecurrence_paid {p : ℕ}
+    (hp : p.Prime) (hmod : p % 4 = 3) (k : ℕ) :
+    cmJacobiArithmeticFunction (p ^ (k+2)) =
+      ((@frobeniusCoefficient p ⟨hp⟩ : ℤ) : ℂ) *
+        cmJacobiArithmeticFunction (p ^ (k+1)) -
+        (p : ℂ) * cmJacobiArithmeticFunction (p ^ k) := by
+  letI : Fact p.Prime := ⟨hp⟩
+  rw [inert_frobeniusCoefficient_eq_zero hmod]
+  simp only [Int.cast_zero,zero_mul,zero_sub]
+  rcases Nat.even_or_odd k with ⟨j,hj⟩ | ⟨j,hj⟩
+  · have hk : k = 2*j := by omega
+    rw [hk,show 2*j+2=2*(j+1) by omega,
+      inert_even_power_jacobi hp hmod (j+1),inert_even_power_jacobi hp hmod j,pow_succ]
+    ring
+  · have hk : k = 2*j+1 := by omega
+    rw [hk,show 2*j+1+2=2*(j+1)+1 by omega,
+      inert_odd_power_jacobi_zero hmod (j+1),inert_odd_power_jacobi_zero hmod j]
+    simp
 
 /-- Internal four-field record consumed by the generic reconstruction compiler. -/
 structure JacobiLocalReconstructionData : Prop where

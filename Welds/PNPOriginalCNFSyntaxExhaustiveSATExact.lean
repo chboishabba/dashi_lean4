@@ -16,7 +16,7 @@ namespace PNPOriginalCNFSyntax
 open PNPOriginalExhaustiveSAT
 
 structure Literal (n : Nat) where
-  variable : Fin n
+  index : Fin n
   positive : Bool
   deriving DecidableEq, Repr
 
@@ -24,7 +24,7 @@ abbrev Clause (n : Nat) := List (Literal n)
 abbrev CNF (n : Nat) := List (Clause n)
 
 def evalLiteral {n : Nat} (l : Literal n) (x : Fin n → Bool) : Bool :=
-  if l.positive then x l.variable else !(x l.variable)
+  if l.positive then x l.index else !(x l.index)
 
 def evalClause {n : Nat} (c : Clause n)
     (x : Fin n → Bool) : Bool :=

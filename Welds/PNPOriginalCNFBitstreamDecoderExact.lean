@@ -60,9 +60,10 @@ def decodeCNFFuel (n : Nat) : Nat → List Bool → Option (CNF n)
       some (c::cs)
 
 /-- Canonical parser budget is derived from the ACTUAL bitstream
-length, not an external target execution oracle. -/
+length and the declared variable bound (which pays the unary-index
+proof invariant), rather than external SAT execution claims, not an external target execution oracle. -/
 def decodeCNF (n : Nat) (bits : List Bool) : Option (CNF n) :=
-  decodeCNFFuel n (bits.length+1) bits
+  decodeCNFFuel n (bits.length+n+2) bits
 
 theorem decodeCNF_empty (n : Nat) :
     decodeCNF n [false] = some [] := by

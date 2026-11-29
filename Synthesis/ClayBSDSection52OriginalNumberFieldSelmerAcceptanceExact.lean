@@ -1,5 +1,11 @@
-import Synthesis.MillenniumBSDNumberFieldSelmerShaOriginalWeldExact
+import Synthesis.MillenniumBSDNumberFieldSelmerCosetBidiExact
 
 #print axioms BSDCohomology.numberField_globalKummer_mem_selmer
 #print axioms BSDCohomology.numberField_selmerToSha_surjective
 #print axioms BSDCohomology.numberField_selmerToSha_kernel
+
+#print axioms BSDCohomology.numberFieldSelmerQuotientEquivShaTwo
+#print axioms BSDCohomology.numberFieldKummerSelmer_sameCoset
+#print axioms BSDCohomology.numberFieldSelmerSha_zero_iff_globalKummer
+#print axioms BSDCohomology.numberFieldSelmerSha_sameFibre
+#print axioms BSDCohomology.numberFieldSelmerSha_sameFibre_translate

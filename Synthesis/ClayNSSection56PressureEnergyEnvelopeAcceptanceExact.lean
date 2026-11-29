@@ -1,0 +1,3 @@
+import Synthesis.NavierStokesOriginalPressureEnergyEnvelopeExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_pressure_energy_envelope

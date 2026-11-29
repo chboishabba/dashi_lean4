@@ -47,11 +47,16 @@ theorem original_momentum_tail_weight_summable
       ‖originalMomentumTail S test k‖ *
         originalMomentumTestWeight k i) := by
   classical
-  apply Summable.of_norm_bounded _ h
-  · intro k
-    by_cases hk : k ∈ S
-    · simp [originalMomentumTail, hk]
-    · simp [originalMomentumTail, hk]
+  have hf : Summable (fun k : Lattice =>
+      if k ∈ S then ‖test k‖ * originalMomentumTestWeight k i else 0) := by
+    apply summable_of_ne_finset_zero S
+    intro k hk
+    simp [hk]
+  have ht := h.sub hf
+  convert ht using 1
+  funext k
+  by_cases hk : k ∈ S <;>
+    simp [originalMomentumTail, hk]
 
 /-- The finite part is summable without any decay hypothesis,
 because its support lies in the actual finite source set. -/

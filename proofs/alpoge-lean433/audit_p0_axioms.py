@@ -61,12 +61,31 @@ def audit(txt, targets):
     return result
 
 
+def audit_version(txt, expected):
+    if expected not in ("4.33.1", "4.35.0"):
+        raise ValueError("unknown pinned Lean version")
+    lines = [line.strip() for line in txt.splitlines() if line.strip()]
+    if len(lines) != 1:
+        raise ValueError("expected a single actual Lean version banner")
+    match = re.fullmatch(r"Lean \(version ([0-9]+\.[0-9]+\.[0-9]+)(?:,.*)?\)", lines[0])
+    if match is None or match.group(1) != expected:
+        raise ValueError("actual Lean version differs from selected pin")
+    return expected
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("upstream", "adapter", "clay", "root", "xi"))
+    parser.add_argument("mode", choices=("upstream", "adapter", "clay", "root", "xi", "version"))
     parser.add_argument("log", type=pathlib.Path)
+    parser.add_argument("--expected-version")
     args = parser.parse_args()
     try:
+        if args.mode == "version":
+            print("PASS exact Lean version:", audit_version(
+                args.log.read_text(encoding="utf-8"), args.expected_version))
+            return
+        if args.expected_version is not None:
+            raise ValueError("--expected-version applies only to version mode")
         result = audit(args.log.read_text(encoding="utf-8"), {"upstream": UPSTREAM, "adapter": ADAPTER, "clay": CLAY, "root": ROOT, "xi": XI}[args.mode])
     except (ValueError, OSError) as exc:
         parser.exit(1, f"BLOCKED: {exc}\n")

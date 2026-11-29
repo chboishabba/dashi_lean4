@@ -64,9 +64,8 @@ bash "$SIDECAR/checkout_fork_source.sh" "$CHECKOUT" | tee "$REPORT_DIR/source-pi
 (
   cd "$CHECKOUT/$PROJECT"
   lake env lean --version 2>&1 | tee "$REPORT_DIR/lean-version.log"
-  grep -Fq "version $VERSION," "$REPORT_DIR/lean-version.log" || {
-    echo 'BLOCKED: actual Lean version mismatch' >&2; exit 4;
-  }
+  python3 "$SIDECAR/audit_p0_axioms.py" version "$REPORT_DIR/lean-version.log" --expected-version "$VERSION" |
+    tee "$REPORT_DIR/lean-version-audit.log"
   if [[ "${GRH_P0_CACHE_GET:-$CACHE}" == 1 ]]; then
     lake exe cache get 2>&1 | tee "$REPORT_DIR/cache.log"
   fi
@@ -96,11 +95,22 @@ PY
   }
   verify_dependency_pins | tee "$REPORT_DIR/dependency-pins.log"
 
-  if [[ "$SOURCE" != original ]]; then
+  # Audit the five original exported declarations directly in BOTH source
+  # layouts. The adapter audit below is distinct and does not replace this.
+  if [[ "$SOURCE" == original ]]; then
+    printf '%s\n' 'import Main' \
+      '#print axioms riemannHypothesis' \
+      '#print axioms riemannZeta_eq_zero_re' \
+      '#print axioms LFunction_ne_zero_of_half_lt_re' \
+      '#print axioms LFunction_eq_zero_re' \
+      '#print axioms LFunction_eq_zero_re_of_isPrimitive' \
+      > "$REPORT_DIR/OriginalExports.lean"
+    lake env lean "$REPORT_DIR/OriginalExports.lean" 2>&1 | tee "$REPORT_DIR/upstream-axioms.log"
+  else
     lake env lean scripts/PrintAxioms.lean 2>&1 | tee "$REPORT_DIR/upstream-axioms.log"
-    python3 "$SIDECAR/audit_p0_axioms.py" upstream "$REPORT_DIR/upstream-axioms.log" |
-      tee "$REPORT_DIR/upstream-axiom-audit.log"
   fi
+  python3 "$SIDECAR/audit_p0_axioms.py" upstream "$REPORT_DIR/upstream-axioms.log" |
+    tee "$REPORT_DIR/upstream-axiom-audit.log"
   # Persist the exact checked adapter in a unique per-run module directory.
   BUILD="$REPORT_DIR/admission-olean"
   mkdir -p "$BUILD"

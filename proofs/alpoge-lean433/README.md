@@ -1,3 +1,9 @@
+## 29 November — original direct export audit and strict toolchain gate
+
+The existing admission runner now requests all five upstream axiom reports from the actual original Main module as well as the licensed rewrite modes, separate from the seven adapter roots and five Clay roots. It checks the exact single Lean version banner with the existing audit owner, rather than substring matching. Both pinned versions and six negative controls per version were added to the existing test suite. No fresh test or kernel receipt is claimed here. The legacy standalone scripts/check_alpoge_rh_original_native_admission.py expects a different Main layout; use this existing source-pinned sidecar for the actual src/Main.lean fork, not the standalone legacy script. Original and licensed rewrites retain separate toolchains. No new external proof authority.
+
+---
+
 ## 28 November 2026 — same-source root semantic admission (current)
 
 The local runner now defaults to the licensed compact edition (explicit

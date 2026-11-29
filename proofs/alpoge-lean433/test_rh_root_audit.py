@@ -18,4 +18,19 @@ for targets in (a.UPSTREAM,a.ADAPTER,a.CLAY,a.ROOT,a.XI):
         Path(path).write_text(good)
         subprocess.run([sys.executable,'audit_p0_axioms.py',mode,path],check=True)
         checks+=1
+for version in ("4.33.1", "4.35.0"):
+    good = f"Lean (version {version}, x86_64-unknown-linux-gnu, release)"
+    if a.audit_version(good, version) != version:
+        raise RuntimeError("version pin rejected")
+    checks += 1
+    for bad in ("", good+"\n"+good, "warning: "+good,
+                good.replace(version, version+"0"),
+                good.replace(version, version+".1"),
+                good.replace(version, "4.28.0")):
+        try:
+            a.audit_version(bad, version)
+        except ValueError:
+            checks += 1
+            continue
+        raise RuntimeError("bad compiler banner accepted")
 print(f'{checks}/{checks} parser fixtures PASS')

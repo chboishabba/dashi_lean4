@@ -81,5 +81,67 @@ theorem numberFieldSelmerSha_sameFibre_translate
     refine ⟨P,?_⟩
     rw [hP,add_sub_cancel_right]
 
+/-- Pay the leftmost kernel on the actual number-field Selmer carrier,
+not merely on torsion-valued H1. -/
+theorem numberFieldKummerToSelmer_ker :
+    (numberFieldKummerToSelmer W).ker = rationalDoubles W := by
+  ext P
+  change numberFieldKummerToSelmer W P = 0 ↔
+    ∃ R : BasePoint W, (2 : ℕ) • R = P
+  constructor
+  · intro h
+    apply (general_rationalKummer_zero_iff_double W P).mp
+    exact congrArg Subtype.val h
+  · intro h
+    apply Subtype.ext
+    exact (general_rationalKummer_zero_iff_double W P).mpr h
+
+/-- The genuine left arrow of the Selmer exact sequence. -/
+def numberFieldKummerQuotientToSelmer :
+    (BasePoint W ⧸ rationalDoubles W) →+ numberFieldSelmerTwo W :=
+  QuotientAddGroup.lift (rationalDoubles W) (numberFieldKummerToSelmer W)
+    (by rw [numberFieldKummerToSelmer_ker])
+
+theorem numberFieldKummerQuotientToSelmer_injective :
+    Function.Injective (numberFieldKummerQuotientToSelmer W) := by
+  intro a b
+  refine Quotient.inductionOn₂' a b ?_
+  intro P R h
+  change numberFieldKummerToSelmer W P = numberFieldKummerToSelmer W R at h
+  apply Quotient.sound'
+  rw [QuotientAddGroup.leftRel_apply, ← numberFieldKummerToSelmer_ker W]
+  change numberFieldKummerToSelmer W (-P + R) = 0
+  rw [map_add, map_neg, h, neg_add_cancel]
+
+theorem numberFieldKummerQuotientToSelmer_range :
+    (numberFieldKummerQuotientToSelmer W).range =
+      (numberFieldKummerToSelmer W).range := by
+  ext z
+  change (∃ q, numberFieldKummerQuotientToSelmer W q = z) ↔
+    ∃ P, numberFieldKummerToSelmer W P = z
+  constructor
+  · rintro ⟨q,hq⟩
+    induction q using Quotient.inductionOn' with
+    | _ P =>
+      exact ⟨P,hq⟩
+  · rintro ⟨P,hP⟩
+    exact ⟨QuotientAddGroup.mk P,hP⟩
+
+/-- Full short exact sequence, stated on the actual rational quotient,
+actual Selmer and actual point-coefficient Sha[2]. No finiteness or
+analytic rank assumption is used. -/
+theorem numberFieldSelmerShortExact :
+    Function.Injective (numberFieldKummerQuotientToSelmer W) ∧
+    (selmerToShaTwo W
+      (general_geometric_doubling_onto W)
+      (fun v => general_geometric_doubling_onto (localCurve W v))).ker =
+        (numberFieldKummerQuotientToSelmer W).range ∧
+    Function.Surjective (selmerToShaTwo W
+      (general_geometric_doubling_onto W)
+      (fun v => general_geometric_doubling_onto (localCurve W v))) := by
+  refine ⟨numberFieldKummerQuotientToSelmer_injective W,?_,
+    numberField_selmerToSha_surjective W⟩
+  rw [numberFieldKummerQuotientToSelmer_range, numberField_selmerToSha_kernel]
+
 end
 end BSDCohomology

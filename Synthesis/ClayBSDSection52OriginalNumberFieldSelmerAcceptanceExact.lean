@@ -9,3 +9,9 @@ import Synthesis.MillenniumBSDNumberFieldSelmerCosetBidiExact
 #print axioms BSDCohomology.numberFieldSelmerSha_zero_iff_globalKummer
 #print axioms BSDCohomology.numberFieldSelmerSha_sameFibre
 #print axioms BSDCohomology.numberFieldSelmerSha_sameFibre_translate
+
+#print axioms BSDCohomology.numberFieldKummerToSelmer_ker
+#print axioms BSDCohomology.numberFieldKummerQuotientToSelmer
+#print axioms BSDCohomology.numberFieldKummerQuotientToSelmer_injective
+#print axioms BSDCohomology.numberFieldKummerQuotientToSelmer_range
+#print axioms BSDCohomology.numberFieldSelmerShortExact

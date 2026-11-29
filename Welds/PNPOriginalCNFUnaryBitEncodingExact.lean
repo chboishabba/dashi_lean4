@@ -72,13 +72,12 @@ theorem cnf_encoding_length_bound {n : Nat} (φ : CNF n) :
         omega
       have hc : (c.map (fun l => l.index.val + 4)).sum ≤
           (n+3) * c.length := by
-        calc
-          _ ≤ (c.map (fun _ => n+3)).sum :=
-            List.sum_le_sum (by
-              intro x hx
-              obtain ⟨l, _, rfl⟩ := List.mem_map.mp hx
-              exact hl l)
-          _ = _ := by simp [List.map_const]
+        induction c with
+        | nil => simp
+        | cons l ls ih =>
+            simp only [List.map_cons, List.sum_cons, List.length_cons]
+            have hl' := hl l
+            omega
       omega
 
 end PNPOriginalCNFSyntax

@@ -1,0 +1,6 @@
+import Synthesis.MillenniumBSDSelectedCurveDiscriminantExact
+
+#print axioms BSDCohomology.SelectedSourceCurve.discriminant_exact
+#print axioms BSDCohomology.SelectedSourceCurve.discriminant_ne_zero
+#print axioms BSDCohomology.SelectedSourceCurve.cubic_apply
+#print axioms BSDCohomology.SelectedSourceCurve.coefficient_dictionary

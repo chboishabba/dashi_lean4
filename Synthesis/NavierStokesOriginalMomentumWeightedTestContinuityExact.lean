@@ -52,10 +52,6 @@ theorem original_full_momentum_fourier_test_bound
     have hm := mul_le_mul_of_nonneg_left h (norm_nonneg (test k))
     simpa [originalMomentumTestWeight, mul_comm, mul_left_comm, mul_assoc]
       using hm
-  have hs : Summable (fun k : Lattice =>
-      ‖test k * originalRawMomentumRHS k U i‖) :=
-    (htest.mul_left B).of_nonneg_of_le
-      (fun k => norm_nonneg _) hn
   have hfin (S : Finset Lattice) :
       ∑ k ∈ S, ‖test k * originalRawMomentumRHS k U i‖ ≤
         B * originalMomentumTestSeminorm test i := by
@@ -70,6 +66,9 @@ theorem original_full_momentum_fourier_test_bound
         (htest.sum_le_tsum S (fun k _ =>
           mul_nonneg (norm_nonneg _) (original_momentum_test_weight_nonneg k i)))
         hB
+  have hs : Summable (fun k : Lattice =>
+      ‖test k * originalRawMomentumRHS k U i‖) :=
+    summable_of_sum_le (fun k => norm_nonneg _) hfin
   refine ⟨hs.of_norm, ?_⟩
   unfold originalMomentumTestSeminorm at hfin ⊢
   exact (norm_tsum_le_tsum_norm hs).trans

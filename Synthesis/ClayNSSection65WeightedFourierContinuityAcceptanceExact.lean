@@ -1,0 +1,5 @@
+import Synthesis.NavierStokesOriginalMomentumWeightedTestContinuityExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_momentum_test_weight_nonneg
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_full_momentum_fourier_test_bound
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_selected_full_momentum_fourier_bound

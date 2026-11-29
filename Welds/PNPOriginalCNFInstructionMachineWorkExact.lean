@@ -104,38 +104,31 @@ theorem originalCNFRun_exact_work {n : Nat}
       cnfLiteralCount φ + φ.length + 1 := by
   constructor
   · unfold originalCNFRun originalCNFRunProgram
-    simpa using
-      (originalCNFProgram_read_count x
-        ({} : OriginalCNFMachineState) (compileOriginalCNF φ)).trans
-          (by simp [originalCNFCompile_read_charges])
+    rw [originalCNFProgram_read_count, originalCNFCompile_read_charges]
+    rfl
   constructor
   · unfold originalCNFRun originalCNFRunProgram
-    simpa using
-      (originalCNFProgram_clause_count x
-        ({} : OriginalCNFMachineState) (compileOriginalCNF φ)).trans
-          (by simp [originalCNFCompile_clause_charges])
+    rw [originalCNFProgram_clause_count, originalCNFCompile_clause_charges]
+    rfl
   · exact originalCNFRun_step_count φ x
 
-/-- If a raw byte sequence does not canonically encode an actual
-original CNF, no evaluation state or cost receipt is manufactured. -/
+/-- Invalid byte input never produces either a semantic answer or
+a machine execution receipt: rejection is not UNSAT. -/
 theorem originalEncodedCNFRun_rejects_malformed (n : Nat)
     (bits : List Bool) (x : Fin n → Bool) :
     originalEncodedCNFRun n bits x = none ↔
       ¬∃ φ : CNF n, encodeCNF φ = bits := by
-  unfold originalEncodedCNFRun
-  cases h : decodeCNF n bits with
-  | none =>
-      simp [h]
-      intro φ hφ
-      have hi : decodeCNF n bits = some φ := by
-        rw [← hφ]
-        exact decodeCNF_encode φ
-      rw [h] at hi
-      cases hi
-  | some φ =>
-      simp [h]
-      exact False.elim ((by
-        intro hh
-        exact hh ⟨φ, decodeCNF_sound n bits φ h⟩) rfl)
+  constructor
+  · intro h ⟨φ,hbits⟩
+    have hp : decodeCNF n bits = some φ := by
+      rw [← hbits]
+      exact decodeCNF_encode φ
+    simp [originalEncodedCNFRun, hp] at h
+  · intro h
+    cases hd : decodeCNF n bits with
+    | none =>
+        simp [originalEncodedCNFRun, hd]
+    | some φ =>
+        exact (h ⟨φ, decodeCNF_sound n bits φ hd⟩).elim
 
 end PNPOriginalCNFSyntax

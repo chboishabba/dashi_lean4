@@ -1,0 +1,5 @@
+import Synthesis.NavierStokesOriginalPressureFourierDistributionExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_pressure_fourier_test_summable
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_pressure_fourier_test_bound
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_pressure_test_zero_mode

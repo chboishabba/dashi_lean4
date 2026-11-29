@@ -1,0 +1,6 @@
+import Synthesis.NavierStokesOriginalFiniteFourierPairWeldExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_momentum_truncated_pair_eq_finite
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_momentum_tail_weight_summable
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_momentum_truncate_weight_summable
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_momentum_finite_pair_error

@@ -67,5 +67,34 @@ theorem original_raw_momentum_integral_equation
     (fun s hs => hE s ⟨hs.1, hs.2.trans ht.2⟩) k hk i]
   exact hmodal k hk i t ht
 
+/-- Existential original Galerkin-selected velocity, with both the
+same energy bound and the unprojected nonlinear/pressure integral
+equation. It is obtained directly from original_periodic_modal_integral_limit
+and does not postulate a pressure field or a new velocity. -/
+theorem original_selected_raw_momentum_integral_witness
+    (ν B T : ℝ) (hν : 0 < ν) (hB : 0 ≤ B) (hT : 0 ≤ T)
+    (u₀ : Lattice → CVec3) (hmean : u₀ 0 = 0)
+    (hr : ∀ k i, u₀ (-k) i = star (u₀ k i))
+    (ht : ∀ k, outputDot (embedMode k) (u₀ k) = 0)
+    (hE : ∀ S : Finset Lattice,
+      ∑ k ∈ S, phaseMass (u₀ k) ≤ B) :
+    ∃ V : Lattice → ℝ → CVec3,
+      (∀ t ∈ Icc (0:ℝ) T, ∀ S : Finset Lattice,
+        ∑ k ∈ S, phaseMass (V k t) ≤ B) ∧
+      (∀ k ≠ 0, ∀ i, ∀ t ∈ Icc (0:ℝ) T,
+        V k t i = u₀ k i +
+          (-((ν * massSq (embedMode k) : ℝ) : ℂ)) *
+            (∫ s in 0..t, V k s i) +
+          ∫ s in 0..t,
+            originalRawMomentumRHS k (fun p => V p s) i) := by
+  obtain ⟨X, σ, hσ, V, hx, hd, hv, hinit, hEV, hconv,
+      hzero, htr, hreal, hs, hsmall, hmodal⟩ :=
+    original_periodic_modal_integral_limit ν B T hν hB hT
+      u₀ hmean hr ht hE
+  refine ⟨V, hEV, ?_⟩
+  intro k hk i t ht'
+  exact original_raw_momentum_integral_equation
+    ν B T hT u₀ V hEV hmodal k hk i t ht'
+
 end
 end DASHI.NavierStokes.PhysicalMixed

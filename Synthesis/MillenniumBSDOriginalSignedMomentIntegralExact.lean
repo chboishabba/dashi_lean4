@@ -74,29 +74,26 @@ theorem sourceMoment_defect_positive (μ : Measure Ω)
     filter_upwards [hx, hs] with t ht hst
     exact density_times_signedPolynomial_nonneg ha hb ht
       (by convert hst using 1 <;> ring) n
-  have hgp : μ {t | 0 < g t} ≠ 0 := by
-    intro hz
-    have hzero : ∀ᵐ t ∂μ, ¬ 0 < g t := by
+  -- Every positive source crossing stays positive on the a.e. positive
+  -- coordinate cone, so a null support would contradict hpos.
+  have hgp : 0 < μ (Function.support g) := by
+    by_contra hn
+    have hz : μ (Function.support g) = 0 :=
+      (nonpos_iff_eq_zero.mp (le_of_not_gt hn))
+    have hzero : ∀ᵐ t ∂μ, g t = 0 := by
       rw [ae_iff]
-      simpa only [not_not] using hz
+      simpa only [Function.support, Set.setOf_not, not_not] using hz
     have hfalse : ∀ᵐ t ∂μ, ¬ 0 < f t * (x t-a) * (x t-b) := by
       filter_upwards [hx, hzero] with t ht hgt
       intro hst
-      apply hgt
-      exact density_times_signedPolynomial_pos ha hb ht
+      have hp := density_times_signedPolynomial_pos ha hb ht
         (by convert hst using 1 <;> ring) n
+      exact (ne_of_gt hp) hgt
     apply hpos
     rw [ae_iff] at hfalse
-    simpa only [not_not] using hfalse
+    simpa only [Set.setOf_not, not_not] using hfalse
   rw [sourceMoment_defect_integral μ x f a b n hi]
-  exact (integral_pos_iff_support_of_nonneg_ae hgn hg).2 (by
-    apply ne_of_gt
-    exact lt_of_le_of_ne (zero_le _) (Ne.symm (by
-      intro hz
-      apply hgp
-      apply measure_mono_null _ hz
-      intro t ht
-      exact ne_of_gt ht)))
+  exact (integral_pos_iff_support_of_nonneg_ae hgn hg).2 hgp
 
 /-- Consume the strict measure geometry with the original all-degree
 sign propagation, retaining the identical moment integral. -/

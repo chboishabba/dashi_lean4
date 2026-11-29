@@ -21,15 +21,15 @@ def satisfiable {n : Nat} (φ : Formula n) : Prop :=
   ∃ x : Fin n → Bool, φ x = true
 
 def exhaustiveSAT {n : Nat} (φ : Formula n) : Bool :=
-  (Finset.univ : Finset (Fin n → Bool)).sup φ
+  decide (∃ x : Fin n → Bool, φ x = true)
 
 theorem exhaustiveSAT_correct {n : Nat} (φ : Formula n) :
     exhaustiveSAT φ = true ↔ satisfiable φ := by
-  simp [exhaustiveSAT, satisfiable, Finset.sup_eq_true_iff]
+  simp [exhaustiveSAT, satisfiable]
 
 theorem exhaustiveSAT_unsat {n : Nat} (φ : Formula n) :
     exhaustiveSAT φ = false ↔ ∀ x : Fin n → Bool, φ x = false := by
-  simp [exhaustiveSAT, Finset.sup_eq_false_iff]
+  simp [exhaustiveSAT, Bool.eq_false_iff]
 
 /-- Every original assignment is in the enumeration; all 2^n
 assignments are explicitly charged, with no hidden polynomial bound. -/

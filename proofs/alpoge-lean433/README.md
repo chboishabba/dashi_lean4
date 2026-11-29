@@ -1,3 +1,9 @@
+## 29 November — direct export audit parser executed on byte-identical sources
+
+Local Python execution (no checkout or CI): Git blob hashes of the reconstructed exact source files matched the committed blobs at 1dc722c8aa5f6031b62198384fa6e44ab53c957b: audit_p0_axioms.py d179869a2d979cecbd4407d3c93dfa7270dd3442; test_rh_root_audit.py f38a121c84936633614ebfa7012f207fa9fb584b. Actual `python3 test_rh_root_audit.py` and `python3 -O test_rh_root_audit.py`: 66/66 parser fixtures PASS each, including 7/7 root and 1/1 xi subprocess fixture receipts each. These are synthetic parser fixtures, not native Lean axiom reports. Lean, Lake and Agda executables unavailable in this runtime; original source build, adapter/Clay kernel replay and independent proof audit not executed. No proof promotion.
+
+---
+
 ## 29 November — original direct export audit and strict toolchain gate
 
 The existing admission runner now requests all five upstream axiom reports from the actual original Main module as well as the licensed rewrite modes, separate from the seven adapter roots and five Clay roots. It checks the exact single Lean version banner with the existing audit owner, rather than substring matching. Both pinned versions and six negative controls per version were added to the existing test suite. No fresh test or kernel receipt is claimed here. The legacy standalone scripts/check_alpoge_rh_original_native_admission.py expects a different Main layout; use this existing source-pinned sidecar for the actual src/Main.lean fork, not the standalone legacy script. Original and licensed rewrites retain separate toolchains. No new external proof authority.

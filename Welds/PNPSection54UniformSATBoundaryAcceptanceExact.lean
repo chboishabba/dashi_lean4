@@ -1,0 +1,6 @@
+import Welds.PNPOriginalExhaustiveSATUniformBoundaryExact
+
+#print axioms PNPOriginalExhaustiveSAT.exhaustiveSAT_correct
+#print axioms PNPOriginalExhaustiveSAT.exhaustiveSAT_unsat
+#print axioms PNPOriginalExhaustiveSAT.all_assignments_count
+#print axioms PNPOriginalExhaustiveSAT.full_input_read_not_exponential_work_lower_bound

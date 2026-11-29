@@ -31,8 +31,7 @@ theorem checkedPartitionSound (original expanded : List ResidualOccurrence)
     (h : checkPartition original expanded = true) :
     (original.map key).Nodup ∧ (expanded.map key).Nodup ∧
       (∀ r ∈ original, r ∈ expanded) ∧ (∀ r ∈ expanded, r ∈ original) := by
-  simp only [checkPartition, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
-  exact ⟨h.1.1.1, h.1.1.2, h.1.2, h.2⟩
+  simpa only [checkPartition, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, and_assoc] using h
 
 private def obj (j : Json) (k : String) : Option Json :=
   (j.getObjVal? k).toOption

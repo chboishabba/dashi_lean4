@@ -28,10 +28,7 @@ theorem readUnary_encoded_run (m fuel : Nat)
       | zero => omega
       | succ fuel =>
           have hsmaller : m < fuel := by omega
-          simpa [List.replicate_succ, readUnary] using
-            congrArg (fun x : Option (Nat × List Bool) =>
-              x.map (fun r => (r.1 + 1,r.2)))
-              (ih fuel hsmaller)
+          simp [List.replicate_succ, readUnary, ih fuel hsmaller]
 
 /-- The original signed-literal bit sequence has no semantic-oracle
 gap: parsing exactly one encoded literal returns that SAME literal

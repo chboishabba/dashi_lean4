@@ -15,6 +15,7 @@ import RequestProject.Slr.GwbArticleSystemSoundness
 import RequestProject.Slr.GwbP4SourceLicence
 import RequestProject.Slr.GwbP4ArticleEndToEnd
 import RequestProject.Slr.GwbP5P10ExactWeld
+import RequestProject.Slr.GwbWorldSemanticWeld
 
 open Wikidata
 open Lean
@@ -758,6 +759,50 @@ def runIndexedWorldFibre (qid title articlePath slrPath projectionPath entityPat
     else return 1
   | _, _, _ => return 1
 
+
+/-- Original GWB root and exact controlled Rice passage. Never issues an
+    authenticated referee receipt or resolves the source-local name. -/
+def runRiceControlledReport (articlePath slrPath projectionPath rootPath output : String) : IO UInt32 := do
+  let article ← IO.FS.readFile articlePath
+  let s ← IO.FS.readFile slrPath
+  let p ← IO.FS.readFile projectionPath
+  let k ← IO.FS.readFile rootPath
+  match Json.parse s, Json.parse p, Json.parse k with
+  | .ok slr, .ok projection, .ok root =>
+      if h : Slr.GwbArticleIdentity.checkGwbRootIdentity article slr projection root = true then
+        if hm : Slr.GwbWorldSemanticWeld.riceSlice article = Slr.GwbWorldSemanticWeld.riceClause then
+          let a : Slr.WorldSemanticFibre.Anchor :=
+            ⟨"enwiki-revid:1385850169", "a88ef63b9c109f0f09c2fc2a266373a9ecaae855104cb0e11c4e6c53d90d3233",
+              "codepoints:70387:70616", "controlled-rice-report"⟩
+          let checked : Slr.GwbArticleIdentity.CheckedGwbRootIdentity article slr projection root := ⟨h⟩
+          let _proof := Slr.GwbWorldSemanticWeld.riceControlledSourceSound checked a hm
+          let _negative := Slr.GwbWorldSemanticWeld.riceReportedWriteInNotAssertedAction a
+          let readings := Slr.GwbWorldSemanticWeld.riceReadings a
+          let packet := Json.mkObj [
+            ("schema", Json.str "slr.gwb-rice-controlled-report.v1"),
+            ("source_revision", Json.str a.revision),
+            ("source_digest", Json.str a.digest),
+            ("source_span", toJson ([70387,70616] : List Nat)),
+            ("controlled_reading_count", toJson readings.length),
+            ("controlled_readings", toJson (readings.map reprStr)),
+            ("original_root_and_clause_checked", Json.bool true),
+            ("reported_write_in_is_unqualified_asserted_action", Json.bool false),
+            ("independent_rice_identity_paid", Json.bool false),
+            ("full_document_semantic_coverage_paid", Json.bool false),
+            ("formal_referee_payment_issued", Json.bool false),
+            ("world_truth_paid", Json.bool false)]
+          IO.FS.writeFile output packet.compress
+          return 0
+        else
+          IO.eprintln "controlled Rice source clause mismatch"
+          return 1
+      else
+        IO.eprintln "original GWB root source check failed"
+        return 1
+  | _, _, _ =>
+      IO.eprintln "original source JSON rejected"
+      return 1
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | ["native-trace", article, source, projection, executable, parserRun,
@@ -786,6 +831,8 @@ def main (args : List String) : IO UInt32 := do
       runReciprocalOfficeCheck a sa pa ea b sb pb eb office output
   | "indexed-world-fibre" :: qid :: title :: article :: slr :: projection :: entity :: output :: properties =>
       runIndexedWorldFibre qid title article slr projection entity output properties
+  | ["rice-controlled-report", article, slr, projection, root, output] =>
+      runRiceControlledReport article slr projection root output
   | ["article-clause-check", article, slr, projection, root, output] =>
       runArchivedClauseCheck article slr projection root output
   | ["article-office-check", article, slr, projection, root, office, output] =>

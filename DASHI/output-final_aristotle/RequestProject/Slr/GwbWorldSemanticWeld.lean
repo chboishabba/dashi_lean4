@@ -159,7 +159,99 @@ theorem indexedAttachmentRetainsPair {article : String} {rule : ArchivedClauseRu
     occurrenceMatches article c.occurrence = true :=
   ⟨c.paired, c.literalMatched⟩
 
+
+/-! Additional controlled original-source reading. This is a bounded rule
+for the actual pinned Rice passage, not a general coreference model or an
+identity proof. The root JMD sitelink check identifies the GWB article,
+not every person in the article. Reported acts and office capacity remain
+separate from independently established actions. -/
+
+def riceClause : String :=
+  "Bush told People magazine that he did not vote for either Trump or Joe Biden . Instead, he wrote in Condoleezza Rice , who served as his national security advisor from 2001 to 2005 and as his secretary of state from 2005 to 2009."
+
+def riceSlice (article : String) : String :=
+  String.ofList ((article.toList.drop 70387).take (70616 - 70387))
+
+def riceWriteIn (a : Anchor) : Reading :=
+  { anchor := a, referent := .entity "Bush (source-local)"
+    role := .agent, scope := .reported, sign := .positive
+    event := "write-in:Condoleezza Rice (source-local)"
+    capacity := none, time := none, attribution := some "Bush/People report" }
+
+def riceOffice (a : Anchor) (office period : String) : Reading :=
+  { anchor := a, referent := .entity "Condoleezza Rice (source-local)"
+    role := .other, scope := .asserted, sign := .positive
+    event := "office-service", capacity := some office, time := some period
+    attribution := none }
+
+def riceReadings (a : Anchor) : List Reading :=
+  [{ anchor := a, referent := .entity "Bush (source-local)"
+     role := .speaker, scope := .asserted, sign := .positive
+     event := "report to People magazine", capacity := none, time := none
+     attribution := none },
+   { anchor := a, referent := .entity "Bush (source-local)"
+     role := .agent, scope := .reported, sign := .negative
+     event := "vote for Trump", capacity := none, time := none
+     attribution := some "Bush/People report" },
+   { anchor := a, referent := .entity "Bush (source-local)"
+     role := .agent, scope := .reported, sign := .negative
+     event := "vote for Joe Biden", capacity := none, time := none
+     attribution := some "Bush/People report" },
+   riceWriteIn a,
+   riceOffice a "national security advisor to Bush (source-local)" "2001–2005",
+   riceOffice a "secretary of state under Bush (source-local)" "2005–2009"]
+
+def riceControlledAnswer (a : Anchor) (s : String) : Option (List Reading) :=
+  if s = riceClause then some (riceReadings a) else none
+
+/-- Reuses the original controlled-clause licence architecture. Its live
+    domain is the declared exact clause, not unrestricted natural-language
+    interpretation or a whole-document sufficiency theorem. -/
+def riceControlledModel (a : Anchor) :
+    DocumentQueryModel String String String Unit (Option (List Reading)) where
+  observe := riceSlice
+  live := fun o r => r = o
+  documentAnswer := fun s _ => riceControlledAnswer a (riceSlice s)
+  readingAnswer := fun r _ => riceControlledAnswer a r
+
+def riceControlledLicence (a : Anchor) (article : String) :
+    SourceQueryLicence (riceControlledModel a) article () where
+  observation := riceSlice article
+  sameProducedObservation := rfl
+  chosenReading := riceSlice article
+  chosenIsLive := rfl
+  consumerFactorises := by
+    intro t h
+    exact congrArg (riceControlledAnswer a) h
+  consumerClosed := by
+    intro r h
+    exact congrArg (riceControlledAnswer a) h
+
+theorem riceControlledSourceSound
+    {article : String} {slr projection root : Lean.Json}
+    (source : GwbArticleIdentity.CheckedGwbRootIdentity article slr projection root)
+    (a : Anchor) (matched : riceSlice article = riceClause) :
+    GwbArticleIdentity.checkGwbRootIdentity article slr projection root = true ∧
+      (riceControlledModel a).documentAnswer article () = some (riceReadings a) := by
+  refine ⟨source.checked, ?_⟩
+  apply slrJmdDocumentQuerySound (riceControlledLicence a article)
+  simp [riceControlledLicence, riceControlledModel, riceControlledAnswer, matched]
+
+theorem riceReportedWriteInNotAssertedAction (a : Anchor) :
+    action (.entity "Bush (source-local)") (riceWriteIn a) = .zero := by
+  simp [action, riceWriteIn]
+
+theorem riceOfficeNotUnqualifiedActorAction (a : Anchor) (office period : String) :
+    action (.entity "Condoleezza Rice (source-local)") (riceOffice a office period) = .zero := by
+  simp [action, riceOffice]
+
+theorem riceControlledCount (a : Anchor) : (riceReadings a).length = 6 := rfl
+
 end Wikidata.Slr.GwbWorldSemanticWeld
 
 #print axioms Wikidata.Slr.GwbWorldSemanticWeld.typedSourceSound
 #print axioms Wikidata.Slr.GwbWorldSemanticWeld.attachedSourceInverse
+
+#print axioms Wikidata.Slr.GwbWorldSemanticWeld.riceControlledSourceSound
+#print axioms Wikidata.Slr.GwbWorldSemanticWeld.riceReportedWriteInNotAssertedAction
+#print axioms Wikidata.Slr.GwbWorldSemanticWeld.riceOfficeNotUnqualifiedActorAction

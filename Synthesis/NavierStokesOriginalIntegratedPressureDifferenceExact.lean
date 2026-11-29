@@ -70,7 +70,7 @@ theorem integrated_original_pressure_difference (T B : ℝ) (hT : 0≤T)
         (hm.const_mul (r/2)) (by
           intro t _
           have hh := original_pressure_cell_difference_bound (embedMode k) (U p t) (U (k-p) t)
-            (V p t) (V (k-p) t) i ε he
+            (V p t) (V (k-p) t) ε he
           convert hh using 1 <;> ring)
       rw [intervalIntegral.integral_const_mul,
         intervalIntegral.integral_add (((hdiff p).add (hdiff (k-p))).div_const ε)

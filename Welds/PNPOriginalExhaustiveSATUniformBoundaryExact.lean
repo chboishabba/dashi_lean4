@@ -29,7 +29,7 @@ theorem exhaustiveSAT_correct {n : Nat} (φ : Formula n) :
 
 theorem exhaustiveSAT_unsat {n : Nat} (φ : Formula n) :
     exhaustiveSAT φ = false ↔ ∀ x : Fin n → Bool, φ x = false := by
-  simp [exhaustiveSAT, Bool.eq_false_iff]
+  simp [exhaustiveSAT]
 
 /-- Every original assignment is in the enumeration; all 2^n
 assignments are explicitly charged, with no hidden polynomial bound. -/

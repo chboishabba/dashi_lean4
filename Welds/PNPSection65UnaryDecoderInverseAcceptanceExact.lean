@@ -1,0 +1,5 @@
+import Welds.PNPOriginalCNFUnaryDecoderInverseExact
+
+#print axioms PNPOriginalCNFSyntax.readUnary_encoded_run
+#print axioms PNPOriginalCNFSyntax.decodeLiteral_encode
+#print axioms PNPOriginalCNFSyntax.decodeLiteral_false_marker

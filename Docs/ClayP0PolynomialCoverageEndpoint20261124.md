@@ -1,4 +1,8 @@
 
+## Section78 — simultaneous conditional source gluing (2026-12-01)
+
+Existing PNPConditionalAutarkyExact extended with batchGlue, batchLocal, batch_clause_transport, batch_glue_exact and batch_retained. Disjoint original interiors, common retained boundary, no cross-interior clause. Native source-written, kernel not run. Agda #1548 Section78 owns actual adaptive signed certificate batch and root census. Not universal separator discovery or a Clay theorem. No CI.
+
 ## Section76 — finite source-preserving prefix contraction (2026-12-01)
 
 Existing PNPFixedSourceGainExact extended with finite prefix agreement, strict digit contraction, n-step collapse, fixed point uniqueness, and conditional original-CNF zero-defect decision. Source-written only; no new axioms, no completed Q3 or postulated Banach dependency. Agda #1548 Section76 owns actual affine and 2-CNF prefix feasibility producers, exact residual codec, countercontrols and cost ledger. General nonlinear affordable continuation/semantic admission remains open, not implied by metric contraction. No CI.

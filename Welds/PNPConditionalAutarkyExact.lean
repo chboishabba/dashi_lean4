@@ -135,3 +135,56 @@ theorem conditional_mass {n : Nat} (X : Finset (Assignment n))
   simpa using Fintype.card_le_of_injective f hf
 
 end PNPConditionalAutarky
+
+
+namespace PNPConditionalAutarky
+open PNPLocalAutarky
+
+-- Section78: simultaneous reopening, sharing retained coordinates but
+-- never sharing interior ownership. Clause identities stay original.
+def batchGlue {n k : Nat} (owner : Fin n → Option (Fin k))
+    (base : Assignment n) (patch : Fin k → Assignment n) : Assignment n :=
+  fun i => match owner i with
+    | none => base i
+    | some j => patch j i
+
+def batchLocal {n k : Nat} (owner : Fin n → Option (Fin k))
+    (base : Assignment n) (patch : Fin k → Assignment n)
+    (tag : Option (Fin k)) : Assignment n :=
+  fun i => match tag with
+    | none => base i
+    | some j => if owner i = some j then patch j i else base i
+
+theorem batch_clause_transport {n k : Nat} (c : Clause n)
+    (owner : Fin n → Option (Fin k)) (tag : Option (Fin k))
+    (base : Assignment n) (patch : Fin k → Assignment n)
+    (scope : ∀ l ∈ c, owner l.1 = none ∨ owner l.1 = tag) :
+    holds (batchGlue owner base patch) c ↔
+      holds (batchLocal owner base patch tag) c := by
+  apply holds_transport
+  intro l hl
+  rcases scope l hl with h | h
+  · cases tag <;> simp [batchGlue, batchLocal, h]
+  · cases tag <;> simp [batchGlue, batchLocal, h]
+
+theorem batch_glue_exact {n k : Nat} (F : List (Clause n))
+    (owner : Fin n → Option (Fin k)) (tag : Clause n → Option (Fin k))
+    (base : Assignment n) (patch : Fin k → Assignment n)
+    (scope : ∀ c ∈ F, ∀ l ∈ c, owner l.1 = none ∨ owner l.1 = tag c) :
+    models F (batchGlue owner base patch) ↔
+      ∀ c ∈ F, holds (batchLocal owner base patch (tag c)) c := by
+  constructor
+  · intro h c hc
+    exact (batch_clause_transport c owner (tag c) base patch (scope c hc)).mp
+      (h c hc)
+  · intro h c hc
+    exact (batch_clause_transport c owner (tag c) base patch (scope c hc)).mpr
+      (h c hc)
+
+theorem batch_retained {n k : Nat} (owner : Fin n → Option (Fin k))
+    (base : Assignment n) (patch : Fin k → Assignment n)
+    (i : Fin n) (h : owner i = none) :
+    batchGlue owner base patch i = base i := by
+  simp [batchGlue, h]
+
+end PNPConditionalAutarky

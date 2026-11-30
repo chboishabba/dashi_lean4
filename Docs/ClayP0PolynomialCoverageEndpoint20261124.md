@@ -1,4 +1,8 @@
 
+## Section76 — finite source-preserving prefix contraction (2026-12-01)
+
+Existing PNPFixedSourceGainExact extended with finite prefix agreement, strict digit contraction, n-step collapse, fixed point uniqueness, and conditional original-CNF zero-defect decision. Source-written only; no new axioms, no completed Q3 or postulated Banach dependency. Agda #1548 Section76 owns actual affine and 2-CNF prefix feasibility producers, exact residual codec, countercontrols and cost ledger. General nonlinear affordable continuation/semantic admission remains open, not implied by metric contraction. No CI.
+
 ## Section75 — PEqualNP zero-defect source receiver (2026-12-01)
 
 Existing PNPFixedSourceGainExact extended in-place with CoverChoice, CoverZeroDefect, coverZeroDefect_iff and existsCoverZeroDefect_iff; both-selected literal multiplicity remains explicit. Source-written, native kernel not run. Agda #1548 Section75 owns exact conditional cover energy, odd-thread contraction, upstream L204/L444/L687 pin, actual circuit upper compiler and local regression. No new axioms, no new native module, no imported external Mathlib dependency tree, no CI; all thirteen universal contracts remain open. Source/model transport to upstream is not asserted by this local receiver.

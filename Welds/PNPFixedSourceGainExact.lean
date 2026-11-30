@@ -225,3 +225,89 @@ theorem existsCoverZeroDefect_iff {n : Nat} (F : CNF n) :
       exact hx
 
 end PNPFixedSourceGain
+
+
+namespace PNPFixedSourceGain
+
+-- Section76: finite prefix contraction. No completed Q3 field, Banach
+-- postulate, or SAT oracle is imported. The semantic admission of K
+-- is separate from its finite metric convergence.
+def PrefixAgree {n : Nat} {A : Type} (k : Nat)
+    (x y : Fin n → A) : Prop :=
+  ∀ i : Fin n, i.val < k → x i = y i
+
+def PrefixContractive {n : Nat} {A : Type}
+    (K : (Fin n → A) → (Fin n → A)) : Prop :=
+  ∀ k x y, PrefixAgree k x y → PrefixAgree (k+1) (K x) (K y)
+
+def prefixIterate {A : Type} (K : A → A) : Nat → A → A
+  | 0, x => x
+  | k+1, x => K (prefixIterate K k x)
+
+theorem prefixIterate_agree {n : Nat} {A : Type}
+    (K : (Fin n → A) → (Fin n → A)) (h : PrefixContractive K)
+    (k : Nat) (x y : Fin n → A) :
+    PrefixAgree k (prefixIterate K k x) (prefixIterate K k y) := by
+  induction k with
+  | zero =>
+    intro i hi
+    exact False.elim (Nat.not_lt_zero _ hi)
+  | succ k ih =>
+    exact h k _ _ ih
+
+theorem prefixIterate_collapse {n : Nat} {A : Type}
+    (K : (Fin n → A) → (Fin n → A)) (h : PrefixContractive K)
+    (x y : Fin n → A) :
+    prefixIterate K n x = prefixIterate K n y := by
+  funext i
+  exact prefixIterate_agree K h n x y i i.isLt
+
+theorem prefixIterate_comm {A : Type} (K : A → A) (k : Nat) (x : A) :
+    prefixIterate K k (K x) = K (prefixIterate K k x) := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    change K (prefixIterate K k (K x)) = K (K (prefixIterate K k x))
+    rw [ih]
+
+theorem prefixIterate_fixed {n : Nat} {A : Type}
+    (K : (Fin n → A) → (Fin n → A)) (h : PrefixContractive K)
+    (x : Fin n → A) :
+    K (prefixIterate K n x) = prefixIterate K n x := by
+  calc
+    K (prefixIterate K n x) = prefixIterate K n (K x) :=
+      (prefixIterate_comm K n x).symm
+    _ = prefixIterate K n x := prefixIterate_collapse K h (K x) x
+
+theorem prefixIterate_of_fixed {A : Type} (K : A → A) (x : A)
+    (hx : K x = x) (k : Nat) : prefixIterate K k x = x := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    change K (prefixIterate K k x) = x
+    rw [ih, hx]
+
+theorem prefixFixed_unique {n : Nat} {A : Type}
+    (K : (Fin n → A) → (Fin n → A)) (h : PrefixContractive K)
+    (x y : Fin n → A) (hx : K x = x) (hy : K y = y) : x = y := by
+  calc
+    x = prefixIterate K n x := (prefixIterate_of_fixed K x hx n).symm
+    _ = prefixIterate K n y := prefixIterate_collapse K h x y
+    _ = y := prefixIterate_of_fixed K y hy n
+
+-- Reverse direction: semantic correctness is exactly the missing
+-- admission. A valid fixed point of a satisfiable source is sufficient.
+theorem prefixCover_decides {n : Nat} (F : CNF n)
+    (K : (Fin n → CoverChoice) → (Fin n → CoverChoice))
+    (h : PrefixContractive K) (seed : Fin n → CoverChoice)
+    (admit : (∃ x : Assignment n, Sat F x) →
+      ∀ t, K t = t → CoverZeroDefect F t) :
+    CoverZeroDefect F (prefixIterate K n seed) ↔
+      ∃ x : Assignment n, Sat F x := by
+  constructor
+  · intro hz
+    exact (existsCoverZeroDefect_iff F).1 ⟨_, hz⟩
+  · intro hs
+    exact admit hs _ (prefixIterate_fixed K h seed)
+
+end PNPFixedSourceGain

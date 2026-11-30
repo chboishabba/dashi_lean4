@@ -6,7 +6,7 @@ namespace PNPMCSPPrefixPatch
 realizes the relevant target and rivals with n-1 and 2*n-1 gates.
 These extensional lemmas charge samples, not arbitrary machine steps. -/
 def flipAt {N : Nat} (f : Fin N → Bool) (j : Fin N) : Fin N → Bool :=
-  fun x => if x = j then !f x else f x
+  fun x => if x = j then !(f x) else f x
 
 theorem flip_diff {N : Nat} (f : Fin N → Bool) (j x : Fin N) :
     f x ≠ flipAt f j x ↔ x = j := by
@@ -93,7 +93,7 @@ theorem patch_exact {N : Nat} (old want : Fin N → Bool)
     · have hz : hitCount (masks x) = 0 := by simp [hits,h,e]
       simpa [h,e] using toggle_zero (old x) (masks x) hz
     · have ho : hitCount (masks x) = 1 := by simp [hits,h,e]
-      have hn : !old x = want x := by
+      have hn : !(old x) = want x := by
         cases hx : old x <;> cases hw : want x <;> simp_all
       simpa [h,hn] using toggle_one (old x) (masks x) ho
   · have hz : hitCount (masks x) = 0 := by simp [hits,h]

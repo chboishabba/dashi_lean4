@@ -152,3 +152,76 @@ theorem missed_source_gain {n : Nat} (raw : CNF n → Option (Assignment n))
 -- clock and syntax enumeration are separate; no total computable
 -- gain deadline for every polynomial code is inferred.
 end PNPFixedSourceGain
+
+
+namespace PNPFixedSourceGain
+
+-- Section75: original-variable quotient of the PEqualNP promise-cover
+-- graph.  The third state retains BOTH selected literal vertices, not
+-- a zero truth value.  This is a local zero-defect semantics weld,
+-- not the external gate-elimination theorem or a resource bound.
+inductive CoverChoice where
+  | neg | pos | both
+  deriving DecidableEq
+
+def CoverChoice.admits : CoverChoice → Bool → Bool
+  | .neg, b => !b
+  | .pos, b => b
+  | .both, _ => true
+
+def CoverChoice.decode : CoverChoice → Bool
+  | .pos => true
+  | _ => false
+
+def CoverChoice.ofBool : Bool → CoverChoice
+  | false => .neg
+  | true => .pos
+
+theorem admits_decode (t : CoverChoice) (b : Bool)
+    (h : t ≠ .both) :
+    t.admits b = decide (t.decode = b) := by
+  cases t <;> cases b <;> simp_all [CoverChoice.admits, CoverChoice.decode]
+
+def CoverZeroDefect {n : Nat} (F : CNF n)
+    (t : Fin n → CoverChoice) : Prop :=
+  (∀ i, t i ≠ .both) ∧
+  ∀ c ∈ F, ∃ l ∈ c, (t l.1).admits l.2 = true
+
+theorem coverZeroDefect_iff {n : Nat} (F : CNF n)
+    (t : Fin n → CoverChoice) :
+    CoverZeroDefect F t ↔
+      (∀ i, t i ≠ .both) ∧ Sat F (fun i => (t i).decode) := by
+  constructor
+  · rintro ⟨h, hc⟩
+    refine ⟨h, ?_⟩
+    intro c hm
+    obtain ⟨l, hl, hv⟩ := hc c hm
+    rw [admits_decode (t l.1) l.2 (h l.1)] at hv
+    exact ⟨l, hl, of_decide_eq_true hv⟩
+  · rintro ⟨h, hc⟩
+    refine ⟨h, ?_⟩
+    intro c hm
+    obtain ⟨l, hl, hv⟩ := hc c hm
+    refine ⟨l, hl, ?_⟩
+    rw [admits_decode (t l.1) l.2 (h l.1)]
+    exact decide_eq_true hv
+
+theorem existsCoverZeroDefect_iff {n : Nat} (F : CNF n) :
+    (∃ t : Fin n → CoverChoice, CoverZeroDefect F t) ↔
+      ∃ x : Assignment n, Sat F x := by
+  constructor
+  · rintro ⟨t, ht⟩
+    exact ⟨fun i => (t i).decode, ((coverZeroDefect_iff F t).1 ht).2⟩
+  · rintro ⟨x, hx⟩
+    refine ⟨fun i => CoverChoice.ofBool (x i), ?_⟩
+    apply (coverZeroDefect_iff F _).2
+    constructor
+    · intro i
+      cases h : x i <;> simp [h, CoverChoice.ofBool]
+    · have e : (fun i => (CoverChoice.ofBool (x i)).decode) = x := by
+        funext i
+        cases h : x i <;> simp [h, CoverChoice.ofBool, CoverChoice.decode]
+      rw [e]
+      exact hx
+
+end PNPFixedSourceGain

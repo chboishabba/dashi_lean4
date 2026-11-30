@@ -1,4 +1,8 @@
 
+## Section75 — PEqualNP zero-defect source receiver (2026-12-01)
+
+Existing PNPFixedSourceGainExact extended in-place with CoverChoice, CoverZeroDefect, coverZeroDefect_iff and existsCoverZeroDefect_iff; both-selected literal multiplicity remains explicit. Source-written, native kernel not run. Agda #1548 Section75 owns exact conditional cover energy, odd-thread contraction, upstream L204/L444/L687 pin, actual circuit upper compiler and local regression. No new axioms, no new native module, no imported external Mathlib dependency tree, no CI; all thirteen universal contracts remain open. Source/model transport to upstream is not asserted by this local receiver.
+
 ## Section 69 — exact point isolation and patch reopening (2026-11-30)
 
 [Native proof owner](../Welds/PNPMCSPPrefixPatchExact.lean) instantiates the existing original disjoint-support read lower bound on point-flipped rivals and proves the zero/one-hit mask semantics used by the B2 Python patch on Agda #1548. No universal machine lower bound inferred. Actual candidate checking, synthesis, point-only obstruction and dyadic gate-budget fast path are separate; source-written only, kernel acceptance pending. See Agda Section69 roadmap for proof and executed Python receipts. Existing seven alternative endpoints remain open.

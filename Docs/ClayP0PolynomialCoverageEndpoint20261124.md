@@ -1,4 +1,8 @@
 
+## Section80 — finite periodic path replay (2026-12-01)
+
+Existing PNPTapeBlockSignedSpliceExact extended with cycleWord, cycleWord_length/replay and periodicPath_length/replay. Exact finite terminal transport, no free clock or bounded-state compiler axiom. The full quadratic representative existence and explicit circuit bound are proof-written in Agda #1548 Section80; native graph existence and resource acceptance remain separate. No CI; native kernel not executed.
+
 ## Section78 — simultaneous conditional source gluing (2026-12-01)
 
 Existing PNPConditionalAutarkyExact extended with batchGlue, batchLocal, batch_clause_transport, batch_glue_exact and batch_retained. Disjoint original interiors, common retained boundary, no cross-interior clause. Native source-written, kernel not run. Agda #1548 Section78 owns actual adaptive signed certificate batch and root census. Not universal separator discovery or a Clay theorem. No CI.

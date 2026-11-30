@@ -75,3 +75,44 @@ theorem signed_partition {X K : Type*} [Fintype X] [Fintype K]
   · simp
 
 end PNPTapeBlockSignedSplice
+
+
+namespace PNPTapeBlockSignedSplice
+
+-- Section80: exact terminal consumer of a compressed path.
+-- The finite graph pigeonhole and residue shortest-path bounds live
+-- in the companion roadmap and executable; they are not assumed here.
+def cycleWord {B : Type*} (v : List B) : Nat → List B
+  | 0 => []
+  | m+1 => v ++ cycleWord v m
+
+theorem cycleWord_length {B : Type*} (v : List B) (m : Nat) :
+    (cycleWord v m).length = m * v.length := by
+  induction m with
+  | zero => simp [cycleWord]
+  | succ m ih =>
+    simp [cycleWord, ih, Nat.succ_mul, Nat.add_comm]
+
+theorem cycleWord_replay {Q B : Type*} (step : Q → B → Q)
+    (q : Q) (v : List B) (closed : v.foldl step q = q)
+    (m : Nat) : (cycleWord v m).foldl step q = q := by
+  induction m with
+  | zero => rfl
+  | succ m ih =>
+    rw [cycleWord, List.foldl_append, closed, ih]
+
+theorem periodicPath_replay {Q B : Type*} (step : Q → B → Q)
+    (start mid target : Q) (u v w : List B) (m : Nat)
+    (enter : u.foldl step start = mid)
+    (closed : v.foldl step mid = mid)
+    (leave : w.foldl step mid = target) :
+    ((u ++ cycleWord v m) ++ w).foldl step start = target := by
+  rw [List.foldl_append, List.foldl_append, enter,
+    cycleWord_replay step mid v closed m, leave]
+
+theorem periodicPath_length {B : Type*} (u v w : List B) (m : Nat) :
+    ((u ++ cycleWord v m) ++ w).length =
+      u.length + m * v.length + w.length := by
+  simp [cycleWord_length]
+
+end PNPTapeBlockSignedSplice

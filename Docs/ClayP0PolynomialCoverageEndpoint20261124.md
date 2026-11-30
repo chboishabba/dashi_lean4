@@ -1,4 +1,8 @@
 
+## Section 69 — exact point isolation and patch reopening (2026-11-30)
+
+[Native proof owner](../Welds/PNPMCSPPrefixPatchExact.lean) instantiates the existing original disjoint-support read lower bound on point-flipped rivals and proves the zero/one-hit mask semantics used by the B2 Python patch on Agda #1548. No universal machine lower bound inferred. Actual candidate checking, synthesis, point-only obstruction and dyadic gate-budget fast path are separate; source-written only, kernel acceptance pending. See Agda Section69 roadmap for proof and executed Python receipts. Existing seven alternative endpoints remain open.
+
 
 
 ## Live delta — signed affine activation conflicts (2026-11-26)

@@ -27,7 +27,30 @@ def runScopedProtection (args : List String) : IO UInt32 := do
     ("world_truth_paid", toJson false)]).pretty
   return 0
 
+
+def runRecordedDependency (args : List String) : IO UInt32 := do
+  let [originalPath, candidatePath] := args
+    | do IO.eprintln "usage: GwbFamilyClosureRunner recorded-dependency ORIGINAL_GRAPH_JSON CANDIDATE_FRONTIER_JSON"; return 2
+  let rawOriginal ← IO.FS.readFile originalPath
+  let rawCandidate ← IO.FS.readFile candidatePath
+  let .ok original := Json.parse rawOriginal | return 1
+  let .ok candidate := Json.parse rawCandidate | return 1
+  if !checkRecordedDependencyJson original candidate then
+    IO.eprintln "SLR_RECORDED_DEPENDENCY_REJECTED"
+    return 1
+  if (← IO.FS.readFile originalPath) != rawOriginal || (← IO.FS.readFile candidatePath) != rawCandidate then return 1
+  IO.println (Json.mkObj [
+    ("schema", toJson ("slr.golden-recorded-dependency.v1" : String)),
+    ("exact_finite_reachability_checked", toJson true),
+    ("original_graph_authentication_paid", toJson false),
+    ("all_possible_source_paths_paid", toJson false),
+    ("consumer_reuse_authorized", toJson false),
+    ("promotion_authorized", toJson false)]).pretty
+  return 0
+
 def main (args : List String) : IO UInt32 := do
+  if args.head? == some "recorded-dependency" then
+    return ← runRecordedDependency args.tail
   if args.head? == some "source-state-capsule" then
     return ← runScopedProtection args.tail
   let [familyPath, closurePath, left, right] := args

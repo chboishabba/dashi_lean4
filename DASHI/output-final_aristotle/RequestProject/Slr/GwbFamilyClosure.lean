@@ -246,6 +246,160 @@ theorem decodedScopedProtectionRetainsAll (original envelope : Json)
 theorem protectedUnknownIsNotOmissible :
     checkProtectedRefs ["located", "unlocated"] ["located"] = false := by decide
 
+
+/-- A typed numeric node is revision-local. Two equal integers in
+different source kinds are not the same dependency coordinate. -/
+abbrev RecordedDependencyNode := Nat × Nat
+abbrev RecordedDependencyEdge := RecordedDependencyNode × RecordedDependencyNode
+
+inductive RecordedReach (seeds : List RecordedDependencyNode)
+    (edges : List RecordedDependencyEdge) : RecordedDependencyNode → Prop where
+  | seed {v} : v ∈ seeds → RecordedReach seeds edges v
+  | step {a b} : RecordedReach seeds edges a → (a, b) ∈ edges →
+      RecordedReach seeds edges b
+
+/-- Independent bounded graph certificate. Each reached node must be
+a seed or the endpoint of an edge from an earlier certified node.
+This rules out disconnected cycles being smuggled into the cone. -/
+def checkRecordedDiscovery (seeds : List RecordedDependencyNode)
+    (edges : List RecordedDependencyEdge) :
+    List RecordedDependencyNode → List RecordedDependencyNode → Bool
+  | _, [] => true
+  | prior, v :: tail =>
+      (decide (v ∈ seeds) ||
+        edges.any (fun e => decide (e.1 ∈ prior) && decide (e.2 = v))) &&
+      checkRecordedDiscovery seeds edges (v :: prior) tail
+
+theorem recordedDiscoverySound (seeds : List RecordedDependencyNode)
+    (edges : List RecordedDependencyEdge)
+    (prior todo : List RecordedDependencyNode)
+    (hp : ∀ v ∈ prior, RecordedReach seeds edges v)
+    (h : checkRecordedDiscovery seeds edges prior todo = true) :
+    ∀ v ∈ todo, RecordedReach seeds edges v := by
+  induction todo generalizing prior with
+  | nil => simp
+  | cons v tail ih =>
+      have hs := (Bool.and_eq_true.mp h)
+      have hv : RecordedReach seeds edges v := by
+        rcases Bool.or_eq_true.mp hs.1 with hseed | hedge
+        · exact RecordedReach.seed (of_decide_eq_true hseed)
+        · obtain ⟨e, he, hmatch⟩ := List.any_eq_true.mp hedge
+          have hm := Bool.and_eq_true.mp hmatch
+          have hh : e.2 = v := of_decide_eq_true hm.2
+          have hstep : RecordedReach seeds edges e.2 :=
+            RecordedReach.step (hp e.1 (of_decide_eq_true hm.1)) he
+          simpa [hh] using hstep
+      have hp' : ∀ u ∈ v :: prior, RecordedReach seeds edges u := by
+        intro u hu
+        rcases List.mem_cons.mp hu with heq | hmem
+        · simpa [heq] using hv
+        · exact hp u hmem
+      intro u hu
+      rcases List.mem_cons.mp hu with heq | hmem
+      · simpa [heq] using hv
+      · exact ih (v :: prior) hp' hs.2 u hmem
+
+def checkRecordedCone (seeds : List RecordedDependencyNode)
+    (edges : List RecordedDependencyEdge)
+    (discovery reached : List RecordedDependencyNode) : Bool :=
+  decide discovery.Nodup &&
+  decide reached.Nodup &&
+  seeds.all (fun v => decide (v ∈ reached)) &&
+  edges.all (fun e => !decide (e.1 ∈ reached) || decide (e.2 ∈ reached)) &&
+  discovery.all (fun v => decide (v ∈ reached)) &&
+  reached.all (fun v => decide (v ∈ discovery)) &&
+  checkRecordedDiscovery seeds edges [] discovery
+
+theorem recordedReachContained (seeds : List RecordedDependencyNode)
+    (edges : List RecordedDependencyEdge) (reached : List RecordedDependencyNode)
+    (hseed : ∀ v ∈ seeds, v ∈ reached)
+    (hclosed : ∀ e ∈ edges, e.1 ∈ reached → e.2 ∈ reached)
+    {v : RecordedDependencyNode} (h : RecordedReach seeds edges v) :
+    v ∈ reached := by
+  induction h with
+  | seed hs => exact hseed _ hs
+  | step _ he ih => exact hclosed _ he ih
+
+/-- Both directions, relative to a supplied independently enumerated
+finite edge inventory. Neither graph coverage nor semantic licence follows. -/
+theorem checkedRecordedConeExact (seeds : List RecordedDependencyNode)
+    (edges : List RecordedDependencyEdge)
+    (discovery reached : List RecordedDependencyNode)
+    (h : checkRecordedCone seeds edges discovery reached = true) :
+    ∀ v, v ∈ reached ↔ RecordedReach seeds edges v := by
+  have hh :
+      discovery.Nodup ∧ reached.Nodup ∧
+      (∀ v ∈ seeds, v ∈ reached) ∧
+      (∀ e ∈ edges, (!decide (e.1 ∈ reached) || decide (e.2 ∈ reached)) = true) ∧
+      (∀ v ∈ discovery, v ∈ reached) ∧
+      (∀ v ∈ reached, v ∈ discovery) ∧
+      checkRecordedDiscovery seeds edges [] discovery = true := by
+    simpa only [checkRecordedCone, Bool.and_eq_true, List.all_eq_true,
+      decide_eq_true_eq, and_assoc] using h
+  have closed : ∀ e ∈ edges, e.1 ∈ reached → e.2 ∈ reached := by
+    intro e he ha
+    have hv := hh.2.2.2.1 e he
+    have ht : decide (e.1 ∈ reached) = true := decide_eq_true ha
+    rw [ht] at hv
+    exact of_decide_eq_true (by simpa using hv)
+  intro v
+  constructor
+  · intro hv
+    exact recordedDiscoverySound seeds edges [] discovery (by simp)
+      hh.2.2.2.2.2.2 v (hh.2.2.2.2.2.1 v hv)
+  · intro hv
+    exact recordedReachContained seeds edges reached hh.2.2.1 closed hv
+
+/-- Explicit negative controls: equal surrogate ID across kinds is not
+an identity; a disconnected cycle cannot pay an extra retained node. -/
+theorem recordedDependencyCycleCannotInventReach :
+    checkRecordedCone [(1, 7)] [((2, 7), (3, 7)), ((3, 7), (2, 7))]
+      [(1, 7), (2, 7), (3, 7)] [(1, 7), (2, 7), (3, 7)] = false := by decide
+
+theorem recordedDependencyWithdrawalCannotHideDemand :
+    checkRecordedCone [(1, 7)] [((1, 7), (2, 7)), ((2, 7), (7, 12))]
+      [(1, 7), (2, 7)] [(1, 7), (2, 7)] = false := by decide
+
+private def decodeDepNode (j : Json) : Option RecordedDependencyNode := do
+  let a ← j.getArr?.toOption
+  if a.size != 2 then none else do
+    let k ← a[0]?.bind (fun x => x.getNat?.toOption)
+    let id ← a[1]?.bind (fun x => x.getNat?.toOption)
+    if k == 0 || id == 0 then none else some (k, id)
+
+private def decodeDepEdge (j : Json) : Option RecordedDependencyEdge := do
+  let a ← j.getArr?.toOption
+  if a.size != 3 then none else do
+    let x ← a[0]?.bind decodeDepNode
+    let y ← a[1]?.bind decodeDepNode
+    let lane ← a[2]?.bind (fun x => x.getStr?.toOption)
+    if lane.isEmpty then none else some (x, y)
+
+/-- Original input must be a separate original graph export, not a copy
+of the candidate selected edges. Authentication is external. -/
+def checkRecordedDependencyJson (original candidate : Json) : Bool :=
+  (do
+    let originalSeeds ← rows original "seed_nodes"
+    let originalEdges ← rows original "edges"
+    let candidateSeeds ← rows candidate "seed_nodes"
+    let reachedRows ← rows candidate "reached_nodes"
+    let discoveryRows ← rows candidate "discovery_order"
+    let seeds ← originalSeeds.mapM decodeDepNode
+    let edges ← originalEdges.mapM decodeDepEdge
+    let reached ← reachedRows.mapM decodeDepNode
+    let discovery ← discoveryRows.mapM decodeDepNode
+    if str candidate "status" != some "finite_recorded_dependency_frontier" ||
+       str original "run" != str candidate "run" ||
+       str original "document" != str candidate "document" ||
+       str original "packet" != str candidate "packet" ||
+       str original "run" == none || str original "document" == none ||
+       str original "packet" == none ||
+       candidateSeeds != originalSeeds ||
+       nat candidate "scoped_edge_count" != some originalEdges.length ||
+       bool candidate "consumer_reuse_authorized" != some false ||
+       bool candidate "publication_authorized" != some false
+    then none else some (checkRecordedCone seeds edges discovery reached)).getD false
+
 end Wikidata.Slr.GwbFamilyClosure
 
 #print axioms Wikidata.Slr.GwbFamilyClosure.checkedPartitionSound
@@ -255,3 +409,5 @@ end Wikidata.Slr.GwbFamilyClosure
 #print axioms Wikidata.Slr.GwbFamilyClosure.checkedProtectedRefsSound
 #print axioms Wikidata.Slr.GwbFamilyClosure.omittedProtectedRefRejects
 #print axioms Wikidata.Slr.GwbFamilyClosure.decodedScopedProtectionRetainsAll
+
+#print axioms Wikidata.Slr.GwbFamilyClosure.checkedRecordedConeExact

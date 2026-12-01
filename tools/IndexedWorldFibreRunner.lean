@@ -48,8 +48,10 @@ def main (args : List String) : IO UInt32 := do
       let record := (entities.getObjVal? qid).toOption.getD Json.null
       let some entityRevision := (record.getObjValAs? Nat "lastrevid").toOption | return 1
       if entityRevision == 0 then return 1
-      let properties := (← IO.FS.readFile propertiesFile).splitOn "\n"
-        |>.filter (fun p => !p.isEmpty)
+      let properties ← if propertiesFile == "--all-properties" then
+        pure ((Wikidata.Cli.objEntries ((record.getObjVal? "claims").toOption.getD Json.null)).map Prod.fst)
+      else
+        pure ((← IO.FS.readFile propertiesFile).splitOn "\n" |>.filter (fun p => !p.isEmpty))
       let checked := match edition with
         | some e => Wikidata.Slr.IndexedWorldFibreInspection.checkEditionRoot
             e qid title article source projection entity

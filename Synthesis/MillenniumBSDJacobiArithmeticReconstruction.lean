@@ -793,8 +793,9 @@ theorem jacobiPrimary_factor_right {a b u v : ℤ}
     omega
   have hav : Even (a*v) := by
     refine ⟨z-s*u, ?_⟩
-    rw [hs] at hz
-    linarith
+    calc
+      a*v = (a*v+b*u)-b*u := by ring
+      _ = (z-s*u)+(z-s*u) := by rw [hz,hs]; ring
   rw [Int.even_mul] at hav
   have hv : Even v := hav.resolve_left haNotEven
   constructor
@@ -922,5 +923,161 @@ theorem jacobiPrimary_division_norm {p : ℕ} (hp : p.Prime)
     (p : ℤ)*(u^2+v^2) = (a^2+b^2)*(u^2+v^2) := by rw [hab]
     _ = (a*u-b*v)^2+(a*v+b*u)^2 := (jacobiGaussianNorm_mul a b u v).symm
     _ = _ := by rw [← hx,← hy,hxy]
+
+/-! Split-prime fibre union and overlap: the two branches are NOT
+disjoint at higher powers. Their common fibre is exactly the rational
+prime multiple. This is the geometric origin of the negative Euler term.
+-/
+
+def JacobiPrimaryNormFibre (n : ℤ) : Set (ℤ × ℤ) :=
+  {z | JacobiPrimaryCoordinate z.1 z.2 ∧ z.1^2+z.2^2=n}
+
+def jacobiGaussianMul (a b : ℤ) (z : ℤ × ℤ) : ℤ × ℤ :=
+  (a*z.1-b*z.2,a*z.2+b*z.1)
+
+theorem jacobiGaussianMul_mem_fibre {a b n m : ℤ}
+    (hab : JacobiPrimaryCoordinate a b) (hnorm : a^2+b^2=m)
+    {z : ℤ × ℤ} (hz : z ∈ JacobiPrimaryNormFibre n) :
+    jacobiGaussianMul a b z ∈ JacobiPrimaryNormFibre (m*n) := by
+  change JacobiPrimaryCoordinate z.1 z.2 ∧ z.1^2+z.2^2=n at hz
+  change JacobiPrimaryCoordinate (a*z.1-b*z.2) (a*z.2+b*z.1) ∧
+    (a*z.1-b*z.2)^2+(a*z.2+b*z.1)^2=m*n
+  exact ⟨jacobiPrimary_mul hab hz.1,by rw [jacobiGaussianNorm_mul,hnorm,hz.2]⟩
+
+/-- The actual higher norm fibre is the union of the two conjugate
+images. This is a set equality on signed integer pairs, not a cardinality
+assertion or a supplied Euler recurrence. -/
+theorem jacobiPrimary_split_fibre_union {p : ℕ} (hp : p.Prime)
+    {a b : ℤ} (hab : JacobiPrimaryCoordinate a b)
+    (hnorm : a^2+b^2=(p : ℤ)) (n : ℤ) :
+    JacobiPrimaryNormFibre ((p : ℤ)*n) =
+      (jacobiGaussianMul a b '' JacobiPrimaryNormFibre n) ∪
+      (jacobiGaussianMul a (-b) '' JacobiPrimaryNormFibre n) := by
+  ext z
+  rcases z with ⟨x,y⟩
+  constructor
+  · intro hz
+    change JacobiPrimaryCoordinate x y ∧ x^2+y^2=(p : ℤ)*n at hz
+    rcases jacobiPrimary_split_descent hp hab hz.1 hnorm ⟨n,hz.2⟩ with hl | hr
+    · obtain ⟨u,v,hprim,hx,hy⟩ := hl
+      left
+      refine ⟨(u,v),⟨hprim,jacobiPrimary_division_norm hp hnorm hz.2 hx hy⟩,?_⟩
+      exact Prod.ext hx.symm hy.symm
+    · obtain ⟨u,v,hprim,hx,hy⟩ := hr
+      right
+      have hnorm' : a^2+(-b)^2=(p : ℤ) := by simpa using hnorm
+      have hx' : x=a*u-(-b)*v := by linarith
+      have hy' : y=a*v+(-b)*u := by linarith
+      refine ⟨(u,v),⟨hprim,jacobiPrimary_division_norm hp hnorm' hz.2 hx' hy'⟩,?_⟩
+      exact Prod.ext hx'.symm hy'.symm
+  · rintro (⟨z,hz,rfl⟩ | ⟨z,hz,rfl⟩)
+    · exact jacobiGaussianMul_mem_fibre hab hnorm hz
+    · exact jacobiGaussianMul_mem_fibre (jacobiPrimary_conj hab)
+        (by simpa using hnorm) hz
+
+theorem jacobiGaussianMul_injective {a b : ℤ} (h : a^2+b^2 ≠ 0) :
+    Function.Injective (jacobiGaussianMul a b) := by
+  rintro ⟨u,v⟩ ⟨s,t⟩ heq
+  have hx := congrArg Prod.fst heq
+  have hy := congrArg Prod.snd heq
+  change a*u-b*v=a*s-b*t at hx
+  change a*v+b*u=a*t+b*s at hy
+  obtain ⟨hu,hv⟩ := jacobiPrimary_factor_unique h hx hy
+  exact Prod.ext hu hv
+
+/-- If both conjugate divisors occur, the original two coordinates are
+divisible by p. In particular the two branches cannot be counted twice
+without the rational-prime overlap correction. -/
+theorem jacobiPrimary_both_factors_dvd {p : ℕ} (hp : p.Prime)
+    (hp2 : 2 < p) {a b x y u v s t : ℤ}
+    (hab : JacobiPrimaryCoordinate a b) (hnorm : a^2+b^2=(p : ℤ))
+    (hx : x=a*u-b*v) (hy : y=a*v+b*u)
+    (hx' : x=a*s+b*t) (hy' : y=a*t-b*s) :
+    (p : ℤ) ∣ x ∧ (p : ℤ) ∣ y := by
+  have hpInt : Prime (p : ℤ) := (Nat.prime_iff_prime_int).mp hp
+  have hnotA := jacobiPrimary_real_not_prime_dvd hp hab hnorm
+  have hnot2 : ¬ (p : ℤ) ∣ (2 : ℤ) := by
+    intro h
+    have h' : p ∣ 2 := by exact_mod_cast h
+    have hle := Nat.le_of_dvd (by decide : 0 < (2 : ℕ)) h'
+    omega
+  have hdot : x*a+y*b=(p : ℤ)*u := by
+    calc
+      x*a+y*b=(a^2+b^2)*u := by rw [hx,hy]; ring
+      _ = _ := by rw [hnorm]
+  have hdot' : x*a-y*b=(p : ℤ)*s := by
+    calc
+      x*a-y*b=(a^2+b^2)*s := by rw [hx',hy']; ring
+      _ = _ := by rw [hnorm]
+  have hcross : y*a-x*b=(p : ℤ)*v := by
+    calc
+      y*a-x*b=(a^2+b^2)*v := by rw [hx,hy]; ring
+      _ = _ := by rw [hnorm]
+  have hcross' : y*a+x*b=(p : ℤ)*t := by
+    calc
+      y*a+x*b=(a^2+b^2)*t := by rw [hx',hy']; ring
+      _ = _ := by rw [hnorm]
+  have hdx : (p : ℤ) ∣ 2*(a*x) := ⟨u+s,by linarith⟩
+  have hdy : (p : ℤ) ∣ 2*(a*y) := ⟨v+t,by linarith⟩
+  exact ⟨(hpInt.dvd_mul.mp ((hpInt.dvd_mul.mp hdx).resolve_left hnot2)).resolve_left hnotA,
+    (hpInt.dvd_mul.mp ((hpInt.dvd_mul.mp hdy).resolve_left hnot2)).resolve_left hnotA⟩
+
+theorem jacobiPrimary_rational_split_prime {p : ℕ} (hmod : p % 4 = 1) :
+    JacobiPrimaryCoordinate (p : ℤ) 0 := by
+  constructor
+  · exact ⟨0,by ring⟩
+  · refine ⟨(p/4 : ℕ),?_⟩
+    have h : p=4*(p/4)+1 := by omega
+    exact_mod_cast h
+
+/-- Actual intersection of the two conjugate images at norm p²n:
+multiplication by the rational split prime on the norm-n fibre. -/
+theorem jacobiPrimary_split_fibre_overlap {p : ℕ} (hp : p.Prime)
+    (hp2 : 2 < p) (hmod : p % 4 = 1)
+    {a b : ℤ} (hab : JacobiPrimaryCoordinate a b)
+    (hnorm : a^2+b^2=(p : ℤ)) (n : ℤ) :
+    (jacobiGaussianMul a b '' JacobiPrimaryNormFibre ((p : ℤ)*n)) ∩
+    (jacobiGaussianMul a (-b) '' JacobiPrimaryNormFibre ((p : ℤ)*n)) =
+    jacobiGaussianMul (p : ℤ) 0 '' JacobiPrimaryNormFibre n := by
+  ext z
+  constructor
+  · rintro ⟨⟨⟨u,v⟩,huv,he⟩,⟨⟨s,t⟩,hst,he'⟩⟩
+    rcases z with ⟨x,y⟩
+    have hx : x=a*u-b*v := (congrArg Prod.fst he).symm
+    have hy : y=a*v+b*u := (congrArg Prod.snd he).symm
+    have hx' : x=a*s+b*t := by
+      have h := (congrArg Prod.fst he').symm
+      change x=a*s-(-b)*t at h
+      linarith
+    have hy' : y=a*t-b*s := by
+      have h := (congrArg Prod.snd he').symm
+      change y=a*t+(-b)*s at h
+      linarith
+    obtain ⟨⟨c,hc⟩,⟨d,hd⟩⟩ :=
+      jacobiPrimary_both_factors_dvd hp hp2 hab hnorm hx hy hx' hy'
+    have hz : (x,y) ∈ JacobiPrimaryNormFibre ((p : ℤ)*((p : ℤ)*n)) := by
+      rw [← he]
+      exact jacobiGaussianMul_mem_fibre hab hnorm huv
+    change JacobiPrimaryCoordinate x y ∧ x^2+y^2=(p : ℤ)*((p : ℤ)*n) at hz
+    have hprim : JacobiPrimaryCoordinate c d := by
+      apply jacobiPrimary_factor_right (jacobiPrimary_rational_split_prime hmod)
+      simpa [← hc,← hd] using hz.1
+    have hpne : (p : ℤ) ≠ 0 := by exact_mod_cast hp.ne_zero
+    have hsmall : c^2+d^2=n := by
+      apply mul_left_cancel₀ (pow_ne_zero 2 hpne)
+      calc
+        (p : ℤ)^2*(c^2+d^2)=x^2+y^2 := by rw [hc,hd]; ring
+        _ = _ := by rw [hz.2]; ring
+    refine ⟨(c,d),⟨hprim,hsmall⟩,?_⟩
+    apply Prod.ext <;> simp [jacobiGaussianMul,hc,hd]
+  · rintro ⟨⟨u,v⟩,huv,rfl⟩
+    have hnorm' : a^2+(-b)^2=(p : ℤ) := by simpa using hnorm
+    constructor
+    · refine ⟨jacobiGaussianMul a (-b) (u,v),
+        jacobiGaussianMul_mem_fibre (jacobiPrimary_conj hab) hnorm' huv,?_⟩
+      apply Prod.ext <;> simp [jacobiGaussianMul] <;> nlinarith [hnorm]
+    · refine ⟨jacobiGaussianMul a b (u,v),
+        jacobiGaussianMul_mem_fibre hab hnorm huv,?_⟩
+      apply Prod.ext <;> simp [jacobiGaussianMul] <;> nlinarith [hnorm]
 
 end Synthesis.Millennium.BSD

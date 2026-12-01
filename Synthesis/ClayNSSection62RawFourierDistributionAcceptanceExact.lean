@@ -1,0 +1,5 @@
+import Synthesis.NavierStokesOriginalRawFourierDistributionExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_raw_coefficient_energy_bound
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_raw_fourier_test_summable
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_raw_momentum_source_eq

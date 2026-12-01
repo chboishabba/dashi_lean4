@@ -1,0 +1,3 @@
+import Synthesis.NavierStokesOriginalIntegratedPressureDifferenceExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.integrated_original_pressure_difference

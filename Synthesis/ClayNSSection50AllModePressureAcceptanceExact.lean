@@ -1,0 +1,5 @@
+import Synthesis.NavierStokesOriginalModalRawPressureSplitExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_pressure_zero_mode
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_pressure_series_summable_all
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_modal_pressure_all_modes

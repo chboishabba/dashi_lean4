@@ -659,4 +659,120 @@ structure JacobiArithmeticBoundaryStatus where
 def jacobiArithmeticBoundaryStatus : JacobiArithmeticBoundaryStatus :=
   ⟨true, true, true, false, true, true, false, true⟩
 
+/-! Signed primary Gaussian coordinates, on the actual Jacobi sign.
+The normalization is x odd, y even, x+y = 1 mod 4. It is multiplicatively
+closed; conjugation preserves it. This is the orientation weld needed before
+Gaussian unique factorization can be used on the Jacobi convolution.
+Classical CM Hecke character normalization; DASHI explicit signed coordinates.
+-/
+
+def JacobiPrimaryCoordinate (x y : ℤ) : Prop :=
+  (∃ s : ℤ, y = 2*s) ∧ (∃ t : ℤ, x+y = 4*t+1)
+
+theorem jacobiPrimary_mul {x y u v : ℤ}
+    (h : JacobiPrimaryCoordinate x y)
+    (g : JacobiPrimaryCoordinate u v) :
+    JacobiPrimaryCoordinate (x*u-y*v) (x*v+y*u) := by
+  rcases h with ⟨⟨s,hs⟩,⟨t,ht⟩⟩
+  rcases g with ⟨⟨a,ha⟩,⟨b,hb⟩⟩
+  constructor
+  · refine ⟨x*a+s*u, ?_⟩
+    rw [hs,ha]
+    ring
+  · refine ⟨4*t*b+t+b-2*s*a, ?_⟩
+    calc
+      x*u-y*v+(x*v+y*u) = (x+y)*(u+v)-2*y*v := by ring
+      _ = _ := by rw [ht,hb,hs,ha]; ring
+
+theorem jacobiPrimary_conj {x y : ℤ}
+    (h : JacobiPrimaryCoordinate x y) :
+    JacobiPrimaryCoordinate x (-y) := by
+  rcases h with ⟨⟨s,hs⟩,⟨t,ht⟩⟩
+  constructor
+  · exact ⟨-s, by rw [hs]; ring⟩
+  · refine ⟨t-s, ?_⟩
+    linarith
+
+theorem jacobiPrimary_neg_excluded {x y : ℤ}
+    (h : JacobiPrimaryCoordinate x y) :
+    ¬ JacobiPrimaryCoordinate (-x) (-y) := by
+  rintro ⟨_,⟨t,ht⟩⟩
+  obtain ⟨s,hs⟩ := h.2
+  omega
+
+theorem jacobiGaussianNorm_mul (x y u v : ℤ) :
+    (x*u-y*v)^2+(x*v+y*u)^2 = (x^2+y^2)*(u^2+v^2) := by ring
+
+private theorem jacobiSign_even (k : ℕ) (h : Even k) :
+    (-1 : ℤ)^k = 1 := by
+  obtain ⟨j,hj⟩ := h
+  rw [show k = 2*j by omega,pow_mul]
+  norm_num
+
+private theorem jacobiSign_odd (k : ℕ) (h : Odd k) :
+    (-1 : ℤ)^k = -1 := by
+  obtain ⟨j,hj⟩ := h
+  rw [show k = 2*j+1 by omega,pow_succ,pow_mul]
+  norm_num
+
+/-- The sign in the actual odd/even Jacobi convolution is precisely the
+primary Gaussian representative, not a sign assigned after norm factoring. -/
+theorem jacobiSignedCoordinates_primary (r s : ℕ) :
+    JacobiPrimaryCoordinate
+      ((-1 : ℤ)^(r+s)*(2*(r : ℤ)+1))
+      ((-1 : ℤ)^(r+s)*(2*(s : ℤ))) := by
+  rcases Nat.even_or_odd (r+s) with he | ho
+  · rw [jacobiSign_even _ he]
+    obtain ⟨j,hj⟩ := he
+    have hj' : (r : ℤ)+(s : ℤ)=2*(j : ℤ) := by exact_mod_cast (show r+s=2*j by omega)
+    constructor
+    · exact ⟨(s : ℤ), by ring⟩
+    · exact ⟨(j : ℤ), by linarith⟩
+  · rw [jacobiSign_odd _ ho]
+    obtain ⟨j,hj⟩ := ho
+    have hj' : (r : ℤ)+(s : ℤ)=2*(j : ℤ)+1 := by exact_mod_cast (show r+s=2*j+1 by omega)
+    constructor
+    · exact ⟨-(s : ℤ), by ring⟩
+    · exact ⟨-(j : ℤ)-1, by linarith⟩
+
+/-- Nonzero companion: the two conjugate primary elements give exactly
+one nonzero term of the original Jacobi antidiagonal convolution. -/
+theorem jacobiConjugatePair_actualWeight (r : ℕ) {s : ℕ} (hs : 0 < s) :
+    cmJacobiOddCoeff ((2*r+1)^2) * cmJacobiEvenCoeff (4*s^2) =
+      2 * ((-1 : ℂ)^(r+s)) * (2*r+1) := by
+  rw [cmJacobiOddCoeff_canonicalSquare, cmJacobiEvenCoeff_canonicalSquare hs, pow_add]
+  ring
+
+/-- Zero imaginary coordinate is a singleton, not two conjugates. -/
+theorem jacobiAxis_actualWeight (r : ℕ) :
+    cmJacobiOddCoeff ((2*r+1)^2) * cmJacobiEvenCoeff 0 =
+      ((-1 : ℂ)^r) * (2*r+1) := by
+  have hz : cmJacobiEvenCoeff 0 = 1 := by simp [cmJacobiEvenCoeff]
+  rw [cmJacobiOddCoeff_canonicalSquare,hz,mul_one]
+
+/-- Only split-prime higher powers remain in the local Euler recurrence.
+The actual inert theorem above is consumed, not exposed as an extra premise. -/
+def JacobiSplitPrimePowerRecurrence : Prop :=
+  ∀ (p : ℕ) (hp : p.Prime), p % 4 = 1 → ∀ k : ℕ,
+    cmJacobiArithmeticFunction (p ^ (k+2)) =
+      ((@frobeniusCoefficient p ⟨hp⟩ : ℤ) : ℂ) *
+        cmJacobiArithmeticFunction (p ^ (k+1)) -
+      (p : ℂ) * cmJacobiArithmeticFunction (p ^ k)
+
+theorem jacobiOddPrimePowerRecurrence_of_split
+    (hsplit : JacobiSplitPrimePowerRecurrence) :
+    JacobiOddPrimePowerRecurrence := by
+  intro p hp hp2 k
+  rcases (Nat.odd_mod_four_iff.mp
+      (hp.eq_two_or_odd.resolve_left hp2)) with h1 | h3
+  · exact hsplit p hp h1 k
+  · exact jacobi_inertPrimePowerRecurrence_paid hp h3 k
+
+theorem jacobiRepresentationMatchesElliptic_of_split_and_mul
+    (hmul : JacobiArithmeticMultiplicativity)
+    (hsplit : JacobiSplitPrimePowerRecurrence) :
+    JacobiRepresentationMatchesElliptic :=
+  jacobiRepresentationMatchesElliptic_of_cmData
+    ⟨hmul, jacobiOddPrimePowerRecurrence_of_split hsplit⟩
+
 end Synthesis.Millennium.BSD

@@ -2,7 +2,34 @@ import RequestProject.Slr.GwbFamilyClosure
 
 open Lean Wikidata.Slr.GwbFamilyClosure
 
+def runScopedProtection (args : List String) : IO UInt32 := do
+  let [originalPath, capsulePath] := args
+    | do IO.eprintln "usage: GwbFamilyClosureRunner source-state-capsule ORIGINAL_FORMAL_FRONTIER_JSON CAPSULE_JSON"; return 2
+  let rawOriginal ← IO.FS.readFile originalPath
+  let rawCapsule ← IO.FS.readFile capsulePath
+  let .ok original := Json.parse rawOriginal | return 1
+  let .ok capsule := Json.parse rawCapsule | return 1
+  if !checkScopedProtection original capsule then
+    IO.eprintln "SLR_SCOPED_PROTECTION_REJECTED"
+    return 1
+  let some (active, retained) := decodeScopedProtection original capsule | return 1
+  if (← IO.FS.readFile originalPath) != rawOriginal || (← IO.FS.readFile capsulePath) != rawCapsule then return 1
+  IO.println (Json.mkObj [
+    ("schema", toJson ("slr.golden-scoped-protection.v1" : String)),
+    ("original_open_obligation_count", toJson active.length),
+    ("retained_open_obligation_count", toJson retained.length),
+    ("exact_scoped_protection_checked", toJson true),
+    ("original_formal_pointer_bodies_checked", toJson true),
+    ("global_protection_inventory_complete", toJson false),
+    ("independent_original_export_authenticated", toJson false),
+    ("formal_pointer_authentication_paid", toJson false),
+    ("promotion_authorized", toJson false),
+    ("world_truth_paid", toJson false)]).pretty
+  return 0
+
 def main (args : List String) : IO UInt32 := do
+  if args.head? == some "source-state-capsule" then
+    return ← runScopedProtection args.tail
   let [familyPath, closurePath, left, right] := args
     | do IO.eprintln "usage: GwbFamilyClosureRunner FAMILY_JSON CLOSURE_JSON LEFT_SELECTOR RIGHT_SELECTOR"; return 2
   let rawFamily ← IO.FS.readFile familyPath

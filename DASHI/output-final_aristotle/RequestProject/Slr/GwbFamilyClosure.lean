@@ -168,8 +168,90 @@ def checkRootDisagreement (family closure : Json) (a b : String) : Bool :=
       a != b && x == y && isRootHead p != isRootHead q
   | _, _ => false
 
+
+/-- Scoped finite protection, not global ActiveProtected completeness.
+The independently exported original open-obligation inventory is the left
+input; the capsule's declared retained refs are the right input. -/
+def checkProtectedRefs (original retained : List String) : Bool :=
+  decide original.Nodup && decide retained.Nodup &&
+  original.all (fun r => decide (r ∈ retained)) &&
+  retained.all (fun r => decide (r ∈ original))
+
+theorem checkedProtectedRefsSound (original retained : List String)
+    (h : checkProtectedRefs original retained = true) :
+    original.Nodup ∧ retained.Nodup ∧
+      (∀ r ∈ original, r ∈ retained) ∧ (∀ r ∈ retained, r ∈ original) := by
+  simpa only [checkProtectedRefs, Bool.and_eq_true, List.all_eq_true,
+    decide_eq_true_eq, and_assoc] using h
+
+/-- An unlocated obligation is still protected. A missing protected
+coordinate is a direct falsifier, regardless of routing support or count. -/
+theorem omittedProtectedRefRejects (original retained : List String)
+    (r : String) (active : r ∈ original) (omitted : r ∉ retained) :
+    checkProtectedRefs original retained ≠ true := by
+  intro h
+  exact omitted ((checkedProtectedRefsSound original retained h).2.2.1 r active)
+
+private def protectedStrings (j : Json) (k : String) : Option (List String) :=
+  ((j.getObjValAs? (Array String) k).toOption).map Array.toList
+
+/-- Reconstruct from a separately supplied original formal frontier.
+Compare the original demand, obligation, route/evidence/payment bodies
+exactly; do not infer proof authentication from their historical pointers.
+The original inventory must itself be independently sourced; a copy
+extracted from the candidate capsule is not independent acceptance. -/
+def decodeScopedProtection (original envelope : Json) :
+    Option (List String × List String) := do
+  let body ← obj envelope "capsule"
+  let formal ← obj body "formal_frontier"
+  let header ← obj body "header"
+  let trigger ← obj envelope "trigger"
+  let obligations ← rows original "obligations"
+  if !(obligations.all fun o => (bool o "is_open").isSome) then none else do
+    let active ← (obligations.filter fun o => bool o "is_open" == some true).mapM
+      (fun o => str o "obligation_ref")
+    let retained ← protectedStrings formal "protected_open_obligation_refs"
+    let selected ← str trigger "obligation_ref"
+    if str original "schema" != some "slr.source-report-observed-formal-frontier.v1" ||
+        str envelope "schema" != some "slr.scoped-state-capsule-envelope.v1" ||
+        str body "protocol_version" != some "slr.scoped-state-capsule.v1" ||
+        str original "source_revision_ref" != str header "source_revision_ref" ||
+        str original "consumer_ref" != str header "consumer_ref" ||
+        str original "source_revision_ref" != str formal "source_revision_ref" ||
+        str original "consumer_ref" != str formal "consumer_ref" ||
+        !(["demands", "obligations", "route_pointers", "evidence_pointers", "payment_pointers"].all
+          fun k => (rows original k).isSome && rows original k == rows formal k) ||
+        !(retained.contains selected) ||
+        bool envelope "promotion_authorized" != some false ||
+        bool body "global_protection_inventory_complete" != some false ||
+        bool body "semantic_omission_authorized" != some false ||
+        bool body "world_truth_paid" != some false
+    then none else pure (active, retained)
+
+def checkScopedProtection (original envelope : Json) : Bool :=
+  match decodeScopedProtection original envelope with
+  | some (active, retained) => checkProtectedRefs active retained
+  | none => false
+
+theorem decodedScopedProtectionRetainsAll (original envelope : Json)
+    (active retained : List String)
+    (decoded : decodeScopedProtection original envelope = some (active, retained))
+    (checked : checkScopedProtection original envelope = true) :
+    active.Nodup ∧ retained.Nodup ∧
+      (∀ r ∈ active, r ∈ retained) ∧ (∀ r ∈ retained, r ∈ active) := by
+  have h : checkProtectedRefs active retained = true := by
+    simpa [checkScopedProtection, decoded] using checked
+  exact checkedProtectedRefsSound active retained h
+
+theorem protectedUnknownIsNotOmissible :
+    checkProtectedRefs ["located", "unlocated"] ["located"] = false := by decide
+
 end Wikidata.Slr.GwbFamilyClosure
 
 #print axioms Wikidata.Slr.GwbFamilyClosure.checkedPartitionSound
 #print axioms Wikidata.Slr.GwbFamilyClosure.decodedClosureRetainsAll
 #print axioms Wikidata.Slr.GwbFamilyClosure.rootXcompCannotFactorThroughEqualSurface
+
+#print axioms Wikidata.Slr.GwbFamilyClosure.checkedProtectedRefsSound
+#print axioms Wikidata.Slr.GwbFamilyClosure.omittedProtectedRefRejects
+#print axioms Wikidata.Slr.GwbFamilyClosure.decodedScopedProtectionRetainsAll

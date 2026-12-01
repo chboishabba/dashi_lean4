@@ -1,4 +1,8 @@
 
+## Section81 — forbidden-count polynomial enclosure receiver (2026-12-01)
+
+Existing PNPBinaryClampConditionedContrastExact extended with pointwise integer polynomial sandwich and finite sum enclosure. Native source-written; not kernel checked. Agda #1548 Section81 owns exact Chebyshev/Newton recurrence, intrinsic component moment producer and affine terminal tape replay. Universal affordable approximation/coverage and unrestricted MCSP hitting remain open; no CI.
+
 ## Section80 — finite periodic path replay (2026-12-01)
 
 Existing PNPTapeBlockSignedSpliceExact extended with cycleWord, cycleWord_length/replay and periodicPath_length/replay. Exact finite terminal transport, no free clock or bounded-state compiler axiom. The full quadratic representative existence and explicit circuit bound are proof-written in Agda #1548 Section80; native graph existence and resource acceptance remain separate. No CI; native kernel not executed.

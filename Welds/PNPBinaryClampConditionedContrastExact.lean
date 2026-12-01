@@ -87,3 +87,33 @@ theorem conditioned_contrast (p q C Cp Cq : Nat)
         _ ≤ _ := le_max_left _ _
 
 end PNPBinaryClampConditionedContrast
+
+
+namespace PNPBinaryClampConditionedContrast
+
+-- Section81: the pointwise polynomial sandwich. The Chebyshev
+-- recurrence and tail estimate are separate numerical obligations;
+-- this arithmetic receiver needs only the exact zero normalization.
+theorem forbidden_count_bracket (t : ℕ) (a q : ℤ)
+    (atZero : t = 0 → q = a) :
+    (1 - (t : ℤ)) * q^2 ≤ (if t = 0 then a^2 else 0) ∧
+    (if t = 0 then a^2 else 0) ≤ q^2 := by
+  by_cases h : t = 0
+  · subst t
+    rw [atZero rfl]
+    simp
+  · have ht : (1 : ℤ) ≤ (t : ℤ) := by omega
+    have hn : 1 - (t : ℤ) ≤ 0 := sub_nonpos.mpr ht
+    have hs : 0 ≤ q^2 := sq_nonneg q
+    simp only [if_neg h]
+    exact ⟨mul_nonpos_of_nonpos_of_nonneg hn hs, hs⟩
+
+theorem finite_enclosure_sum {ι : Type*} (s : Finset ι)
+    (lo actual hi : ι → ℤ)
+    (h : ∀ i ∈ s, lo i ≤ actual i ∧ actual i ≤ hi i) :
+    (∑ i ∈ s, lo i) ≤ (∑ i ∈ s, actual i) ∧
+    (∑ i ∈ s, actual i) ≤ (∑ i ∈ s, hi i) := by
+  exact ⟨Finset.sum_le_sum (fun i hi => (h i hi).1),
+    Finset.sum_le_sum (fun i hi => (h i hi).2)⟩
+
+end PNPBinaryClampConditionedContrast

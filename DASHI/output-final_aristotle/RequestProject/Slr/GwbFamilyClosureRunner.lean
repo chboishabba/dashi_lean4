@@ -69,7 +69,21 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln "GWB_CLOSURE_HEAD_INVERSE_REJECTED"
     return 1
   if (← IO.FS.readFile familyPath) != rawFamily || (← IO.FS.readFile closurePath) != rawClosure then return 1
+  let rootAnswer := match leftHead, rightHead with
+    | some (l, "xcomp"), some (r, "ROOT") =>
+      if l == r then
+        let _exact := recordedRootPairAnswer "xcomp" "ROOT" rfl rfl
+        let ls := recordedRootSupport "xcomp"
+        let rs := recordedRootSupport "ROOT"
+        Json.mkObj [
+          ("schema", toJson ("slr.signed-view-query-answer.v1" : String)),
+          ("query_ref", toJson ("query:gwb:recorded-head-root:v1" : String)),
+          ("left_support", Json.mkObj [("positive", toJson ls.1), ("negative", toJson ls.2)]),
+          ("right_support", Json.mkObj [("positive", toJson rs.1), ("negative", toJson rs.2)])]
+      else Json.null
+    | _, _ => Json.null
   IO.println (Json.mkObj [
+    ("recorded_root_answer", rootAnswer),
     ("schema", toJson ("slr.golden-family-closure.v1" : String)),
     ("original_residual_count", toJson original.length),
     ("expanded_residual_count", toJson expanded.length),

@@ -133,6 +133,21 @@ theorem decodedClosureRetainsAll (family closure : Json)
 root and embedded heads but does not identify the meaning of the clause. -/
 def isRootHead (dependency : String) : Bool := dependency == "ROOT"
 
+/-- Signed support for the bounded recorded dependency query, not
+linguistic negation or world truth. An explicit xcomp observation supports
+the complement of recorded ROOT; unavailable observations are handled
+by the original source inverse. -/
+def recordedRootSupport (dependency : String) : Bool × Bool :=
+  (isRootHead dependency, !(isRootHead dependency))
+
+theorem recordedRootPairAnswer (left right : String)
+    (hl : left = "xcomp") (hr : right = "ROOT") :
+    recordedRootSupport left = (false, true) ∧
+    recordedRootSupport right = (true, false) := by
+  subst left
+  subst right
+  decide
+
 theorem rootXcompRecordedDifferent :
     isRootHead "ROOT" ≠ isRootHead "xcomp" := by decide
 

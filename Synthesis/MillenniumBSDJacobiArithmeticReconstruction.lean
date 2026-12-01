@@ -775,4 +775,152 @@ theorem jacobiRepresentationMatchesElliptic_of_split_and_mul
   jacobiRepresentationMatchesElliptic_of_cmData
     ⟨hmul, jacobiOddPrimePowerRecurrence_of_split hsplit⟩
 
+/-! Exact split-prime division on primary integer coordinates.
+Reuse the previous split-prime uniqueness proof's Lagrange cross-product
+argument, but drop the equal-norm restriction: p only divides the target norm.
+No Gaussian-UFD oracle, no supplied factorization law. Classical Gaussian
+division / two-square identity; DASHI signed Jacobi carrier.
+-/
+
+theorem jacobiPrimary_factor_right {a b u v : ℤ}
+    (h : JacobiPrimaryCoordinate a b)
+    (g : JacobiPrimaryCoordinate (a*u-b*v) (a*v+b*u)) :
+    JacobiPrimaryCoordinate u v := by
+  rcases h with ⟨⟨s,hs⟩,⟨t,ht⟩⟩
+  rcases g with ⟨⟨z,hz⟩,⟨q,hq⟩⟩
+  have haNotEven : ¬ Even a := by
+    rintro ⟨w,hw⟩
+    omega
+  have hav : Even (a*v) := by
+    refine ⟨z-s*u, ?_⟩
+    rw [hs] at hz
+    linarith
+  rw [Int.even_mul] at hav
+  have hv : Even v := hav.resolve_left haNotEven
+  constructor
+  · obtain ⟨w,hw⟩ := hv
+    exact ⟨w,by omega⟩
+  · refine ⟨q-t*(u+v)+s*v, ?_⟩
+    have he : a*u-b*v+(a*v+b*u) =
+        (a+b)*(u+v)-2*b*v := by ring
+    rw [ht,hs] at he
+    linarith
+
+theorem jacobiPrimary_real_not_prime_dvd {p : ℕ} (hp : p.Prime)
+    {a b : ℤ} (h : JacobiPrimaryCoordinate a b)
+    (hnorm : a^2+b^2=(p : ℤ)) : ¬ (p : ℤ) ∣ a := by
+  have ha : a ≠ 0 := by
+    intro ha
+    obtain ⟨⟨s,hs⟩,⟨t,ht⟩⟩ := h
+    omega
+  rintro ⟨k,hk⟩
+  have hk0 : k ≠ 0 := by
+    intro hzero
+    apply ha
+    simp [hk,hzero]
+  have hk2 : (1 : ℤ) ≤ k^2 := by
+    rcases lt_or_gt_of_ne hk0 with hn | hp'
+    · have hle : k ≤ -1 := by omega
+      nlinarith [mul_nonneg (show 0 ≤ -k-1 by omega) (show 0 ≤ -k+1 by omega)]
+    · have hge : 1 ≤ k := by omega
+      nlinarith [mul_nonneg (show 0 ≤ k-1 by omega) (show 0 ≤ k+1 by omega)]
+  have hp2 : (2 : ℤ) ≤ p := by exact_mod_cast hp.two_le
+  have hbound : (p : ℤ)^2 ≤ a^2 := by
+    rw [hk,mul_pow]
+    exact le_mul_of_one_le_right (sq_nonneg _) hk2
+  nlinarith [sq_nonneg b]
+
+/-- Actual inverse of multiplication by a primary norm-p coordinate.
+The signed cross divisibility supplies both integral coordinates of the
+quotient, and the quotient is automatically primary. -/
+theorem jacobiPrimary_divide_of_cross {p : ℕ} (hp : p.Prime)
+    {a b x y : ℤ} (hab : JacobiPrimaryCoordinate a b)
+    (hxy : JacobiPrimaryCoordinate x y)
+    (hnorm : a^2+b^2=(p : ℤ))
+    (hcross : (p : ℤ) ∣ y*a-x*b) :
+    ∃ u v : ℤ, JacobiPrimaryCoordinate u v ∧
+      x=a*u-b*v ∧ y=a*v+b*u := by
+  have hpInt : Prime (p : ℤ) := (Nat.prime_iff_prime_int).mp hp
+  have hpne : (p : ℤ) ≠ 0 := by exact_mod_cast hp.ne_zero
+  obtain ⟨v,hv⟩ := hcross
+  have hd : (p : ℤ) ∣ a*(x*a+y*b) := by
+    refine ⟨x+b*v, ?_⟩
+    calc
+      a*(x*a+y*b) = x*(a^2+b^2)+b*(y*a-x*b) := by ring
+      _ = _ := by rw [hnorm,hv]; ring
+  obtain ⟨u,hu⟩ := (hpInt.dvd_mul.mp hd).resolve_left
+    (jacobiPrimary_real_not_prime_dvd hp hab hnorm)
+  have hx : x=a*u-b*v := by
+    apply mul_left_cancel₀ hpne
+    calc
+      (p : ℤ)*x = (a^2+b^2)*x := by rw [hnorm]
+      _ = a*(x*a+y*b)-b*(y*a-x*b) := by ring
+      _ = _ := by rw [hu,hv]; ring
+  have hy : y=a*v+b*u := by
+    apply mul_left_cancel₀ hpne
+    calc
+      (p : ℤ)*y = (a^2+b^2)*y := by rw [hnorm]
+      _ = a*(y*a-x*b)+b*(x*a+y*b) := by ring
+      _ = _ := by rw [hu,hv]; ring
+  refine ⟨u,v,jacobiPrimary_factor_right hab ?_,hx,hy⟩
+  rw [← hx,← hy]
+  exact hxy
+
+/-- Split prime divides any primary norm: at least one conjugate factor
+divides the original signed coordinates. This is the actual recursive
+prime-power descent, not a norm-only factorization hypothesis. -/
+theorem jacobiPrimary_split_descent {p : ℕ} (hp : p.Prime)
+    {a b x y : ℤ} (hab : JacobiPrimaryCoordinate a b)
+    (hxy : JacobiPrimaryCoordinate x y)
+    (hnorm : a^2+b^2=(p : ℤ))
+    (hdvd : (p : ℤ) ∣ x^2+y^2) :
+    (∃ u v : ℤ, JacobiPrimaryCoordinate u v ∧
+      x=a*u-b*v ∧ y=a*v+b*u) ∨
+    (∃ u v : ℤ, JacobiPrimaryCoordinate u v ∧
+      x=a*u+b*v ∧ y=a*v-b*u) := by
+  obtain ⟨n,hn⟩ := hdvd
+  have hprod : (p : ℤ) ∣ (y*a-x*b)*(y*a+x*b) := by
+    refine ⟨a^2*n-x^2, ?_⟩
+    calc
+      (y*a-x*b)*(y*a+x*b) =
+        a^2*(x^2+y^2)-x^2*(a^2+b^2) := by ring
+      _ = _ := by rw [hn,hnorm]; ring
+  have hpInt : Prime (p : ℤ) := (Nat.prime_iff_prime_int).mp hp
+  rcases hpInt.dvd_mul.mp hprod with hl | hr
+  · exact Or.inl (jacobiPrimary_divide_of_cross hp hab hxy hnorm hl)
+  · have hnorm' : a^2+(-b)^2=(p : ℤ) := by simpa using hnorm
+    have hr' : (p : ℤ) ∣ y*a-x*(-b) := by
+      convert hr using 1 <;> ring
+    obtain ⟨u,v,hprimary,hx,hy⟩ :=
+      jacobiPrimary_divide_of_cross hp (jacobiPrimary_conj hab) hxy hnorm' hr'
+    exact Or.inr ⟨u,v,hprimary,by linarith,by linarith⟩
+
+theorem jacobiPrimary_factor_unique {a b u v s t : ℤ}
+    (hnorm : a^2+b^2 ≠ 0)
+    (hx : a*u-b*v=a*s-b*t) (hy : a*v+b*u=a*t+b*s) :
+    u=s ∧ v=t := by
+  constructor
+  · apply mul_left_cancel₀ hnorm
+    calc
+      (a^2+b^2)*u = a*(a*u-b*v)+b*(a*v+b*u) := by ring
+      _ = _ := by rw [hx,hy]; ring
+  · apply mul_left_cancel₀ hnorm
+    calc
+      (a^2+b^2)*v = a*(a*v+b*u)-b*(a*u-b*v) := by ring
+      _ = _ := by rw [hx,hy]; ring
+
+/-- Norm of the actual descended quotient; no approximation or discarded
+sign is involved. -/
+theorem jacobiPrimary_division_norm {p : ℕ} (hp : p.Prime)
+    {a b x y u v n : ℤ} (hab : a^2+b^2=(p : ℤ))
+    (hxy : x^2+y^2=(p : ℤ)*n)
+    (hx : x=a*u-b*v) (hy : y=a*v+b*u) :
+    u^2+v^2=n := by
+  have hpne : (p : ℤ) ≠ 0 := by exact_mod_cast hp.ne_zero
+  apply mul_left_cancel₀ hpne
+  calc
+    (p : ℤ)*(u^2+v^2) = (a^2+b^2)*(u^2+v^2) := by rw [hab]
+    _ = (a*u-b*v)^2+(a*v+b*u)^2 := (jacobiGaussianNorm_mul a b u v).symm
+    _ = _ := by rw [← hx,← hy,hxy]
+
 end Synthesis.Millennium.BSD

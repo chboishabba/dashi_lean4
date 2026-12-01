@@ -804,8 +804,11 @@ theorem jacobiPrimary_factor_right {a b u v : ℤ}
   · refine ⟨q-t*(u+v)+s*v, ?_⟩
     have he : a*u-b*v+(a*v+b*u) =
         (a+b)*(u+v)-2*b*v := by ring
-    rw [ht,hs] at he
-    linarith
+    calc
+      u+v = (a*u-b*v+(a*v+b*u))-(4*t*(u+v)-4*s*v) := by
+        rw [he,ht,hs]
+        ring
+      _ = _ := by rw [hq]; ring
 
 theorem jacobiPrimary_real_not_prime_dvd {p : ℕ} (hp : p.Prime)
     {a b : ℤ} (h : JacobiPrimaryCoordinate a b)
@@ -828,7 +831,7 @@ theorem jacobiPrimary_real_not_prime_dvd {p : ℕ} (hp : p.Prime)
   have hp2 : (2 : ℤ) ≤ p := by exact_mod_cast hp.two_le
   have hbound : (p : ℤ)^2 ≤ a^2 := by
     rw [hk,mul_pow]
-    exact le_mul_of_one_le_right (sq_nonneg _) hk2
+    simpa using mul_le_mul_of_nonneg_left hk2 (sq_nonneg (p : ℤ))
   nlinarith [sq_nonneg b]
 
 /-- Actual inverse of multiplication by a primary norm-p coordinate.
@@ -1075,9 +1078,144 @@ theorem jacobiPrimary_split_fibre_overlap {p : ℕ} (hp : p.Prime)
     constructor
     · refine ⟨jacobiGaussianMul a (-b) (u,v),
         jacobiGaussianMul_mem_fibre (jacobiPrimary_conj hab) hnorm' huv,?_⟩
-      apply Prod.ext <;> simp [jacobiGaussianMul] <;> nlinarith [hnorm]
+      apply Prod.ext
+      · simp only [jacobiGaussianMul,Prod.fst,Prod.snd]
+        linear_combination u * hnorm
+      · simp only [jacobiGaussianMul,Prod.fst,Prod.snd]
+        linear_combination v * hnorm
     · refine ⟨jacobiGaussianMul a b (u,v),
         jacobiGaussianMul_mem_fibre hab hnorm huv,?_⟩
-      apply Prod.ext <;> simp [jacobiGaussianMul] <;> nlinarith [hnorm]
+      apply Prod.ext
+      · simp only [jacobiGaussianMul,Prod.fst,Prod.snd]
+        linear_combination u * hnorm
+      · simp only [jacobiGaussianMul,Prod.fst,Prod.snd]
+        linear_combination v * hnorm
+
+/-! Sum the exact union/overlap geometry. Finite bounds are consequences
+of the norm, not an independently truncated Gaussian model. -/
+
+private theorem int_le_self_square (x : ℤ) : x ≤ x^2 := by
+  by_cases hx : x ≤ 0
+  · nlinarith [sq_nonneg x]
+  · have h : 1 ≤ x := by omega
+    nlinarith [mul_nonneg (show 0 ≤ x by omega) (show 0 ≤ x-1 by omega)]
+
+noncomputable def jacobiPrimaryFibreFinset (n : ℤ) : Finset (ℤ × ℤ) := by
+  classical
+  exact ((Finset.Icc (-n) n).product (Finset.Icc (-n) n)).filter
+    (fun z => JacobiPrimaryCoordinate z.1 z.2 ∧ z.1^2+z.2^2=n)
+
+theorem mem_jacobiPrimaryFibreFinset (n : ℤ) (z : ℤ × ℤ) :
+    z ∈ jacobiPrimaryFibreFinset n ↔ z ∈ JacobiPrimaryNormFibre n := by
+  classical
+  rcases z with ⟨x,y⟩
+  unfold jacobiPrimaryFibreFinset
+  simp only [Finset.mem_filter,Finset.mem_product,Finset.mem_Icc,Prod.fst,Prod.snd]
+  change ((-n ≤ x ∧ x ≤ n) ∧ (-n ≤ y ∧ y ≤ n)) ∧
+    (JacobiPrimaryCoordinate x y ∧ x^2+y^2=n) ↔
+    JacobiPrimaryCoordinate x y ∧ x^2+y^2=n
+  constructor
+  · exact And.right
+  · intro h
+    have hx := int_le_self_square x
+    have hnx := int_le_self_square (-x)
+    have hy := int_le_self_square y
+    have hny := int_le_self_square (-y)
+    refine ⟨⟨⟨?_,?_⟩,⟨?_,?_⟩⟩,h⟩ <;>
+      nlinarith [h.2,sq_nonneg x,sq_nonneg y]
+
+noncomputable def jacobiGaussianValue (z : ℤ × ℤ) : ℂ :=
+  (z.1 : ℂ)+(z.2 : ℂ)*Complex.I
+
+theorem jacobiGaussianValue_mul (a b : ℤ) (z : ℤ × ℤ) :
+    jacobiGaussianValue (jacobiGaussianMul a b z) =
+      jacobiGaussianValue (a,b)*jacobiGaussianValue z := by
+  rcases z with ⟨u,v⟩
+  simp only [jacobiGaussianValue,jacobiGaussianMul,Prod.fst,Prod.snd,
+    Int.cast_sub,Int.cast_add,Int.cast_mul]
+  calc
+    (a : ℂ)*u-(b : ℂ)*v+((a : ℂ)*v+(b : ℂ)*u)*Complex.I =
+      ((a : ℂ)+(b : ℂ)*Complex.I)*((u : ℂ)+(v : ℂ)*Complex.I) -
+        (b : ℂ)*(v : ℂ)*(Complex.I^2+1) := by ring
+    _ = _ := by rw [Complex.I_sq]; ring
+
+noncomputable def jacobiPrimaryFibreSum (n : ℤ) : ℂ :=
+  ∑ z in jacobiPrimaryFibreFinset n, jacobiGaussianValue z
+
+theorem jacobiPrimaryFibreSum_image {a b : ℤ} (h : a^2+b^2 ≠ 0) (n : ℤ) :
+    (∑ z in (jacobiPrimaryFibreFinset n).image (jacobiGaussianMul a b),
+      jacobiGaussianValue z) =
+      jacobiGaussianValue (a,b)*jacobiPrimaryFibreSum n := by
+  classical
+  rw [Finset.sum_image]
+  · unfold jacobiPrimaryFibreSum
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro z hz
+    exact jacobiGaussianValue_mul a b z
+  · intro x hx y hy he
+    exact jacobiGaussianMul_injective h he
+
+theorem jacobiPrimary_split_finset_union {p : ℕ} (hp : p.Prime)
+    {a b : ℤ} (hab : JacobiPrimaryCoordinate a b)
+    (hnorm : a^2+b^2=(p : ℤ)) (n : ℤ) :
+    jacobiPrimaryFibreFinset ((p : ℤ)*n) =
+      ((jacobiPrimaryFibreFinset n).image (jacobiGaussianMul a b)) ∪
+      ((jacobiPrimaryFibreFinset n).image (jacobiGaussianMul a (-b))) := by
+  classical
+  ext z
+  rw [mem_jacobiPrimaryFibreFinset,jacobiPrimary_split_fibre_union hp hab hnorm n]
+  simp only [Set.mem_union,Set.mem_image,Finset.mem_union,Finset.mem_image,
+    mem_jacobiPrimaryFibreFinset]
+
+theorem jacobiPrimary_split_finset_overlap {p : ℕ} (hp : p.Prime)
+    (hp2 : 2 < p) (hmod : p % 4 = 1)
+    {a b : ℤ} (hab : JacobiPrimaryCoordinate a b)
+    (hnorm : a^2+b^2=(p : ℤ)) (n : ℤ) :
+    ((jacobiPrimaryFibreFinset ((p : ℤ)*n)).image (jacobiGaussianMul a b)) ∩
+    ((jacobiPrimaryFibreFinset ((p : ℤ)*n)).image (jacobiGaussianMul a (-b))) =
+      (jacobiPrimaryFibreFinset n).image (jacobiGaussianMul (p : ℤ) 0) := by
+  classical
+  ext z
+  simp only [Finset.mem_inter,Finset.mem_image,mem_jacobiPrimaryFibreFinset]
+  change z ∈ ((jacobiGaussianMul a b '' JacobiPrimaryNormFibre ((p : ℤ)*n)) ∩
+    (jacobiGaussianMul a (-b) '' JacobiPrimaryNormFibre ((p : ℤ)*n))) ↔
+    z ∈ (jacobiGaussianMul (p : ℤ) 0 '' JacobiPrimaryNormFibre n)
+  rw [jacobiPrimary_split_fibre_overlap hp hp2 hmod hab hnorm n]
+
+/-- Exact Euler law on the complete signed norm-fibre sum, by inclusion-
+exclusion. The -p term is the genuine shared fibre, not a fitted coefficient.
+Still to identify this complete sum with the original Jacobi antidiagonal
+sum (axis singleton and conjugate pair weights are already paid). -/
+theorem jacobiPrimaryFibreSum_split_recurrence {p : ℕ} (hp : p.Prime)
+    (hp2 : 2 < p) (hmod : p % 4 = 1)
+    {a b : ℤ} (hab : JacobiPrimaryCoordinate a b)
+    (hnorm : a^2+b^2=(p : ℤ)) (n : ℤ) :
+    jacobiPrimaryFibreSum ((p : ℤ)*((p : ℤ)*n)) =
+      (2*(a : ℂ))*jacobiPrimaryFibreSum ((p : ℤ)*n) -
+      (p : ℂ)*jacobiPrimaryFibreSum n := by
+  classical
+  let A := (jacobiPrimaryFibreFinset ((p : ℤ)*n)).image (jacobiGaussianMul a b)
+  let B := (jacobiPrimaryFibreFinset ((p : ℤ)*n)).image (jacobiGaussianMul a (-b))
+  have hA : a^2+b^2 ≠ 0 := by rw [hnorm]; exact_mod_cast hp.ne_zero
+  have hB : a^2+(-b)^2 ≠ 0 := by simpa using hA
+  have hP : (p : ℤ)^2+0^2 ≠ 0 := by
+    simp [hp.ne_zero]
+  have h := Finset.sum_union_inter (s := A) (t := B) (f := jacobiGaussianValue)
+  change (∑ z in A ∪ B, jacobiGaussianValue z) +
+    (∑ z in A ∩ B, jacobiGaussianValue z) =
+    (∑ z in A, jacobiGaussianValue z)+(∑ z in B, jacobiGaussianValue z) at h
+  dsimp [A,B] at h
+  rw [← jacobiPrimary_split_finset_union hp hab hnorm ((p : ℤ)*n),
+      jacobiPrimary_split_finset_overlap hp hp2 hmod hab hnorm n,
+      jacobiPrimaryFibreSum_image hA, jacobiPrimaryFibreSum_image hB,
+      jacobiPrimaryFibreSum_image hP] at h
+  change jacobiPrimaryFibreSum ((p : ℤ)*((p : ℤ)*n)) +
+    jacobiGaussianValue ((p : ℤ),0)*jacobiPrimaryFibreSum n =
+    jacobiGaussianValue (a,b)*jacobiPrimaryFibreSum ((p : ℤ)*n) +
+    jacobiGaussianValue (a,-b)*jacobiPrimaryFibreSum ((p : ℤ)*n) at h
+  simp only [jacobiGaussianValue,Prod.fst,Prod.snd,Int.cast_natCast,
+    Int.cast_zero,Int.cast_neg,zero_mul,add_zero] at h
+  linear_combination h
 
 end Synthesis.Millennium.BSD

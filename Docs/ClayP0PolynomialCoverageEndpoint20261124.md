@@ -1,4 +1,8 @@
 
+## Section102 — Boolean ball quotient and component composition
+
+[PNPBooleanBallComponentExact](../Welds/PNPBooleanBallComponentExact.lean) adds high-support product vanishing, minimum-support receiver, active-head update, original component witness merge and intact-row count. Actual Agda implementation and mathematical barriers at 0e5bdd0a. Full native lift and unrestricted endpoints unpaid.
+
 ## Section101 — consumer affine rank and weak-backdoor touch
 
 [PNPConsumerAffineBackdoorExact](../Welds/PNPConsumerAffineBackdoorExact.lean) extends Section100 projected update, pivot patch cardinality, surviving ternary clause touch and robust dominance miss. Agda implementations at 5b8aaa2e; full time/clock and kernel acceptance unpaid. Four universal endpoint contracts OPEN.

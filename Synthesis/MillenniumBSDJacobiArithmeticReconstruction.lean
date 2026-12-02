@@ -1218,4 +1218,243 @@ theorem jacobiPrimaryFibreSum_split_recurrence {p : ℕ} (hp : p.Prime)
     Int.cast_zero,Int.cast_neg,zero_mul,add_zero] at h
   linear_combination h
 
+
+/-! Complete square readout of the original primary Gaussian fibre.
+The source weights and finite Euler inclusion-exclusion above are reused.
+The readout retains the conjugate pair and the genuine axis singleton.
+Classical CM theta coefficient comparison; explicit signed chart is DASHI's
+implementation, not a claim of original authorship of CM theory. -/
+
+def jacobiSquareReadout (z : ℤ × ℤ) : ℕ × ℕ :=
+  ((z.1^2).toNat, (z.2^2).toNat)
+
+private theorem jacobiSquareReadout_cast (z : ℤ × ℤ) :
+    ((jacobiSquareReadout z).1 : ℤ) = z.1^2 ∧
+    ((jacobiSquareReadout z).2 : ℤ) = z.2^2 := by
+  exact ⟨Int.toNat_of_nonneg (sq_nonneg _), Int.toNat_of_nonneg (sq_nonneg _)⟩
+
+/-- Each primary point has one odd square and one even square, including
+the zero companion. No coefficient support is discarded. -/
+theorem jacobiPrimary_square_support {x y : ℤ}
+    (h : JacobiPrimaryCoordinate x y) :
+    ∃ r s : ℕ, x^2 = (2*(r : ℤ)+1)^2 ∧ y^2 = 4*(s : ℤ)^2 := by
+  obtain ⟨⟨u,hu⟩,⟨v,hv⟩⟩ := h
+  have hx : x = 2*(2*v-u)+1 := by omega
+  let r := (if 0 ≤ x then 2*v-u else -(2*v-u)-1).toNat
+  let s := (if 0 ≤ u then u else -u).toNat
+  have hr : x = 2*(r : ℤ)+1 ∨ x = -(2*(r : ℤ)+1) := by
+    dsimp [r]
+    split <;> omega
+  have hs : y = 2*(s : ℤ) ∨ y = -(2*(s : ℤ)) := by
+    dsimp [s]
+    split <;> omega
+  refine ⟨r,s,?_,?_⟩
+  · rcases hr with e | e <;> rw [e] <;> ring
+  · rcases hs with e | e <;> rw [e] <;> ring
+
+def jacobiSignedPoint (r s : ℕ) : ℤ × ℤ :=
+  (((-1 : ℤ)^(r+s))*(2*(r : ℤ)+1),
+    ((-1 : ℤ)^(r+s))*(2*(s : ℤ)))
+
+def jacobiConjugatePoint (z : ℤ × ℤ) : ℤ × ℤ :=
+  (z.1,-z.2)
+
+private theorem jacobiSignedPoint_squares (r s : ℕ) :
+    (jacobiSignedPoint r s).1^2 = (2*(r : ℤ)+1)^2 ∧
+    (jacobiSignedPoint r s).2^2 = 4*(s : ℤ)^2 := by
+  rcases Nat.even_or_odd (r+s) with h | h
+  · simp [jacobiSignedPoint,jacobiSign_even _ h]; ring
+  · simp [jacobiSignedPoint,jacobiSign_odd _ h] <;> ring
+
+private theorem jacobiInt_sq_eq {x y : ℤ} (h : x^2=y^2) :
+    x=y ∨ x= -y := by
+  have hz : (x-y)*(x+y)=0 := by nlinarith
+  rcases mul_eq_zero.mp hz with h | h
+  · exact Or.inl (by omega)
+  · exact Or.inr (by omega)
+
+/-- Reverse square readout: primary normalization fixes the real sign;
+the only residual is the conjugate, and its fixed axis is retained. -/
+theorem jacobiPrimary_square_inverse {x y : ℤ} {r s : ℕ}
+    (h : JacobiPrimaryCoordinate x y)
+    (hx : x^2=(2*(r : ℤ)+1)^2)
+    (hy : y^2=4*(s : ℤ)^2) :
+    (x,y)=jacobiSignedPoint r s ∨
+      (x,y)=jacobiConjugatePoint (jacobiSignedPoint r s) := by
+  let z := jacobiSignedPoint r s
+  have hz : JacobiPrimaryCoordinate z.1 z.2 :=
+    jacobiSignedCoordinates_primary r s
+  have hzc := jacobiPrimary_conj hz
+  have hs := jacobiSignedPoint_squares r s
+  have hxx : x=z.1 ∨ x= -z.1 := jacobiInt_sq_eq (hx.trans hs.1.symm)
+  have hyy : y=z.2 ∨ y= -z.2 := jacobiInt_sq_eq (hy.trans hs.2.symm)
+  rcases hxx with hxx | hxx <;> rcases hyy with hyy | hyy
+  · left
+    exact Prod.ext hxx hyy
+  · right
+    exact Prod.ext hxx hyy
+  · exfalso
+    apply jacobiPrimary_neg_excluded hzc
+    rw [hxx,hyy] at h
+    simpa using h
+  · exfalso
+    apply jacobiPrimary_neg_excluded hz
+    rw [hxx,hyy] at h
+    exact h
+
+noncomputable def jacobiSquareSlice (N : ℕ) (ij : ℕ × ℕ) :
+    Finset (ℤ × ℤ) :=
+  (jacobiPrimaryFibreFinset (N : ℤ)).filter (fun z => jacobiSquareReadout z=ij)
+
+private theorem jacobiSquareReadout_signed (r s : ℕ) :
+    jacobiSquareReadout (jacobiSignedPoint r s) = ((2*r+1)^2,4*s^2) := by
+  have h := jacobiSquareReadout_cast (jacobiSignedPoint r s)
+  have hs := jacobiSignedPoint_squares r s
+  apply Prod.ext
+  · exact_mod_cast h.1.trans hs.1
+  · exact_mod_cast h.2.trans hs.2
+
+private theorem jacobiSquareReadout_conj (z : ℤ × ℤ) :
+    jacobiSquareReadout (jacobiConjugatePoint z)=jacobiSquareReadout z := by
+  rcases z with ⟨x,y⟩
+  simp [jacobiSquareReadout,jacobiConjugatePoint]
+
+/-- Exact image of each original antidiagonal square pair. A two-element
+Finset degenerates to a singleton precisely on the axis. -/
+theorem jacobiSquareSlice_exact {N r s : ℕ}
+    (hN : (2*r+1)^2+4*s^2=N) :
+    jacobiSquareSlice N ((2*r+1)^2,4*s^2) =
+      {jacobiSignedPoint r s, jacobiConjugatePoint (jacobiSignedPoint r s)} := by
+  classical
+  let z := jacobiSignedPoint r s
+  have hp : JacobiPrimaryCoordinate z.1 z.2 := jacobiSignedCoordinates_primary r s
+  have hs := jacobiSignedPoint_squares r s
+  have hn : z.1^2+z.2^2=(N : ℤ) := by
+    rw [hs.1,hs.2]
+    exact_mod_cast hN
+  ext w
+  simp only [jacobiSquareSlice,Finset.mem_filter,mem_jacobiPrimaryFibreFinset,
+    Finset.mem_insert,Finset.mem_singleton]
+  constructor
+  · rintro ⟨hw,hr⟩
+    have hc := jacobiSquareReadout_cast w
+    have hx : w.1^2=(2*(r : ℤ)+1)^2 := by
+      rw [hr] at hc
+      exact_mod_cast hc.1.symm
+    have hy : w.2^2=4*(s : ℤ)^2 := by
+      rw [hr] at hc
+      exact_mod_cast hc.2.symm
+    exact jacobiPrimary_square_inverse hw.1 hx hy
+  · rintro (rfl | rfl)
+    · exact ⟨⟨hp,hn⟩,jacobiSquareReadout_signed r s⟩
+    · refine ⟨⟨jacobiPrimary_conj hp,?_⟩,?_⟩
+      · simpa [jacobiConjugatePoint] using hn
+      · rw [jacobiSquareReadout_conj,jacobiSquareReadout_signed]
+
+private theorem jacobiSignedPoint_cast_real (r s : ℕ) :
+    ((jacobiSignedPoint r s).1 : ℂ) =
+      ((-1 : ℂ)^(r+s))*(2*r+1) := by
+  simp [jacobiSignedPoint]
+  push_cast
+  ring
+
+/-- Both branches sum to the original Jacobi weight, with no spurious
+factor of two for a conjugation-fixed point. -/
+theorem jacobiSquareSlice_actualWeight {N r s : ℕ}
+    (hN : (2*r+1)^2+4*s^2=N) :
+    (∑ w in jacobiSquareSlice N ((2*r+1)^2,4*s^2), jacobiGaussianValue w) =
+      cmJacobiOddCoeff ((2*r+1)^2)*cmJacobiEvenCoeff (4*s^2) := by
+  classical
+  rw [jacobiSquareSlice_exact hN]
+  by_cases hs : s=0
+  · subst s
+    have hz : jacobiConjugatePoint (jacobiSignedPoint r 0)=jacobiSignedPoint r 0 := by
+      simp [jacobiConjugatePoint,jacobiSignedPoint]
+    rw [hz,Finset.insert_eq_of_mem (Finset.mem_singleton_self _),Finset.sum_singleton]
+    rw [show 4*(0 : ℕ)^2=0 by norm_num,jacobiAxis_actualWeight]
+    have h := jacobiSignedPoint_cast_real r 0
+    simp [jacobiGaussianValue,jacobiSignedPoint] at h ⊢
+    simpa using h
+  · have hs' : 0<s := Nat.pos_of_ne_zero hs
+    let z := jacobiSignedPoint r s
+    have hz : z ≠ jacobiConjugatePoint z := by
+      intro he
+      have he' := congrArg Prod.snd he
+      change z.2 = -z.2 at he'
+      have hsq := (jacobiSignedPoint_squares r s).2
+      have hsInt : 0 < (s : ℤ) := by exact_mod_cast hs'
+      have hz0 : z.2=0 := by omega
+      change z.2^2=4*(s : ℤ)^2 at hsq
+      rw [hz0] at hsq
+      nlinarith
+    rw [Finset.sum_insert (by simpa using hz),Finset.sum_singleton,
+      jacobiConjugatePair_actualWeight r hs']
+    have hr := jacobiSignedPoint_cast_real r s
+    change (z.1 : ℂ)+(z.2 : ℂ)*Complex.I+
+      ((z.1 : ℂ)+((-z.2 : ℤ) : ℂ)*Complex.I) = _
+    push_cast
+    rw [hr]
+    ring
+
+/-- Every non-square antidiagonal slice vanishes on BOTH sides, and every
+square slice is reconstructed by the existing signed weights. -/
+theorem jacobiSquareSlice_eq_original {N : ℕ} {ij : ℕ × ℕ}
+    (hij : ij ∈ Finset.Nat.antidiagonal N) :
+    (∑ w in jacobiSquareSlice N ij, jacobiGaussianValue w) =
+      cmJacobiOddCoeff ij.1 * cmJacobiEvenCoeff ij.2 := by
+  classical
+  rcases ij with ⟨i,j⟩
+  have hN : i+j=N := Finset.mem_antidiagonal.mp hij
+  by_cases hrep : ∃ r s : ℕ, (2*r+1)^2=i ∧ 4*s^2=j
+  · obtain ⟨r,s,hr,hs⟩ := hrep
+    subst i
+    subst j
+    exact jacobiSquareSlice_actualWeight hN
+  · have hEmpty : jacobiSquareSlice N (i,j)=∅ := by
+      apply Finset.eq_empty_iff_forall_not_mem.mpr
+      intro w hw
+      simp only [jacobiSquareSlice,Finset.mem_filter,mem_jacobiPrimaryFibreFinset] at hw
+      obtain ⟨r,s,hr,hs⟩ := jacobiPrimary_square_support hw.1.1
+      have hc := jacobiSquareReadout_cast w
+      rw [hw.2] at hc
+      exact hrep ⟨r,s,by exact_mod_cast hr.symm.trans hc.1.symm,
+        by exact_mod_cast hs.symm.trans hc.2.symm⟩
+    rw [hEmpty,Finset.sum_empty]
+    by_contra hne
+    have ho : cmJacobiOddCoeff i ≠ 0 := by
+      intro h
+      apply hne
+      simp [h]
+    have he : cmJacobiEvenCoeff j ≠ 0 := by
+      intro h
+      apply hne
+      simp [h]
+    obtain ⟨r,hr⟩ := cmJacobiOddCoeff_ne_zero_exists_square ho
+    by_cases hj : j=0
+    · exact hrep ⟨r,0,hr,by simp [hj]⟩
+    · obtain ⟨s,_,hs⟩ := cmJacobiEvenCoeff_ne_zero_exists_square hj he
+      exact hrep ⟨r,s,hr,hs⟩
+
+/-- Whole finite sum correspondence, not merely a prime-value fit. -/
+theorem jacobiPrimaryFibreSum_eq_arithmeticCoefficient (N : ℕ) :
+    jacobiPrimaryFibreSum (N : ℤ) = cmJacobiArithmeticCoefficient N := by
+  classical
+  have hmaps : ∀ z ∈ jacobiPrimaryFibreFinset (N : ℤ),
+      jacobiSquareReadout z ∈ Finset.Nat.antidiagonal N := by
+    intro z hz
+    have hn := (mem_jacobiPrimaryFibreFinset _ _).mp hz
+    have hc := jacobiSquareReadout_cast z
+    rw [Finset.mem_antidiagonal]
+    exact_mod_cast (show ((jacobiSquareReadout z).1 : ℤ) +
+      ((jacobiSquareReadout z).2 : ℤ)=(N : ℤ) by rw [hc.1,hc.2]; exact hn.2)
+  unfold jacobiPrimaryFibreSum cmJacobiArithmeticCoefficient
+  calc
+    _ = ∑ ij in Finset.Nat.antidiagonal N,
+        ∑ z in jacobiSquareSlice N ij, jacobiGaussianValue z := by
+      unfold jacobiSquareSlice
+      symm
+      exact Finset.sum_fiberwise_of_maps_to hmaps jacobiGaussianValue
+    _ = _ := Finset.sum_congr rfl (fun ij hij => jacobiSquareSlice_eq_original hij)
+
+
 end Synthesis.Millennium.BSD

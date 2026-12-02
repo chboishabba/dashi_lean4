@@ -201,6 +201,68 @@ theorem composedEnvelopeConsumerClosed
   projectedEnvelopeConsumerClosed live (fun r => reduce (project r))
     domain evaluate answer coverage factor checked
 
+/-- Exact restriction/recomposition: a retained answer may be reused only
+with a pointwise transport witness. The refreshed side must be checked
+against the successor evaluator. No claim that the declared dependency
+restriction or the successor domain is complete follows from this lemma. -/
+theorem retainedRefreshCheckParity
+    {C A : Type} [DecidableEq A]
+    (domain : List C) (dirty : C → Prop) [DecidablePred dirty]
+    (old fresh rebuild : C → A)
+    (retain : ∀ c ∈ domain, ¬ dirty c → old c = rebuild c)
+    (refresh : ∀ c ∈ domain, dirty c → fresh c = rebuild c) :
+    checkConstant domain (fun c => if dirty c then fresh c else old c) =
+      checkConstant domain rebuild := by
+  have same : ∀ c ∈ domain,
+      (if dirty c then fresh c else old c) = rebuild c := by
+    intro c hc
+    by_cases h : dirty c
+    · simpa [h] using refresh c hc h
+    · simpa [h] using retain c hc h
+  cases hCached : checkConstant domain (fun c => if dirty c then fresh c else old c) <;>
+    cases hFull : checkConstant domain rebuild
+  · rfl
+  · exfalso
+    have ok : checkConstant domain (fun c => if dirty c then fresh c else old c) = true := by
+      simp only [checkConstant, List.all_eq_true, decide_eq_true_eq]
+      intro x hx y hy
+      rw [same x hx, same y hy]
+      exact checkConstant_sound domain rebuild hFull x hx y hy
+    rw [hCached] at ok
+    cases ok
+  · exfalso
+    have ok : checkConstant domain rebuild = true := by
+      simp only [checkConstant, List.all_eq_true, decide_eq_true_eq]
+      intro x hx y hy
+      have h := checkConstant_sound domain
+        (fun c => if dirty c then fresh c else old c) hCached x hx y hy
+      simpa only [same x hx, same y hy] using h
+    rw [hFull] at ok
+    cases ok
+  · rfl
+
+/-- Recompose disjoint retained/refreshed answer support using a common
+anchor. Coverage and factorisation are still independent successor inputs.
+The anchor may not be used to infer existence of a live reading. -/
+theorem incrementalEnvelopeConsumerClosed
+    {R C A : Type}
+    (live : R → Prop) (project : R → C)
+    (retained refreshed : List C) (evaluate : C → A) (answer : R → A)
+    (anchor : A)
+    (cover : ∀ r, live r → project r ∈ retained ∨ project r ∈ refreshed)
+    (factor : ∀ r, live r → answer r = evaluate (project r))
+    (retainPaid : ∀ c ∈ retained, evaluate c = anchor)
+    (refreshPaid : ∀ c ∈ refreshed, evaluate c = anchor) :
+    ∀ x, live x → ∀ y, live y → answer x = answer y := by
+  have paid : ∀ r, live r → answer r = anchor := by
+    intro r hr
+    rw [factor r hr]
+    rcases cover r hr with h | h
+    · exact retainPaid (project r) h
+    · exact refreshPaid (project r) h
+  intro x hx y hy
+  exact (paid x hx).trans (paid y hy).symm
+
 end FiniteConsumer
 end Slr
 end Wikidata

@@ -1,4 +1,8 @@
 
+## Section101 — consumer affine rank and weak-backdoor touch
+
+[PNPConsumerAffineBackdoorExact](../Welds/PNPConsumerAffineBackdoorExact.lean) extends Section100 projected update, pivot patch cardinality, surviving ternary clause touch and robust dominance miss. Agda implementations at 5b8aaa2e; full time/clock and kernel acceptance unpaid. Four universal endpoint contracts OPEN.
+
 ## Section100 — product-domain terminal soundness and robust pin-ball failure
 
 [PNPTerminalRectanglePinExact](../Welds/PNPTerminalRectanglePinExact.lean) adds local product-frame soundness, time composition, complete ordered pin enumeration and original witness projection / missBall. Actual Agda-side implementations and proof-written higher-clock implication at Agda 6cc7bd2d. Kernel acceptance and universal hybrid/time/separation/gain remain open.

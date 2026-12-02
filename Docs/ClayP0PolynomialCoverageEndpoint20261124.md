@@ -1,4 +1,8 @@
 
+## Section97 — deterministic spatial joins of chronological sweeps
+
+[PNPSweepSpatialJoinExact](../Welds/PNPSweepSpatialJoinExact.lean) proves source-written directional local join, chronological trace uniqueness and scalar product error. Full sweep matrix and local hashing derivation in Agda roadmap (Agda executable cut a89d8abe51cf4fdd6f6419a8c3002183d5c950b8). Fixed complete sweeps only, no kernel or unrestricted time-derived hitting. All principal universal contracts open.
+
 ## Section96 — one-sided polynomial hitting and actual signed plateau
 
 [PNPTerminalPolynomialCoverExact](../Welds/PNPTerminalPolynomialCoverExact.lean) gives minimum-term sparse rejection under original nonreject annihilation, and equal-width arithmetic obstruction. Agda executable and full provenance: https://github.com/chboishabba/dashi_agda/blob/5379358d18cda9fccf8c97b9da7a099872f36d54/scripts/check_pnp_section96_polynomial_cover_20261202.js . This is source-written; kernel acceptance and actual universal time-derived hitting / bounded batch gain remain open. No Clay endpoint promoted.

@@ -306,6 +306,25 @@ theorem changedAnswerRequiresDirty
   by_contra clean
   exact changed (transport c member clean)
 
+/-- A retained coordinate can use an earlier evaluation when the original
+projection input is equal. Digest equality is deliberately not a premise:
+the producer must supply actual input equality or separately checked transport.
+This is the factor-local instance of retainedRefreshCheckParity. -/
+theorem retainedProjectionOfEqualInput
+    {I A : Type} (evaluate : I → A) (before after : I) (cached : A)
+    (oldChecked : cached = evaluate before)
+    (inputTransport : before = after) :
+    cached = evaluate after :=
+  oldChecked.trans (congrArg evaluate inputTransport)
+
+/-- A changed projection necessarily changes an original input, for a fixed
+evaluator. A changed input need not change the answer. -/
+theorem changedProjectionRequiresChangedInput
+    {I A : Type} (evaluate : I → A) (before after : I)
+    (changed : evaluate before ≠ evaluate after) : before ≠ after := by
+  intro same
+  exact changed (congrArg evaluate same)
+
 end FiniteConsumer
 end Slr
 end Wikidata

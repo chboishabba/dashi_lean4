@@ -1,4 +1,8 @@
 
+## Section103 — full-circuit local gate and bounded gain patch
+
+[PNPFullCircuitGainPatchExact](../Welds/PNPFullCircuitGainPatchExact.lean) adds exact Tseitin local gate, original child projection, same-target patch no-gain, persistent miss and quadratic literal clock obstruction. Agda actual implementation 9009f20d. Full native compiler and unrestricted Clay endpoints unpaid.
+
 ## Section102 — Boolean ball quotient and component composition
 
 [PNPBooleanBallComponentExact](../Welds/PNPBooleanBallComponentExact.lean) adds high-support product vanishing, minimum-support receiver, active-head update, original component witness merge and intact-row count. Actual Agda implementation and mathematical barriers at 0e5bdd0a. Full native lift and unrestricted endpoints unpaid.

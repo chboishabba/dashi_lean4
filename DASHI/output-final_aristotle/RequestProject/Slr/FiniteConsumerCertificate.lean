@@ -263,6 +263,49 @@ theorem incrementalEnvelopeConsumerClosed
   intro x hx y hy
   exact (paid x hx).trans (paid y hy).symm
 
+/-- Construct the existing source licence directly from the incremental
+partition. The source owner supplies coverage, factorisation and a live
+witness; the retained and refreshed proofs need not rerun the full checker.
+A shared answer alone is not evidence of source correspondence. -/
+def licenceOfIncrementalEnvelope
+    {S O R Q A C : Type}
+    (m : DocumentQueryModel S O R Q A)
+    (source : S) (q : Q) (o : O)
+    (sourceEq : o = m.observe source)
+    (chosen : R) (chosenLive : m.live o chosen)
+    (project : R → C) (retained refreshed : List C)
+    (evaluate : C → A) (anchor : A)
+    (cover : ∀ r, m.live o r → project r ∈ retained ∨ project r ∈ refreshed)
+    (queryFactor : ∀ r, m.live o r → m.readingAnswer r q = evaluate (project r))
+    (sourceFactor : ∀ otherSource, m.observe otherSource = o →
+      m.documentAnswer otherSource q = m.readingAnswer chosen q)
+    (retainPaid : ∀ c ∈ retained, evaluate c = anchor)
+    (refreshPaid : ∀ c ∈ refreshed, evaluate c = anchor) :
+    SourceQueryLicence m source q where
+  observation := o
+  sameProducedObservation := sourceEq
+  chosenReading := chosen
+  chosenIsLive := chosenLive
+  consumerFactorises := sourceFactor
+  consumerClosed := by
+    intro r hr
+    exact incrementalEnvelopeConsumerClosed (m.live o) project retained refreshed
+      evaluate (fun x => m.readingAnswer x q) anchor cover queryFactor
+      retainPaid refreshPaid r hr chosen chosenLive
+
+/-- The actual changed output cannot be outside a sound dirty restriction.
+This is the reverse direction used to audit retained-certificate transport;
+it does not imply every dirty row must change. -/
+theorem changedAnswerRequiresDirty
+    {C A : Type} (domain : List C) (dirty : C → Prop)
+    (old rebuild : C → A)
+    (transport : ∀ c ∈ domain, ¬ dirty c → old c = rebuild c)
+    (c : C) (member : c ∈ domain) (changed : old c ≠ rebuild c) :
+    dirty c := by
+  classical
+  by_contra clean
+  exact changed (transport c member clean)
+
 end FiniteConsumer
 end Slr
 end Wikidata

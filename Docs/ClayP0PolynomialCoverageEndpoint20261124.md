@@ -1,4 +1,8 @@
 
+## Section99 — optimal causal cuts and canonical tail gains
+
+[PNPOptimalOwnerTailGainExact](../Welds/PNPOptimalOwnerTailGainExact.lean) proves local/aggregate uncrossing, nested minimal sides, verified code-prefix coverage and G122 tail-size-preserving gain. Full mathematical derivation and actual hybrid/causal tests: https://github.com/chboishabba/dashi_agda/blob/a7534a3c1b78b1c60e9ec49c3b6d5f8b55fffb80/scripts/check_pnp_section99_optimal_owner_cuts_20261202.js . Source-written, not kernel accepted. Universal time implication, hybrid, S1 and full-code gain totality remain open.
+
 ## Section98 — guarded signed collision and many heavy owner cuts
 
 [PNPGuardedCollisionBarrierExact](../Welds/PNPGuardedCollisionBarrierExact.lean) proves source-written zero-hash arithmetic admission iff unique guarded anchor, unresolved collision debt obstruction and distinct residue-class cut counting. Agda Section98 original separate-input/moving owner tests and guarded resolution extraction at 18d83f07. Haken translation and full concrete causal graph realization proof-written in Agda roadmap; kernel acceptance unpaid. No unrestricted endpoint promoted.

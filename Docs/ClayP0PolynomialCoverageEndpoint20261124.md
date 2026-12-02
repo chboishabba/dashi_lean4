@@ -1,4 +1,8 @@
 
+## Section96 — one-sided polynomial hitting and actual signed plateau
+
+[PNPTerminalPolynomialCoverExact](../Welds/PNPTerminalPolynomialCoverExact.lean) gives minimum-term sparse rejection under original nonreject annihilation, and equal-width arithmetic obstruction. Agda executable and full provenance: https://github.com/chboishabba/dashi_agda/blob/5379358d18cda9fccf8c97b9da7a099872f36d54/scripts/check_pnp_section96_polynomial_cover_20261202.js . This is source-written; kernel acceptance and actual universal time-derived hitting / bounded batch gain remain open. No Clay endpoint promoted.
+
 ## Section81 — forbidden-count polynomial enclosure receiver (2026-12-01)
 
 Existing PNPBinaryClampConditionedContrastExact extended with pointwise integer polynomial sandwich and finite sum enclosure. Native source-written; not kernel checked. Agda #1548 Section81 owns exact Chebyshev/Newton recurrence, intrinsic component moment producer and affine terminal tape replay. Universal affordable approximation/coverage and unrestricted MCSP hitting remain open; no CI.

@@ -1,3 +1,4 @@
+import Synthesis.MillenniumBSDJacobiOriginalAnalyticExact
 import Synthesis.MillenniumBSDEtaToActualLTransfer
 import Synthesis.MillenniumBSDCMLevel32ActualEtaInfiniteNonzeroExact
 import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
@@ -136,5 +137,38 @@ theorem cmActualCompletedL_nonvanishingContinuation
 #print axioms cmEta32Kernel_integrableOn_pos
 #print axioms cmCompletedEllipticLContinuation_central_re_pos
 #print axioms cmActualCompletedL_nonvanishingContinuation
+
+/-- All coefficients of the original selected curve, including zero. -/
+theorem etaEllipticAllAgreement_pinnedJacobi :
+    EtaEllipticAllCoefficientAgreement :=
+  etaElliptic_allCoefficientAgreement_of_jacobi
+    cmJacobiOddProductIdentity_paid cmJacobiEvenProductIdentity_paid
+    jacobiRepresentationMatchesElliptic_paid
+
+/-- Same original completed elliptic L-expression, on its actual initial
+half-plane, with no extra coefficient-identity argument. -/
+theorem cmActualCompletedL_agreesInitial_pinnedJacobi
+    (s : ℂ) (hs : (5 : ℝ) / 2 < s.re) :
+    cmCompletedEllipticLContinuation s = cmCompletedEllipticLInitial s :=
+  cmCompletedEllipticLContinuation_agrees_initial_of_coefficientAgreement
+    etaEllipticAllAgreement_pinnedJacobi hs
+
+/-- Entire, FE-compatible continuation of the selected actual elliptic
+L-expression, with nonzero central value. This is selected-curve only;
+no universal rank equality or Sha claim. -/
+theorem cmActualCompletedL_pinnedJacobi_nonvanishingContinuation :
+    (∀ s : ℂ, (5 : ℝ) / 2 < s.re →
+      cmCompletedEllipticLContinuation s = cmCompletedEllipticLInitial s) ∧
+    Differentiable ℂ cmCompletedEllipticLContinuation ∧
+    (∀ s : ℂ, cmCompletedEllipticLContinuation (2-s) =
+      cmCompletedEllipticLContinuation s) ∧
+    cmCompletedEllipticLContinuation 1 ≠ 0 :=
+  ⟨cmActualCompletedL_agreesInitial_pinnedJacobi,
+    cmCompletedEllipticLContinuation_entire,
+    cmCompletedEllipticLContinuation_functional_equation,
+    cmCompletedEllipticLContinuation_central_ne_zero⟩
+
+#print axioms etaEllipticAllAgreement_pinnedJacobi
+#print axioms cmActualCompletedL_pinnedJacobi_nonvanishingContinuation
 
 end Synthesis.Millennium.BSD

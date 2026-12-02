@@ -1,3 +1,5 @@
+-- Attribution: Tseitin definitional CNF; G122 source gain localization;
+-- master partial Kleene no-go and literal resource closure owners.
 import Mathlib
 import Welds.PNPBooleanBallComponentExact
 
@@ -80,7 +82,8 @@ This does not cover every succinct or semantic simulation. -/
 theorem quadraticClockBarrier (T L : Nat) (positive : 0 < T)
     (length : T ≤ L) (nontrivial : 2 ≤ L) :
     T < L*L := by
-  have h : L < L*L := by nlinarith
+  have hmul : 2*L ≤ L*L := Nat.mul_le_mul_right L nontrivial
+  have h : L < L*L := by omega
   exact lt_of_le_of_lt length h
 
 end PNPBoundedGainPatch

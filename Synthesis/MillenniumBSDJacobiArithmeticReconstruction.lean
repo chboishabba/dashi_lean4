@@ -1263,7 +1263,7 @@ private theorem jacobiSignedPoint_squares (r s : ℕ) :
     (jacobiSignedPoint r s).1^2 = (2*(r : ℤ)+1)^2 ∧
     (jacobiSignedPoint r s).2^2 = 4*(s : ℤ)^2 := by
   rcases Nat.even_or_odd (r+s) with h | h
-  · simp [jacobiSignedPoint,jacobiSign_even _ h]; ring
+  · simp [jacobiSignedPoint,jacobiSign_even _ h] <;> ring
   · simp [jacobiSignedPoint,jacobiSign_odd _ h] <;> ring
 
 private theorem jacobiInt_sq_eq {x y : ℤ} (h : x^2=y^2) :
@@ -1354,9 +1354,8 @@ theorem jacobiSquareSlice_exact {N r s : ℕ}
 private theorem jacobiSignedPoint_cast_real (r s : ℕ) :
     ((jacobiSignedPoint r s).1 : ℂ) =
       ((-1 : ℂ)^(r+s))*(2*r+1) := by
-  simp [jacobiSignedPoint]
-  push_cast
-  ring
+  simp only [jacobiSignedPoint,Prod.fst]
+  push_cast <;> ring
 
 /-- Both branches sum to the original Jacobi weight, with no spurious
 factor of two for a conjugation-fixed point. -/
@@ -1373,8 +1372,7 @@ theorem jacobiSquareSlice_actualWeight {N r s : ℕ}
     rw [hz,Finset.insert_eq_of_mem (Finset.mem_singleton_self _),Finset.sum_singleton]
     rw [show 4*(0 : ℕ)^2=0 by norm_num,jacobiAxis_actualWeight]
     have h := jacobiSignedPoint_cast_real r 0
-    simp [jacobiGaussianValue,jacobiSignedPoint] at h ⊢
-    simpa using h
+    simpa [jacobiGaussianValue,jacobiSignedPoint] using h
   · have hs' : 0<s := Nat.pos_of_ne_zero hs
     let z := jacobiSignedPoint r s
     have hz : z ≠ jacobiConjugatePoint z := by
@@ -1455,6 +1453,153 @@ theorem jacobiPrimaryFibreSum_eq_arithmeticCoefficient (N : ℕ) :
       symm
       exact Finset.sum_fiberwise_of_maps_to hmaps jacobiGaussianValue
     _ = _ := Finset.sum_congr rfl (fun ij hij => jacobiSquareSlice_eq_original hij)
+
+
+
+/-- The whole-fibre correspondence compiles the previously conditional
+split-prime recurrence into the original arithmetic-function consumer. -/
+theorem jacobiSplitPrimePowerRecurrence_paid :
+    JacobiSplitPrimePowerRecurrence := by
+  intro p hp hmod k
+  obtain ⟨w⟩ := splitPrimeCanonicalWitness_of_mod_four_eq_one hp hmod
+  let z := jacobiSignedPoint w.r w.s
+  have hprim : JacobiPrimaryCoordinate z.1 z.2 :=
+    jacobiSignedCoordinates_primary w.r w.s
+  have hsq := jacobiSignedPoint_squares w.r w.s
+  have hnorm : z.1^2+z.2^2=(p : ℤ) := by
+    rw [hsq.1,hsq.2]
+    exact_mod_cast w.normExact.symm
+  have hp2 : 2<p := by
+    have := hp.two_le
+    omega
+  have hrec := jacobiPrimaryFibreSum_split_recurrence hp hp2 hmod hprim hnorm
+    ((p^k : ℕ) : ℤ)
+  have hpow1 : ((p : ℤ)*((p^k : ℕ) : ℤ))=((p^(k+1) : ℕ) : ℤ) := by
+    push_cast
+    rw [pow_succ]
+    ring
+  have hpow2 : ((p : ℤ)*((p : ℤ)*((p^k : ℕ) : ℤ)))=((p^(k+2) : ℕ) : ℤ) := by
+    rw [hpow1]
+    push_cast
+    rw [pow_succ]
+    ring
+  rw [hpow2,hpow1,
+    jacobiPrimaryFibreSum_eq_arithmeticCoefficient (p^(k+2)),
+    jacobiPrimaryFibreSum_eq_arithmeticCoefficient (p^(k+1)),
+    jacobiPrimaryFibreSum_eq_arithmeticCoefficient (p^k)] at hrec
+  have hprime := jacobi_splitPrimeAgreement_paid p hp hmod
+  rw [cmJacobiArithmeticFunction_apply,
+    cmJacobiArithmeticCoefficient_splitPrime hp w.normExact] at hprime
+  have hcoef : (2*(z.1 : ℂ)) = ((@frobeniusCoefficient p ⟨hp⟩ : ℤ) : ℂ) := by
+    change 2*((jacobiSignedPoint w.r w.s).1 : ℂ) = _
+    rw [jacobiSignedPoint_cast_real]
+    simpa only [mul_assoc] using hprime
+  rw [hcoef] at hrec
+  simpa only [cmJacobiArithmeticFunction_apply] using hrec
+
+/-- The primary norm-one fibre is the true singleton. This is the
+unit case in the coprime product inverse. -/
+theorem jacobiPrimary_norm_one {x y : ℤ}
+    (h : JacobiPrimaryCoordinate x y) (hn : x^2+y^2=1) :
+    x=1 ∧ y=0 := by
+  obtain ⟨⟨s,hs⟩,⟨t,ht⟩⟩ := h
+  have hy : -1 ≤ y ∧ y ≤ 1 := by
+    constructor
+    · have hh := int_le_self_square (-y)
+      nlinarith [sq_nonneg x]
+    · have hh := int_le_self_square y
+      nlinarith [sq_nonneg x]
+  have hy0 : y=0 := by omega
+  have hx : x=1 ∨ x= -1 := by
+    apply jacobiInt_sq_eq
+    simpa [hy0] using hn
+  omega
+
+/-- Coprime norm product injectivity by a Bezout coordinate readout.
+Unlike a fresh Gaussian factorization assumption, the quotient is explicitly
+constructed on the existing signed primary coordinates. -/
+theorem jacobiPrimary_coprime_factor_unique
+    {m n a b c d e f g h : ℤ}
+    (hm : 0<m) (hc : IsCoprime m n)
+    (hu : JacobiPrimaryCoordinate a b)
+    (hu' : JacobiPrimaryCoordinate e f)
+    (hm1 : a^2+b^2=m) (hm2 : e^2+f^2=m)
+    (hn1 : c^2+d^2=n) (hn2 : g^2+h^2=n)
+    (hreal : a*c-b*d=e*g-f*h)
+    (himag : a*d+b*c=e*h+f*g) :
+    a=e ∧ b=f ∧ c=g ∧ d=h := by
+  obtain ⟨r,s,hbez⟩ := hc
+  let A := e*a+f*b
+  let B := f*a-e*b
+  let C := c*g+d*h
+  let D := d*g-c*h
+  have hR : m*C=n*A := by
+    rw [← hm1,← hn2]
+    dsimp [A,C]
+    linear_combination (a*g-b*h)*hreal+(a*h+b*g)*himag
+  have hI : m*D=n*B := by
+    rw [← hm1,← hn2]
+    dsimp [B,D]
+    linear_combination (a*g-b*h)*himag-(a*h+b*g)*hreal
+  let q := r*A+s*C
+  let t := r*B+s*D
+  have hq : m*q=A := by
+    dsimp [q]
+    linear_combination A*hbez+s*hR
+  have ht : m*t=B := by
+    dsimp [t]
+    linear_combination B*hbez+s*hI
+  have hAB : A^2+B^2=m^2 := by
+    dsimp [A,B]
+    calc
+      _ = (e^2+f^2)*(a^2+b^2) := by ring
+      _ = m^2 := by rw [hm1,hm2]; ring
+  have hqnorm : q^2+t^2=1 := by
+    have hh : m^2*(q^2+t^2)=m^2 := by
+      calc
+        _ = (m*q)^2+(m*t)^2 := by ring
+        _ = _ := by rw [hq,ht,hAB]
+    have hz : m^2*(q^2+t^2-1)=0 := by linear_combination hh
+    exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left (pow_ne_zero 2 (ne_of_gt hm)))
+  have hqe : a*q-b*t=e := by
+    have hh : m*(a*q-b*t)=m*e := by
+      calc
+        _ = a*(m*q)-b*(m*t) := by ring
+        _ = a*A-b*B := by rw [hq,ht]
+        _ = (a^2+b^2)*e := by dsimp [A,B]; ring
+        _ = _ := by rw [hm1]
+    have hz : m*(a*q-b*t-e)=0 := by linear_combination hh
+    exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left (ne_of_gt hm))
+  have htf : a*t+b*q=f := by
+    have hh : m*(a*t+b*q)=m*f := by
+      calc
+        _ = a*(m*t)+b*(m*q) := by ring
+        _ = a*B+b*A := by rw [hq,ht]
+        _ = (a^2+b^2)*f := by dsimp [A,B]; ring
+        _ = _ := by rw [hm1]
+    have hz : m*(a*t+b*q-f)=0 := by linear_combination hh
+    exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left (ne_of_gt hm))
+  have hqt : JacobiPrimaryCoordinate q t :=
+    jacobiPrimary_factor_right hu (by rw [hqe,htf]; exact hu')
+  obtain ⟨hq1,ht0⟩ := jacobiPrimary_norm_one hqt hqnorm
+  rw [hq1,ht0] at hqe htf
+  have ha : a=e := by simpa using hqe
+  have hb : b=f := by simpa using htf
+  have hnz : a^2+b^2≠0 := by rw [hm1]; exact ne_of_gt hm
+  have heq : jacobiGaussianMul a b (c,d)=jacobiGaussianMul a b (g,h) := by
+    apply Prod.ext
+    · simpa [jacobiGaussianMul,←ha,←hb] using hreal
+    · simpa [jacobiGaussianMul,←ha,←hb] using himag
+  have hv := jacobiGaussianMul_injective hnz heq
+  exact ⟨ha,hb,congrArg Prod.fst hv,congrArg Prod.snd hv⟩
+
+/-- The existing global reconstruction now needs only the actual coprime
+multiplicativity producer; split and inert recurrences are consumed. -/
+theorem jacobiRepresentationMatchesElliptic_of_mul
+    (hmul : JacobiArithmeticMultiplicativity) :
+    JacobiRepresentationMatchesElliptic :=
+  jacobiRepresentationMatchesElliptic_of_split_and_mul hmul
+    jacobiSplitPrimePowerRecurrence_paid
 
 
 end Synthesis.Millennium.BSD

@@ -40,7 +40,8 @@ theorem partialAnchor {n : Nat} (fallback : CNF n → Option (Assignment n))
   have hv : eval F (guess F) = true := by
     rw [eg]
     exact (eval_exact F x).2 h
-  simp [run,partialRaw,hv,eg]
+  have hx : eval F x = true := (eval_exact F x).2 h
+  simp [run,partialRaw,eg,hx]
 
 /-- Local frame: a genuine bounded window leaves all outside cells
 unchanged. Matching incoming full frames and outgoing local frames
@@ -84,5 +85,21 @@ theorem receiptCapacity {R W : Type} {D : R → Type}
     Fintype.card (Σ r, D r) ≤ accepted.card := by
   exact PNPSemanticFibreSplice.spliceCard accepted assemble
     (receiptSigmaInjective assemble receipt recover within) sound
+
+/-- Backward live-set transport. Only written live coordinates need
+an outgoing receipt; live untouched coordinates use the incoming frame. -/
+theorem liveFrame {C V : Type} (written live : C → Bool)
+    (beforeA beforeB afterA afterB : C → V)
+    (incoming : ∀ c, live c = true → written c = false →
+      beforeA c = beforeB c)
+    (outgoing : ∀ c, live c = true → written c = true →
+      afterA c = afterB c)
+    (frameA : ∀ c, written c = false → afterA c = beforeA c)
+    (frameB : ∀ c, written c = false → afterB c = beforeB c) :
+    ∀ c, live c = true → afterA c = afterB c := by
+  intro c hl
+  cases hw : written c
+  · exact (frameA c hw).trans ((incoming c hl hw).trans (frameB c hw).symm)
+  · exact outgoing c hl hw
 
 end PNPModelCountLocalReceipt

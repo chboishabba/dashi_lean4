@@ -6,6 +6,13 @@ name = "mathlib"
 git = "https://github.com/leanprover-community/mathlib4.git"
 rev = "v4.28.0"
 
+# Classical q-series source: Xiang Huang / Formally Correct, Apache-2.0.
+# Same toolchain and complete inherited lock as this branch.
+[[require]]
+name = "qseries_formalization"
+git = "https://github.com/xiangyazi24/invitation-to-qseries-lean.git"
+rev = "e8c905a0f6b3e7ddcb32fefeea79f7bf51ef3b10"
+
 [[lean_lib]]
 name = "DA51"
 globs = ["DA51", "DA51.*"]

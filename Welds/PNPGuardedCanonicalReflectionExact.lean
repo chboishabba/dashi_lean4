@@ -30,16 +30,18 @@ theorem guardedSat {n : Nat} (F : CNF n) (y : Assignment (n+1)) :
     Sat (guarded F) y ↔ y 0 = false ∨ Sat F (fun i => y i.succ) := by
   constructor
   · intro h
-    cases hy : y 0
+    by_cases hy : y 0 = false
     · exact Or.inl hy
-    · right
+    · have ht : y 0 = true := by
+        cases he : y 0 <;> simp_all
+      right
       intro c hc
       have hm : (0,false) :: c.map (fun p : Literal n => (p.1.succ,p.2)) ∈ guarded F :=
         List.mem_map.mpr ⟨c,hc,rfl⟩
       obtain ⟨p,hp,hv⟩ := h _ hm
       rcases List.mem_cons.mp hp with e | hp
       · subst p
-        simp [hy] at hv
+        simp [ht] at hv
       · obtain ⟨l,hl,rfl⟩ := List.mem_map.mp hp
         exact ⟨l,hl,hv⟩
   · intro h c hc

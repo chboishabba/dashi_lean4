@@ -325,6 +325,49 @@ theorem changedProjectionRequiresChangedInput
   intro same
   exact changed (congrArg evaluate same)
 
+/-- The original licence, constructed from an actually transported retained
+partition and freshly checked successor partition. The input type is the
+original proof-relevant projection input, not a digest or receipt string.
+The source owner must still pay coverage, factorisation and inhabitation. -/
+def licenceOfTransportedIncrementalEnvelope
+    {S O R Q A C I : Type}
+    (m : DocumentQueryModel S O R Q A)
+    (source : S) (q : Q) (o : O)
+    (sourceEq : o = m.observe source)
+    (chosen : R) (chosenLive : m.live o chosen)
+    (project : R → C) (retained refreshed : List C)
+    (oldInput successorInput : C → I) (evalInput : I → A)
+    (anchor : A)
+    (cover : ∀ r, m.live o r → project r ∈ retained ∨ project r ∈ refreshed)
+    (queryFactor : ∀ r, m.live o r →
+      m.readingAnswer r q = evalInput (successorInput (project r)))
+    (sourceFactor : ∀ otherSource, m.observe otherSource = o →
+      m.documentAnswer otherSource q = m.readingAnswer chosen q)
+    (oldPaid : ∀ c ∈ retained, evalInput (oldInput c) = anchor)
+    (transport : ∀ c ∈ retained, oldInput c = successorInput c)
+    (refreshPaid : ∀ c ∈ refreshed, evalInput (successorInput c) = anchor) :
+    SourceQueryLicence m source q :=
+  licenceOfIncrementalEnvelope m source q o sourceEq chosen chosenLive project
+    retained refreshed (fun c => evalInput (successorInput c)) anchor
+    cover queryFactor sourceFactor
+    (by
+      intro c hc
+      rw [← transport c hc]
+      exact oldPaid c hc)
+    refreshPaid
+
+/-- A successor with two incompatible live readings cannot consume any old
+licence as a successor licence. Restoration of an earlier observation is
+not a proof that the current live fibre is covered. -/
+theorem successorDisagreementRequiresWithdrawal
+    {S O R Q A : Type}
+    {m : DocumentQueryModel S O R Q A} {s : S} {q : Q}
+    (x y : R)
+    (hx : m.live (m.observe s) x) (hy : m.live (m.observe s) y)
+    (different : m.readingAnswer x q ≠ m.readingAnswer y q) :
+    ¬ Nonempty (SourceQueryLicence m s q) := by
+  exact incompatibleLiveReadingsBlockQueryLicence x y hx hy different
+
 end FiniteConsumer
 end Slr
 end Wikidata

@@ -1,13 +1,17 @@
 import Synthesis.MillenniumBSDEllipticCoefficientFive
 import Synthesis.MillenniumBSDCMEta32TaylorSupport
-import Mathlib.Combinatorics.Enumerative.Pentagonal.PowerSeries
-import Mathlib.Combinatorics.Enumerative.Pentagonal.EulerFunction
+import QseriesFormalization.Chapter19_JacobiTripleSignChar
+import Mathlib.RingTheory.PowerSeries.Expand
 import Mathlib.RingTheory.PowerSeries.Substitution
 import Mathlib.Analysis.Analytic.Uniqueness
 import Mathlib.Tactic
 
 /-!
 # The first nontrivial eta coefficient: c_5 = -2
+
+Classical q-series proofs: Xiang Huang / Formally Correct (Apache-2.0),
+pinned at e8c905a0f6b3e7ddcb32fefeea79f7bf51ef3b10.
+DASHI retains the original eta32 coefficient owner and specializes that source.
 
 We use exactly the amount of q-series algebra needed for the Clay-facing
 same-object check.  Let P be Euler's pentagonal power series.  The formal
@@ -25,7 +29,7 @@ namespace Synthesis.Millennium.BSD
 open PowerSeries Filter Set
 
 noncomputable def cmEtaEulerFormal : PowerSeries ℂ :=
-  PowerSeries.pentagonalSeries ℂ
+  QseriesFormalization.PartIV.Ch19.qPochInfPS ℂ
 
 noncomputable def cmEta32FormalSeries : PowerSeries ℂ :=
   X * (cmEtaEulerFormal.subst (X ^ 4)) ^ 2 *
@@ -33,39 +37,37 @@ noncomputable def cmEta32FormalSeries : PowerSeries ℂ :=
 
 @[simp] theorem cmEtaEulerFormal_coeff_zero :
     cmEtaEulerFormal.coeff 0 = 1 := by
-  simpa [cmEtaEulerFormal] using
-    (PowerSeries.coeff_pentagonalSeries_pentagonal (R := ℂ) (0 : ℤ))
+  exact QseriesFormalization.PartIV.Ch19.coeff_zero_qPochInfPS ℂ
 
 @[simp] theorem cmEtaEulerFormal_coeff_one :
     cmEtaEulerFormal.coeff 1 = -1 := by
-  simpa [cmEtaEulerFormal] using
-    (PowerSeries.coeff_pentagonalSeries_pentagonal (R := ℂ) (1 : ℤ))
+  exact QseriesFormalization.PartIV.Ch19.coeff_one_qPochInfPS ℂ
 
 @[simp] theorem cmEtaEulerFormal_subst4_coeff_zero :
     (cmEtaEulerFormal.subst (X ^ 4)).coeff 0 = 1 := by
-  rw [PowerSeries.coeff_subst_X_pow (R := ℂ) (S := ℂ) (by norm_num)]
+  rw [← PowerSeries.expand_apply _ (by decide), PowerSeries.coeff_expand]
   simp
 
 @[simp] theorem cmEtaEulerFormal_subst4_coeff_four :
     (cmEtaEulerFormal.subst (X ^ 4)).coeff 4 = -1 := by
-  rw [PowerSeries.coeff_subst_X_pow (R := ℂ) (S := ℂ) (by norm_num)]
+  rw [← PowerSeries.expand_apply _ (by decide), PowerSeries.coeff_expand]
   norm_num
 
 theorem cmEtaEulerFormal_subst4_coeff_lt_four
     {n : ℕ} (hn : 0 < n) (hn4 : n < 4) :
     (cmEtaEulerFormal.subst (X ^ 4)).coeff n = 0 := by
-  rw [PowerSeries.coeff_subst_X_pow (R := ℂ) (S := ℂ) (by norm_num)]
+  rw [← PowerSeries.expand_apply _ (by decide), PowerSeries.coeff_expand]
   simp [Nat.not_dvd_of_pos_of_lt hn hn4]
 
 theorem cmEtaEulerFormal_subst8_coeff_pos_lt_eight
     {n : ℕ} (hn : 0 < n) (hn8 : n < 8) :
     (cmEtaEulerFormal.subst (X ^ 8)).coeff n = 0 := by
-  rw [PowerSeries.coeff_subst_X_pow (R := ℂ) (S := ℂ) (by norm_num)]
+  rw [← PowerSeries.expand_apply _ (by decide), PowerSeries.coeff_expand]
   simp [Nat.not_dvd_of_pos_of_lt hn hn8]
 
 @[simp] theorem cmEtaEulerFormal_subst8_coeff_zero :
     (cmEtaEulerFormal.subst (X ^ 8)).coeff 0 = 1 := by
-  rw [PowerSeries.coeff_subst_X_pow (R := ℂ) (S := ℂ) (by norm_num)]
+  rw [← PowerSeries.expand_apply _ (by decide), PowerSeries.coeff_expand]
   simp
 
 theorem cmEtaEulerFormal_subst4_sq_coeff_four :
@@ -108,25 +110,18 @@ theorem cmEta32FormalSeries_coeff_five :
     cmEtaEulerFormal_subst8_sq_coeff_zero,
     cmEtaEulerFormal_subst8_sq_coeff_pos_le_four]
 
-/-- Euler's analytic function has the pentagonal formal series at zero. -/
-theorem cmEtaEulerFunction_hasFPowerSeriesAt_zero :
-    HasFPowerSeriesAt
-      (eulerFunction : ℂ → ℂ)
-      (FormalMultilinearSeries.ofScalars ℂ
-        (fun n => cmEtaEulerFormal.coeff n)) 0 := by
-  rw [hasFPowerSeriesAt_iff]
-  filter_upwards [Metric.ball_mem_nhds (0 : ℂ) zero_lt_one] with z hz
-  have hz' : ‖z‖ < 1 := by simpa [Metric.mem_ball, dist_zero_right] using hz
-  simpa [cmEtaEulerFormal, smul_eq_mul, mul_comm] using
-    (hasSum_eulerFunction_pentagonalSeries (R := ℂ) hz')
-
-/-- The analytic Euler product equals Euler's pentagonal function near zero. -/
-theorem cmEtaEulerProduct_eventuallyEq_eulerFunction :
-    cmEtaEulerProduct =ᶠ[𝓝 0] (eulerFunction : ℂ → ℂ) := by
-  filter_upwards [Metric.ball_mem_nhds (0 : ℂ) zero_lt_one] with z hz
-  have hz' : ‖z‖ < 1 := by simpa [Metric.mem_ball, dist_zero_right] using hz
-  symm
-  exact eulerFunction_eq_tprod hz'
+/-- Literal Euler product, with absolutely summable coefficients from the
+pinned classical owner.  No arbitrary formal evaluation on complex numbers. -/
+theorem cmEtaEulerProduct_hasSum (q : ℂ) (hq : ‖q‖ < 1) :
+    HasSum (fun n : ℕ => cmEtaEulerFormal.coeff n * q ^ n)
+      (cmEtaEulerProduct q) := by
+  have hs : Summable (fun n : ℕ => cmEtaEulerFormal.coeff n * q ^ n) := by
+    simpa only [cmEtaEulerFormal, QseriesFormalization.PartIV.Ch19.coeff_qPochInfPS_eq_pentagonalSign] using
+      QseriesFormalization.PartIV.Ch19.summable_pentagonalSign_mul_pow q hq
+  have he := QseriesFormalization.PartIV.Ch19.eulerPentagonalInfiniteProduct_eq_tsum_qPochInfPS_coeff q hq
+  change cmEtaEulerProduct q = _ at he
+  rw [he]
+  exact hs.hasSum
 
 /-- The finite coefficient computation on the formal eta series. -/
 theorem cmEta32_formal_coefficient_five :

@@ -1,3 +1,4 @@
+import Synthesis.MillenniumBSDJacobiCoefficients
 import Synthesis.MillenniumBSDEtaCoefficientFiveWeld
 import Mathlib.RingTheory.PowerSeries.Basic
 import Mathlib.Tactic
@@ -26,35 +27,6 @@ Taylor coefficients, with no Gamma_0(32) dimension/Sturm infrastructure.
 namespace Synthesis.Millennium.BSD
 
 open PowerSeries
-
-/-- Coefficients of the odd-square Jacobi theta derivative factor. -/
-noncomputable def cmJacobiOddCoeff (N : ℕ) : ℂ :=
-  ∑ r in Finset.range (N + 1),
-    if (2 * r + 1) ^ 2 = N then
-      ((-1 : ℂ) ^ r) * (2 * r + 1)
-    else 0
-
-/-- Coefficients of the even-square theta factor. -/
-noncomputable def cmJacobiEvenCoeff (N : ℕ) : ℂ :=
-  (if N = 0 then 1 else 0) +
-    ∑ s in Finset.range (N + 1),
-      if 0 < s ∧ 4 * s ^ 2 = N then
-        2 * ((-1 : ℂ) ^ s)
-      else 0
-
-noncomputable def cmJacobiOddSeries : PowerSeries ℂ :=
-  PowerSeries.mk cmJacobiOddCoeff
-
-noncomputable def cmJacobiEvenSeries : PowerSeries ℂ :=
-  PowerSeries.mk cmJacobiEvenCoeff
-
-@[simp] theorem cmJacobiOddSeries_coeff (N : ℕ) :
-    cmJacobiOddSeries.coeff N = cmJacobiOddCoeff N := by
-  simp [cmJacobiOddSeries]
-
-@[simp] theorem cmJacobiEvenSeries_coeff (N : ℕ) :
-    cmJacobiEvenSeries.coeff N = cmJacobiEvenCoeff N := by
-  simp [cmJacobiEvenSeries]
 
 /-- The first specialized Jacobi product identity still to discharge. -/
 def cmJacobiOddProductIdentity : Prop :=

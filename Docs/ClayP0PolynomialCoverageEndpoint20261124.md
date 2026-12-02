@@ -1,4 +1,8 @@
 
+## Section100 — product-domain terminal soundness and robust pin-ball failure
+
+[PNPTerminalRectanglePinExact](../Welds/PNPTerminalRectanglePinExact.lean) adds local product-frame soundness, time composition, complete ordered pin enumeration and original witness projection / missBall. Actual Agda-side implementations and proof-written higher-clock implication at Agda 6cc7bd2d. Kernel acceptance and universal hybrid/time/separation/gain remain open.
+
 ## Section99 — optimal causal cuts and canonical tail gains
 
 [PNPOptimalOwnerTailGainExact](../Welds/PNPOptimalOwnerTailGainExact.lean) proves local/aggregate uncrossing, nested minimal sides, verified code-prefix coverage and G122 tail-size-preserving gain. Full mathematical derivation and actual hybrid/causal tests: https://github.com/chboishabba/dashi_agda/blob/a7534a3c1b78b1c60e9ec49c3b6d5f8b55fffb80/scripts/check_pnp_section99_optimal_owner_cuts_20261202.js . Source-written, not kernel accepted. Universal time implication, hybrid, S1 and full-code gain totality remain open.

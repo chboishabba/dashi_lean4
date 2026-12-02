@@ -1862,4 +1862,22 @@ theorem jacobiRepresentationMatchesElliptic_paid :
   jacobiRepresentationMatchesElliptic_of_mul jacobiArithmeticMultiplicativity_paid
 
 
+
+/-- The selected eta/elliptic coefficient bridge now has precisely the
+two original Jacobi product identities as mathematical inputs. -/
+theorem etaEllipticPositiveAgreement_of_products
+    (hOdd : cmJacobiOddProductIdentity)
+    (hEven : cmJacobiEvenProductIdentity) :
+    EtaEllipticPositiveCoefficientAgreement :=
+  etaEllipticPositiveAgreement_of_jacobi hOdd hEven
+    jacobiRepresentationMatchesElliptic_paid
+
+#print axioms jacobiPrimaryFibreSum_eq_arithmeticCoefficient
+#print axioms jacobiSplitPrimePowerRecurrence_paid
+#print axioms jacobiPrimary_coprime_factor_exists
+#print axioms jacobiPrimary_coprime_factor_unique
+#print axioms jacobiArithmeticMultiplicativity_paid
+#print axioms jacobiRepresentationMatchesElliptic_paid
+#print axioms etaEllipticPositiveAgreement_of_products
+
 end Synthesis.Millennium.BSD

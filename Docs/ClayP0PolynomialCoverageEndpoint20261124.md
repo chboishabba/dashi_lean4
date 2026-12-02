@@ -1,4 +1,8 @@
 
+## Section98 — guarded signed collision and many heavy owner cuts
+
+[PNPGuardedCollisionBarrierExact](../Welds/PNPGuardedCollisionBarrierExact.lean) proves source-written zero-hash arithmetic admission iff unique guarded anchor, unresolved collision debt obstruction and distinct residue-class cut counting. Agda Section98 original separate-input/moving owner tests and guarded resolution extraction at 18d83f07. Haken translation and full concrete causal graph realization proof-written in Agda roadmap; kernel acceptance unpaid. No unrestricted endpoint promoted.
+
 ### Section97 follow-through: causal reentrant timed joins
 
 [PNPSweepSpatialJoinExact](../Welds/PNPSweepSpatialJoinExact.lean) now includes tickJoin, timelineExact and timelineUnique for time-delayed crossing messages. Actual post-copy timed crossing regression at Agda 2d5b8f6a; source-written crossing-cap hitting theorem in Agda roadmap. No native acceptance or arbitrary separate-input time bound.

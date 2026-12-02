@@ -83,4 +83,52 @@ theorem productError (a b c d e : ℝ)
     _ ≤ |a*(b-d)| + |(a-c)*d| := abs_add_le _ _
     _ ≤ 2*e := by linarith
 
+/-- External arrivals and failure flags are part of the fixed local
+time-step functions and their states. Both sides consume the previous
+tick's messages; there is no instantaneous circular dependency. -/
+structure Tick (L R X Y : Type) where
+  leftTick : L → Y → L × X
+  rightTick : R → X → R × Y
+
+def TimedState (L R X Y : Type) := (L × R) × (X × Y)
+
+def tick {L R X Y : Type} (t : Tick L R X Y)
+    (s : TimedState L R X Y) : TimedState L R X Y :=
+  let lx := t.leftTick s.1.1 s.2.2
+  let ry := t.rightTick s.1.2 s.2.1
+  ((lx.1, ry.1), (lx.2, ry.2))
+
+theorem tickJoin {L R X Y : Type} (t : Tick L R X Y)
+    (l l' : L) (r r' : R) (x x' : X) (y y' : Y)
+    (h : t.leftTick l y = (l',x'))
+    (k : t.rightTick r x = (r',y')) :
+    tick t ((l,r),(x,y)) = ((l',r'),(x',y')) := by
+  simp [tick,h,k]
+
+def timeline {L R X Y : Type} : List (Tick L R X Y) →
+    TimedState L R X Y → List (TimedState L R X Y)
+  | [], _ => []
+  | t::ts, s => tick t s :: timeline ts (tick t s)
+
+inductive TimedFits {L R X Y : Type} : List (Tick L R X Y) →
+    TimedState L R X Y → List (TimedState L R X Y) → Prop
+  | done (s : TimedState L R X Y) : TimedFits [] s []
+  | next {t : Tick L R X Y} {ts s s' ss} :
+      tick t s = s' → TimedFits ts s' ss →
+      TimedFits (t::ts) s (s'::ss)
+
+theorem timelineExact {L R X Y : Type}
+    {ts : List (Tick L R X Y)} {s : TimedState L R X Y}
+    {ss : List (TimedState L R X Y)} (h : TimedFits ts s ss) :
+    timeline ts s = ss := by
+  induction h with
+  | done s => rfl
+  | next e rest ih => simp [timeline,e,ih]
+
+theorem timelineUnique {L R X Y : Type}
+    {ts : List (Tick L R X Y)} {s : TimedState L R X Y}
+    {ss zs : List (TimedState L R X Y)}
+    (h : TimedFits ts s ss) (g : TimedFits ts s zs) : ss = zs :=
+  (timelineExact h).symm.trans (timelineExact g)
+
 end PNPSweepSpatialJoin

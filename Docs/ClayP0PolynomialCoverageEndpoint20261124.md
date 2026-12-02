@@ -1,4 +1,8 @@
 
+### Section97 follow-through: causal reentrant timed joins
+
+[PNPSweepSpatialJoinExact](../Welds/PNPSweepSpatialJoinExact.lean) now includes tickJoin, timelineExact and timelineUnique for time-delayed crossing messages. Actual post-copy timed crossing regression at Agda 2d5b8f6a; source-written crossing-cap hitting theorem in Agda roadmap. No native acceptance or arbitrary separate-input time bound.
+
 ## Section97 — deterministic spatial joins of chronological sweeps
 
 [PNPSweepSpatialJoinExact](../Welds/PNPSweepSpatialJoinExact.lean) proves source-written directional local join, chronological trace uniqueness and scalar product error. Full sweep matrix and local hashing derivation in Agda roadmap (Agda executable cut a89d8abe51cf4fdd6f6419a8c3002183d5c950b8). Fixed complete sweeps only, no kernel or unrestricted time-derived hitting. All principal universal contracts open.

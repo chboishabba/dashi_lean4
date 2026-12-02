@@ -1602,4 +1602,264 @@ theorem jacobiRepresentationMatchesElliptic_of_mul
     jacobiSplitPrimePowerRecurrence_paid
 
 
+
+/-! Coprime norm factorization on the same signed primary fibre.
+Split primes descend one norm factor; inert primes descend two together.
+No Gaussian-UFD assumption is introduced. -/
+
+theorem jacobiPrimary_norm_not_even {x y : ℤ}
+    (h : JacobiPrimaryCoordinate x y) : ¬ (2 : ℤ) ∣ x^2+y^2 := by
+  obtain ⟨⟨u,hu⟩,⟨v,hv⟩⟩ := h
+  have hx : x=2*(2*v-u)+1 := by omega
+  have hn : x^2+y^2=2*(2*(2*v-u)^2+2*(2*v-u)+2*u^2)+1 := by
+    rw [hx,hu]
+    ring
+  rintro ⟨k,hk⟩
+  omega
+
+theorem jacobiPrimary_rational_inert_prime {p : ℕ} (hmod : p%4=3) :
+    JacobiPrimaryCoordinate (-(p : ℤ)) 0 := by
+  constructor
+  · exact ⟨0,by ring⟩
+  · refine ⟨-((p/4 : ℕ) : ℤ)-1,?_⟩
+    have h : p=4*(p/4)+3 := by omega
+    have hi : (p : ℤ)=4*((p/4 : ℕ) : ℤ)+3 := by exact_mod_cast h
+    rw [hi]
+    ring
+
+/-- Transfer the existing inert-prime divisibility theorem to the exact
+signed coordinates, rather than replacing them by absolute coordinates. -/
+theorem jacobiPrimary_inert_dvd_both {p : ℕ} (hp : p.Prime)
+    (hmod : p%4=3) {x y : ℤ}
+    (h : JacobiPrimaryCoordinate x y) (hd : (p : ℤ) ∣ x^2+y^2) :
+    (p : ℤ) ∣ x ∧ (p : ℤ) ∣ y := by
+  obtain ⟨r,s,hr,hs⟩ := jacobiPrimary_square_support h
+  have hn : x^2+y^2 = (((2*r+1)^2+(2*s)^2 : ℕ) : ℤ) := by
+    push_cast
+    rw [hr,hs]
+    ring
+  rw [hn] at hd
+  have hdNat : p ∣ (2*r+1)^2+(2*s)^2 := by exact_mod_cast hd
+  obtain ⟨hxr,hys⟩ := inert_norm_dvd_both hp hmod hdNat
+  have ha : (p : ℤ) ∣ 2*(r : ℤ)+1 := by exact_mod_cast hxr
+  have hb : (p : ℤ) ∣ 2*(s : ℤ) := by exact_mod_cast hys
+  have hs' : y^2=(2*(s : ℤ))^2 := by rw [hs]; ring
+  constructor
+  · rcases jacobiInt_sq_eq hr with he | he
+    · rw [he]
+      exact ha
+    · rw [he]
+      exact dvd_neg.mpr ha
+  · rcases jacobiInt_sq_eq hs' with he | he
+    · rw [he]
+      exact hb
+    · rw [he]
+      exact dvd_neg.mpr hb
+
+/-- Strictly descend the requested left norm while retaining the right
+norm and the original signed product. For inert p, coprimality forces p²
+into the same left norm; the primary factor is -p, not p. -/
+theorem jacobiPrimary_coprime_descend {m n : ℕ} (hm : 1<m)
+    (hc : m.Coprime n) {x y : ℤ} (h : JacobiPrimaryCoordinate x y)
+    (hn : x^2+y^2=(m : ℤ)*(n : ℤ)) :
+    ∃ d k : ℕ, 1<d ∧ m=d*k ∧
+      ∃ a b u v : ℤ, JacobiPrimaryCoordinate a b ∧
+        JacobiPrimaryCoordinate u v ∧ a^2+b^2=(d : ℤ) ∧
+        u^2+v^2=(k : ℤ)*(n : ℤ) ∧
+        x=a*u-b*v ∧ y=a*v+b*u := by
+  obtain ⟨p,hp,hpd⟩ := Nat.exists_prime_and_dvd (ne_of_gt hm)
+  have hpdn : p ∣ m*n := dvd_mul_of_dvd_left hpd n
+  have hd : (p : ℤ) ∣ x^2+y^2 := by
+    rw [hn]
+    exact_mod_cast hpdn
+  have hp2 : p≠2 := by
+    intro he
+    subst p
+    exact jacobiPrimary_norm_not_even h hd
+  rcases (Nat.odd_mod_four_iff.mp (hp.eq_two_or_odd.resolve_left hp2)) with hsplit | hinert
+  · obtain ⟨w⟩ := splitPrimeCanonicalWitness_of_mod_four_eq_one hp hsplit
+    let z := jacobiSignedPoint w.r w.s
+    have hz : JacobiPrimaryCoordinate z.1 z.2 :=
+      jacobiSignedCoordinates_primary w.r w.s
+    have hs := jacobiSignedPoint_squares w.r w.s
+    have hzn : z.1^2+z.2^2=(p : ℤ) := by
+      rw [hs.1,hs.2]
+      exact_mod_cast w.normExact.symm
+    obtain ⟨k,hk⟩ := hpd
+    have hn' : x^2+y^2=(p : ℤ)*((k : ℤ)*(n : ℤ)) := by
+      rw [hn,hk]
+      push_cast
+      ring
+    rcases jacobiPrimary_split_descent hp hz h hzn hd with
+      ⟨u,v,hu,hx,hy⟩ | ⟨u,v,hu,hx,hy⟩
+    · exact ⟨p,k,hp.one_lt,hk,z.1,z.2,u,v,hz,hu,hzn,
+        jacobiPrimary_division_norm hp hzn hn' hx hy,hx,hy⟩
+    · have hzc : JacobiPrimaryCoordinate z.1 (-z.2) := jacobiPrimary_conj hz
+      have hzcn : z.1^2+(-z.2)^2=(p : ℤ) := by simpa using hzn
+      have hx' : x=z.1*u-(-z.2)*v := by rw [hx]; ring
+      have hy' : y=z.1*v+(-z.2)*u := by rw [hy]; ring
+      exact ⟨p,k,hp.one_lt,hk,z.1,-z.2,u,v,hzc,hu,hzcn,
+        jacobiPrimary_division_norm hp hzcn hn' hx' hy',hx',hy'⟩
+  · obtain ⟨⟨u,hu⟩,⟨v,hv⟩⟩ := jacobiPrimary_inert_dvd_both hp hinert h hd
+    have hnorm : x^2+y^2=(p : ℤ)^2*(u^2+v^2) := by
+      rw [hu,hv]
+      ring
+    have hpd2Int : ((p^2 : ℕ) : ℤ) ∣ ((m*n : ℕ) : ℤ) := by
+      refine ⟨u^2+v^2,?_⟩
+      push_cast
+      rw [← hn,hnorm]
+    have hpd2 : p^2 ∣ m*n := by exact_mod_cast hpd2Int
+    have hcp : p.Coprime n := Nat.Coprime.of_dvd_left hpd hc
+    have hcp2 : (p^2).Coprime n :=
+      (Nat.coprime_pow_left_iff (by decide : 0 < (2 : ℕ)) p n).mpr hcp
+    obtain ⟨k,hk⟩ := (hcp2.dvd_mul_right).mp hpd2
+    have hsmall : u^2+v^2=(k : ℤ)*(n : ℤ) := by
+      have hmul : (p : ℤ)^2*(u^2+v^2)=(p : ℤ)^2*((k : ℤ)*(n : ℤ)) := by
+        rw [← hnorm,hn,hk]
+        push_cast
+        ring
+      exact mul_left_cancel₀ (pow_ne_zero 2 (by exact_mod_cast hp.ne_zero)) hmul
+    have hpPrim := jacobiPrimary_rational_inert_prime hinert
+    have hx : x=(-(p : ℤ))*(-u)-0*(-v) := by rw [hu]; ring
+    have hy : y=(-(p : ℤ))*(-v)+0*(-u) := by rw [hv]; ring
+    have hq : JacobiPrimaryCoordinate (-u) (-v) :=
+      jacobiPrimary_factor_right hpPrim (by rw [← hx,← hy]; exact h)
+    refine ⟨p^2,k,?_,hk,-(p : ℤ),0,-u,-v,hpPrim,hq,?_,?_,hx,hy⟩
+    · nlinarith [hp.two_le]
+    · push_cast
+      ring
+    · simpa using hsmall
+
+/-- Whole coprime product existence by well-founded left-norm descent.
+The product coordinates are the original signed Gaussian points. -/
+theorem jacobiPrimary_coprime_factor_exists (m n : ℕ)
+    (hm : 0<m) (hc : m.Coprime n) {x y : ℤ}
+    (h : JacobiPrimaryCoordinate x y) (hn : x^2+y^2=(m : ℤ)*(n : ℤ)) :
+    ∃ a b c d : ℤ, JacobiPrimaryCoordinate a b ∧
+      JacobiPrimaryCoordinate c d ∧ a^2+b^2=(m : ℤ) ∧
+      c^2+d^2=(n : ℤ) ∧ x=a*c-b*d ∧ y=a*d+b*c := by
+  induction m using Nat.strong_induction_on generalizing x y with
+  | h m ih =>
+    by_cases hm1 : m=1
+    · subst m
+      refine ⟨1,0,x,y,?_,h,?_,?_,?_,?_⟩
+      · exact ⟨⟨0,by ring⟩,⟨0,by ring⟩⟩
+      · norm_num
+      · simpa using hn
+      · ring
+      · ring
+    · have hm' : 1<m := by omega
+      obtain ⟨l,k,hl,hk,a,b,u,v,ha,hu,han,hun,hx,hy⟩ :=
+        jacobiPrimary_coprime_descend hm' hc h hn
+      have hk0 : 0<k := by
+        by_contra hzero
+        have : k=0 := by omega
+        simp [hk,this] at hm
+      have hlt : k<m := by
+        rw [hk]
+        nlinarith [Nat.mul_le_mul_right k (show 2≤l by omega)]
+      have hkc : k.Coprime n := Nat.Coprime.of_dvd_left
+        (show k ∣ m from ⟨l,by rw [hk,mul_comm]⟩) hc
+      obtain ⟨e,f,c,d,he,hcd,hen,hcdn,hux,hvy⟩ :=
+        ih k hlt hk0 hkc hu hun
+      refine ⟨a*e-b*f,a*f+b*e,c,d,jacobiPrimary_mul ha he,hcd,?_,hcdn,?_,?_⟩
+      · rw [jacobiGaussianNorm_mul,han,hen,hk]
+        push_cast
+        ring
+      · rw [hx,hux,hvy]
+        ring
+      · rw [hy,hux,hvy]
+        ring
+
+def jacobiCoprimeProduct (z : (ℤ × ℤ) × (ℤ × ℤ)) : ℤ × ℤ :=
+  jacobiGaussianMul z.1.1 z.1.2 z.2
+
+/-- Product image equality plus injectivity on the exact norm fibres. -/
+theorem jacobiPrimary_coprime_finset_image (m n : ℕ)
+    (hm : 0<m) (hc : m.Coprime n) :
+    ((jacobiPrimaryFibreFinset (m : ℤ)).product
+      (jacobiPrimaryFibreFinset (n : ℤ))).image jacobiCoprimeProduct =
+      jacobiPrimaryFibreFinset ((m*n : ℕ) : ℤ) := by
+  classical
+  ext z
+  simp only [Finset.mem_image,Finset.mem_product,mem_jacobiPrimaryFibreFinset]
+  constructor
+  · rintro ⟨⟨u,v⟩,⟨hu,hv⟩,rfl⟩
+    have hmul := jacobiGaussianMul_mem_fibre hu.1 hu.2 hv
+    simpa [jacobiCoprimeProduct,Nat.cast_mul] using hmul
+  · intro hz
+    obtain ⟨a,b,c,d,ha,hc',han,hcn,hx,hy⟩ :=
+      jacobiPrimary_coprime_factor_exists m n hm hc hz.1
+        (by simpa using hz.2)
+    refine ⟨((a,b),(c,d)),⟨⟨ha,han⟩,⟨hc',hcn⟩⟩,?_⟩
+    exact Prod.ext hx.symm hy.symm
+
+theorem jacobiPrimary_coprime_finset_injective (m n : ℕ)
+    (hm : 0<m) (hc : m.Coprime n) :
+    Set.InjOn jacobiCoprimeProduct
+      ↑((jacobiPrimaryFibreFinset (m : ℤ)).product
+        (jacobiPrimaryFibreFinset (n : ℤ))) := by
+  rintro ⟨⟨a,b⟩,⟨c,d⟩⟩ hx ⟨⟨e,f⟩,⟨g,h⟩⟩ hy he
+  simp only [Finset.mem_coe,Finset.mem_product,mem_jacobiPrimaryFibreFinset] at hx hy
+  have hreal : a*c-b*d=e*g-f*h := congrArg Prod.fst he
+  have himag : a*d+b*c=e*h+f*g := congrArg Prod.snd he
+  obtain ⟨ha,hb,hc',hd⟩ := jacobiPrimary_coprime_factor_unique
+    (by exact_mod_cast hm) hc.isCoprime hx.1.1 hy.1.1 hx.1.2 hy.1.2
+      hx.2.2 hy.2.2 hreal himag
+  simp [ha,hb,hc',hd]
+
+/-- Coprime multiplicativity on the full original signed fibre sums. -/
+theorem jacobiPrimaryFibreSum_coprime_mul (m n : ℕ)
+    (hm : 0<m) (hc : m.Coprime n) :
+    jacobiPrimaryFibreSum ((m*n : ℕ) : ℤ) =
+      jacobiPrimaryFibreSum (m : ℤ)*jacobiPrimaryFibreSum (n : ℤ) := by
+  classical
+  unfold jacobiPrimaryFibreSum
+  rw [← jacobiPrimary_coprime_finset_image m n hm hc]
+  rw [Finset.sum_image]
+  · rw [Finset.sum_product,Finset.sum_mul]
+    apply Finset.sum_congr rfl
+    intro z hz
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro w hw
+    exact jacobiGaussianValue_mul z.1 z.2 w
+  · intro z hz w hw he
+    exact jacobiPrimary_coprime_finset_injective m n hm hc hz hw he
+
+theorem jacobiPrimaryFibreFinset_one :
+    jacobiPrimaryFibreFinset 1={(1,0)} := by
+  classical
+  ext z
+  rw [mem_jacobiPrimaryFibreFinset,Finset.mem_singleton]
+  constructor
+  · intro hz
+    obtain ⟨h1,h0⟩ := jacobiPrimary_norm_one hz.1 hz.2
+    exact Prod.ext h1 h0
+  · rintro rfl
+    exact ⟨⟨⟨0,by ring⟩,⟨0,by ring⟩⟩,by norm_num⟩
+
+/-- Both actual global compatibility laws are source-produced, not
+parameters of this selected arithmetic reconstruction. -/
+theorem jacobiArithmeticMultiplicativity_paid :
+    JacobiArithmeticMultiplicativity := by
+  constructor
+  · rw [cmJacobiArithmeticFunction_apply,← jacobiPrimaryFibreSum_eq_arithmeticCoefficient,
+      jacobiPrimaryFibreSum,jacobiPrimaryFibreFinset_one,Finset.sum_singleton]
+    simp [jacobiGaussianValue]
+  · intro m n hc
+    by_cases hm : m=0
+    · subst m
+      simp
+    · simp only [cmJacobiArithmeticFunction_apply]
+      rw [← jacobiPrimaryFibreSum_eq_arithmeticCoefficient (m*n),
+        ← jacobiPrimaryFibreSum_eq_arithmeticCoefficient m,
+        ← jacobiPrimaryFibreSum_eq_arithmeticCoefficient n]
+      exact jacobiPrimaryFibreSum_coprime_mul m n (Nat.pos_of_ne_zero hm) hc
+
+theorem jacobiRepresentationMatchesElliptic_paid :
+    JacobiRepresentationMatchesElliptic :=
+  jacobiRepresentationMatchesElliptic_of_mul jacobiArithmeticMultiplicativity_paid
+
+
 end Synthesis.Millennium.BSD

@@ -1,0 +1,312 @@
+import Mathlib
+import Welds.PNPFixedSourceGainExact
+import Welds.PNPOptimalOwnerTailGainExact
+
+/-!
+# Three terminal P0 leaves (C, H, S)
+
+DASHI endpoint integration, not a proof of P=NP or P!=NP.
+Cook 1971 doi:10.1145/800157.805047; Karp 1972
+doi:10.1007/978-1-4684-2001-2_9; Levin 1973 Math-Net.Ru:ppi914.
+Cheraghchi–Hirahara–Myrisiotis–Yoshida, STACS 2021 Thm 1,
+doi:10.4230/LIPIcs.STACS.2021.23: external magnification boundary.
+Original ordered CNF verifier and gain transport are reused.
+Agda's canonical FactorsThrough / ConsumerSufficient owner is the
+source of the factorization/non-descent statements; this file pays
+classical quantifier duals and a finite-table H carrier.
+-/
+namespace PNPTerminalConsumerLeaves
+open PNPFixedSourceGain
+
+abbrev Source := Σ n : Nat, CNF n
+abbrev Witness (F : Source) := Assignment F.1
+
+def InhabitedSource (F : Source) : Prop := ∃ w : Witness F, Sat F.2 w
+
+-- Declared variables, literal occurrences, and ordered clause delimiters
+-- are counted. This is a polynomially equivalent grade for explicit
+-- variable inventories with binary indices, not a compressed max-ID ABI.
+def grade (F : Source) : Nat :=
+  F.1 + (F.2.map (fun c => 1 + c.length)).sum
+
+def polyClock (c k m : Nat) : Nat := c * (m+1)^k
+
+/-- The parameter run is the actual bounded interpreter of ONE fixed code.
+The formal dual below holds for any run; identifying it with ordinary
+machine time, including witness verification, is a separate cost weld.
+No mathematical function is admitted to C merely because it is total. -/
+abbrev Interpreter (Code : Type) :=
+  Code → Nat → (F : Source) → Option (Witness F)
+
+def hit {Code : Type} (run : Interpreter Code)
+    (e : Code) (c k : Nat) (F : Source) : Prop :=
+  ∃ w : Witness F, run e (polyClock c k (grade F)) F = some w ∧
+    Sat F.2 w
+
+def verifiedBit {Code : Type} (run : Interpreter Code)
+    (e : Code) (c k : Nat) (F : Source) : Bool :=
+  match run e (polyClock c k (grade F)) F with
+  | none => false
+  | some w => eval F.2 w
+
+theorem verifiedBit_iff {Code : Type} (run : Interpreter Code)
+    (e : Code) (c k : Nat) (F : Source) :
+    verifiedBit run e c k F = true ↔ hit run e c k F := by
+  unfold verifiedBit hit
+  cases h : run e (polyClock c k (grade F)) F with
+  | none => simp
+  | some w => simp [eval_exact]
+
+theorem hit_sound {Code : Type} {run : Interpreter Code}
+    {e c k F} (h : hit run e c k F) : InhabitedSource F := by
+  obtain ⟨w,_,hw⟩ := h
+  exact ⟨w,hw⟩
+
+def C {Code : Type} (run : Interpreter Code) : Prop :=
+  ∃ e c k, ∀ F, InhabitedSource F → hit run e c k F
+
+def TailC {Code : Type} (run : Interpreter Code) : Prop :=
+  ∃ e c k L, ∀ F, L ≤ grade F → InhabitedSource F → hit run e c k F
+
+def S {Code : Type} (run : Interpreter Code) : Prop :=
+  ∀ e c k L, ∃ F, L ≤ grade F ∧ InhabitedSource F ∧ ¬ hit run e c k F
+
+theorem tailDual {Code : Type} (run : Interpreter Code) :
+    S run ↔ ¬ TailC run := by
+  classical
+  constructor
+  · rintro h ⟨e,c,k,L,complete⟩
+    obtain ⟨F,large,sat,miss⟩ := h e c k L
+    exact miss (complete F large sat)
+  · intro h e c k L
+    by_contra noMiss
+    apply h
+    refine ⟨e,c,k,L,?_⟩
+    intro F large sat
+    by_contra miss
+    exact noMiss ⟨F,large,sat,miss⟩
+
+theorem C_to_tail {Code : Type} {run : Interpreter Code} :
+    C run → TailC run := by
+  rintro ⟨e,c,k,complete⟩
+  exact ⟨e,c,k,0,fun F _ h => complete F h⟩
+
+/-- Finite patching is explicit, so arbitrary incomplete code families
+cannot be mistaken for a cofinal ordinary programming model. -/
+theorem constructiveDual {Code : Type} (run : Interpreter Code)
+    (patch : TailC run → C run) : C run ↔ ¬ S run := by
+  classical
+  constructor
+  · intro h s
+    exact (tailDual run).1 s (C_to_tail h)
+  · intro h
+    apply patch
+    by_contra noTail
+    exact h ((tailDual run).2 noTail)
+
+/-- Complete recovery is exactly truth of the actual verified success bit.
+The semantic predicate alone does not supply a code or runtime. -/
+theorem complete_iff_consumer {Code : Type} (run : Interpreter Code)
+    (e : Code) (c k : Nat) :
+    (∀ F, InhabitedSource F → hit run e c k F) ↔
+    ∀ F, verifiedBit run e c k F = true ↔ InhabitedSource F := by
+  constructor
+  · intro h F
+    exact ⟨fun v => hit_sound ((verifiedBit_iff run e c k F).1 v),
+      fun sat => (verifiedBit_iff run e c k F).2 (h F sat)⟩
+  · intro h F sat
+    exact (verifiedBit_iff run e c k F).1 ((h F).2 sat)
+
+/-- A verified success bit is sound. An inhabited miss collides with
+any known empty source for that bit, not necessarily for every state
+observer. This is the two-valued specialization of the Agda core. -/
+theorem missCollision {Code : Type} (run : Interpreter Code)
+    (e : Code) (c k : Nat) (F G : Source)
+    (sat : InhabitedSource F) (empty : ¬ InhabitedSource G)
+    (miss : ¬ hit run e c k F) :
+    verifiedBit run e c k F = verifiedBit run e c k G ∧
+      ¬ (InhabitedSource F ↔ InhabitedSource G) := by
+  have f0 : verifiedBit run e c k F = false := by
+    cases h : verifiedBit run e c k F
+    · rfl
+    · exact False.elim (miss ((verifiedBit_iff run e c k F).1 h))
+  have g0 : verifiedBit run e c k G = false := by
+    cases h : verifiedBit run e c k G
+    · rfl
+    · exact False.elim (empty (hit_sound ((verifiedBit_iff run e c k G).1 h)))
+  exact ⟨f0.trans g0.symm, fun h => empty (h.mp sat)⟩
+
+-- Canonical clock family uses the existing original verifier and anchor.
+-- Each U_k must have an actual paid implementation, cofinal coverage
+-- and finite patching before it is identified with standard SAT search.
+abbrev CanonicalRaw := (k n : Nat) → CNF n → Option (Assignment n)
+
+def CanonicalTail (raw : CanonicalRaw) : Prop :=
+  ∃ k L, ∀ F : Source, L ≤ grade F → InhabitedSource F →
+    score (raw k F.1) F.2 = true
+
+def CanonicalMisses (raw : CanonicalRaw) : Prop :=
+  ∀ k L, ∃ F : Source, L ≤ grade F ∧ InhabitedSource F ∧
+    score (raw k F.1) F.2 = false
+
+theorem canonicalDual (raw : CanonicalRaw) :
+    CanonicalMisses raw ↔ ¬ CanonicalTail raw := by
+  classical
+  constructor
+  · rintro h ⟨k,L,complete⟩
+    obtain ⟨F,hL,hs,hm⟩ := h k L
+    have bad := hm.symm.trans (complete F hL hs)
+    contradiction
+  · intro h k L
+    by_contra noMiss
+    apply h
+    refine ⟨k,L,?_⟩
+    intro F large sat
+    cases hbit : score (raw k F.1) F.2
+    · exact False.elim (noMiss ⟨F,large,sat,hbit⟩)
+    · rfl
+
+-- H is a distinct model, not a SAT search callback.
+namespace MCSP
+
+structure Gate where
+  left : Nat
+  right : Nat
+  op : Fin 16
+
+structure Circuit where
+  gates : List Gate
+  output : Nat
+
+def legalGates : Nat → List Gate → Bool
+  | _, [] => true
+  | wires, g :: rest =>
+    decide (g.left < wires ∧ g.right < wires) && legalGates (wires+1) rest
+
+def legal (n : Nat) (c : Circuit) : Bool :=
+  legalGates (n+2) c.gates && decide (c.output < n+2+c.gates.length)
+
+def evalCircuit (n : Nat) (c : Circuit) (address : Nat) : Bool :=
+  let initial := [false,true] ++ (List.range n).map (Nat.testBit address)
+  let values := c.gates.foldl (fun vs g =>
+    let i := (if vs[g.left]?.getD false then 2 else 0) +
+      (if vs[g.right]?.getD false then 1 else 0)
+    vs ++ [Nat.testBit g.op.val i]) initial
+  values[c.output]?.getD false
+
+abbrev Table (n : Nat) := Fin (2^n) → Bool
+
+def Low (n s : Nat) (x : Table n) : Prop :=
+  ∃ c : Circuit, legal n c = true ∧ c.gates.length ≤ s ∧
+    ∀ i : Fin (2^n), evalCircuit n c i.val = x i
+
+inductive Move where
+  | left | stay | right
+
+/-- Literal Section65 one-way input / single local work-head model.
+All control and work-symbol domains are finite; no local query oracle.
+Alphabet has two bits, blank, and any fixed number of extra symbols. -/
+structure Machine where
+  extraStates : Nat
+  extraSymbols : Nat
+  reads : Fin (extraStates+1) → Bool
+  delta : Fin (extraStates+1) → Fin (extraSymbols+3) → Fin 3 →
+    Sum Bool (Fin (extraStates+1)) × Fin (extraSymbols+3) × Move
+
+structure Config (M : Machine) where
+  state : Sum Bool (Fin (M.extraStates+1))
+  head : Nat
+  cursor : Nat
+  tape : Nat → Fin (M.extraSymbols+3)
+
+def initial (M : Machine) : Config M :=
+  ⟨Sum.inr 0,0,0,fun _ => ⟨2,by omega⟩⟩
+
+def advance {n : Nat} (M : Machine) (x : Table n)
+    (c : Config M) (q : Fin (M.extraStates+1)) : Config M :=
+  let consume := M.reads q
+  let input : Fin 3 := if consume then
+      if h : c.cursor < 2^n then
+        if x ⟨c.cursor,h⟩ then 1 else 0
+      else 2
+    else 2
+  let (state,write,move) := M.delta q (c.tape c.head) input
+  let head := match move with
+    | .left => c.head - 1
+    | .stay => c.head
+    | .right => c.head + 1
+  ⟨state,head,
+    if consume && decide (c.cursor < 2^n) then c.cursor+1 else c.cursor,
+    fun p => if p = c.head then write else c.tape p⟩
+
+-- Fuel counts original transitions; it does NOT count Lean evaluation.
+-- Timeout is none, including a live state exactly at the cap.
+def runFrom {n : Nat} (M : Machine) (x : Table n) :
+    Nat → Config M → Option Bool
+  | 0, c => match c.state with
+    | .inl b => some b
+    | .inr _ => none
+  | t+1, c => match c.state with
+    | .inl b => some b
+    | .inr q => runFrom M x t (advance M x c q)
+
+def run {n : Nat} (M : Machine) (t : Nat) (x : Table n) : Option Bool :=
+  runFrom M x t (initial M)
+
+-- Real exponents avoid assuming the unknown magnification threshold
+-- rational or treating a larger threshold as logically interchangeable.
+noncomputable def threshold (mu : ℝ) (n : Nat) : Nat :=
+  Nat.floor (Real.rpow 2 (mu * (n : ℝ)))
+
+noncomputable def nearClock (c n : Nat) : Nat :=
+  Nat.floor ((c : ℝ) * Real.rpow ((2^n : Nat) : ℝ) ((101 : ℝ)/100))
+
+def Failure (mu : ℝ) (M : Machine) (c n : Nat) (x : Table n) : Prop :=
+  match run M (nearClock c n) x with
+  | none => True
+  | some false => Low n (threshold mu n) x
+  | some true => ¬ Low n (threshold mu n) x
+
+def CorrectTail (mu : ℝ) (M : Machine) (c L : Nat) : Prop :=
+  ∀ n, L ≤ n → ∀ x : Table n, ¬ Failure mu M c n x
+
+def H : Prop :=
+  ∀ mu : ℝ, 0 < mu → ∀ (M : Machine) (c : Nat), 0 < c →
+    ∀ L, ∃ n, L ≤ n ∧ ∃ x : Table n, Failure mu M c n x
+
+theorem hittingDual :
+    H ↔ ¬ (∃ mu : ℝ, 0 < mu ∧
+      ∃ (M : Machine) (c L : Nat), 0 < c ∧ CorrectTail mu M c L) := by
+  classical
+  constructor
+  · rintro h ⟨mu,hmu,M,c,L,hc,correct⟩
+    obtain ⟨n,large,x,fail⟩ := h mu hmu M c hc L
+    exact correct n large x fail
+  · intro h mu hmu M c hc L
+    by_contra noFail
+    apply h
+    refine ⟨mu,hmu,M,c,L,hc,?_⟩
+    intro n large x fail
+    exact noFail ⟨n,large,x,fail⟩
+
+-- CHMY Thm1 is not silently turned into an axiom or an implementation.
+-- The actual model/basis and finite-exception transport must be supplied.
+theorem H_to_S {Code : Type} (recover : Interpreter Code)
+    (patch : TailC recover → C recover)
+    (magnificationContrapositive : C recover →
+      ∃ mu : ℝ, 0 < mu ∧
+        ∃ (M : Machine) (c L : Nat), 0 < c ∧ CorrectTail mu M c L) :
+    H → S recover := by
+  intro h
+  apply (tailDual recover).2
+  intro tail
+  exact hittingDual.mp h (magnificationContrapositive (patch tail))
+
+end MCSP
+
+#print axioms tailDual
+#print axioms constructiveDual
+#print axioms canonicalDual
+#print axioms MCSP.hittingDual
+#print axioms MCSP.H_to_S
+end PNPTerminalConsumerLeaves

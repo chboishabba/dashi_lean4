@@ -43,13 +43,16 @@ theorem cmEta32QuarterFactor_zero :
     cmEta32QuarterFactor 0 = 1 := by
   simp [cmEta32QuarterFactor]
 
-theorem cmEta32QuarterFactor_one_step (q : ℂ) :
+theorem cmEta32QuarterFactor_one_step (q : ℂ) (hq : q ≠ 0) :
     cmEta32QProduct q / q = cmEta32QuarterFactor (q ^ 4) := by
-  by_cases hq : q = 0
-  · subst q
-    simp [cmEta32QProduct_zero, cmEta32QuarterFactor_zero]
-  · rw [cmEta32QProduct_eq_q_mul_quarterFactor]
-    field_simp [hq]
+  rw [cmEta32QProduct_eq_q_mul_quarterFactor]
+  field_simp [hq]
+
+/-- The removed zero case is false for the quotient, not a removable
+singularity value.  The factored function supplies its extension. -/
+theorem cmEta32QuarterFactor_zero_quotient_ne_extension :
+    cmEta32QProduct 0 / 0 ≠ cmEta32QuarterFactor (0 ^ 4) := by
+  simp [cmEta32QuarterFactor_zero]
 
 /-- The quarter-turn covariance is now an immediate corollary of q*H(q^4). -/
 theorem cmEta32QProduct_mul_I_from_factorization (q : ℂ) :

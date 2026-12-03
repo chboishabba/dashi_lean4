@@ -11,7 +11,7 @@ Remaining maximal cuts:
 - C: #124 selected E32 terminal cmActualCompletedL_pinnedJacobi_nonvanishingContinuation consumes actual coefficients without extra premise; isolated admission must target this terminal, not only the positive coefficient lemma; cross-kernel transport remains.
 - D: actual adeles/restricted product and dual root/coroot lattices; retain ramification/inertia, root lattice versus weight lattice, and central quotient. Finite cubes do not construct analytic restricted products or geometric Langlands. #1549/#120 finite Weil diagnostics are not general reciprocity. General global/geometric/physical endpoints are separate.
 
-Local toolchain not available in connector runtime; no CI or kernel claim. Prior tested finite acceptance is not re-executed here. Focused future local acceptance: lake build Integration.EisensteinJZeroOriginalHeckeTerminalExact and audit all printed axioms; proof precedes development/execution. 
+Local toolchain not available in connector runtime; no CI or kernel claim. Independent local SymPy 1.14.0 run: two symbolic fraction identities and 62/62 original-prime reciprocal prefix comparisons at s=2, including independent good-prime point counts/ray norm and trace, PASS. Equivalent source committed in scripts/check_jzero_original_hecke_terminal_20261203.py; remote bytes not replayed. These finite controls do not prove the infinite limit or native acceptance. Focused future local acceptance: lake build Integration.EisensteinJZeroOriginalHeckeTerminalExact and audit all printed axioms; proof precedes development/execution. 
 
 ## 21 Nov 2026 — Agda BSD P0 same-curve boundary
 

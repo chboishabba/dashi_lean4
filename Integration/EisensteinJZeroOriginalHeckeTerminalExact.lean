@@ -96,7 +96,7 @@ theorem fractionalValue_mul (I J K L : CoprimeIdeal) :
     fractionalValue (I * K) (J * L) =
       fractionalValue I J * fractionalValue K L := by
   simp only [fractionalValue, map_mul]
-  ring
+  field_simp [complexIdealCharacter_ne_zero J, complexIdealCharacter_ne_zero L] <;> ring
 
 theorem fractionalValue_self (I : CoprimeIdeal) :
     fractionalValue I I = 1 :=

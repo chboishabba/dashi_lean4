@@ -330,11 +330,12 @@ structure Config (M : Machine) where
 def initial (M : Machine) : Config M :=
   ⟨Sum.inr 0,0,0,fun _ => ⟨2,by omega⟩⟩
 
+def inputAt {n : Nat} (x : Table n) (p : Nat) : Fin 3 :=
+  if h : p < 2^n then if x ⟨p,h⟩ then 1 else 0 else 2
+
 def advance {n : Nat} (M : Machine) (x : Table n)
     (c : Config M) (q : Fin (M.extraStates+1)) : Config M :=
-  let input : Fin 3 := if h : c.cursor < 2^n then
-      if x ⟨c.cursor,h⟩ then 1 else 0
-    else 2
+  let input := inputAt x c.cursor
   let (state,write,move,consume) := M.delta q (c.tape c.head) input
   let head := match move with
     | .left => c.head - 1
@@ -587,6 +588,224 @@ theorem foundFailureInhabitsHAtInstance (mu : ℝ) (M : Machine)
     (found : findFailureAt M n (threshold mu n) (nearClock c n) = some x) :
     ∃ m, L ≤ m ∧ ∃ y : Table m, Failure mu M c m y :=
   ⟨n,large,x,findFailureAt_sound mu M c n x found⟩
+
+
+/-! Section27: direct online splice on this exact Machine. Timed
+crossing labels synchronize controls on a side change; the currently
+scanned symbol must agree even if the input cursor does not consume.
+No assumption about work-tape representation or a copied input. -/
+
+def tick {n : Nat} (M : Machine) (x : Table n) (c : Config M) : Config M :=
+  match c.state with
+  | .inl _ => c
+  | .inr q => advance M x c q
+
+structure ControlEq {M : Machine} (a b : Config M) : Prop where
+  state : a.state = b.state
+  head : a.head = b.head
+  cursor : a.cursor = b.cursor
+
+theorem ControlEq.symm {M : Machine} {a b : Config M}
+    (h : ControlEq a b) : ControlEq b a :=
+  ⟨h.state.symm,h.head.symm,h.cursor.symm⟩
+
+theorem ControlEq.trans {M : Machine} {a b c : Config M}
+    (h : ControlEq a b) (k : ControlEq b c) : ControlEq a c :=
+  ⟨h.state.trans k.state,h.head.trans k.head,h.cursor.trans k.cursor⟩
+
+theorem tick_agree {n : Nat} (M : Machine) (x y : Table n)
+    (a b : Config M) (hc : ControlEq a b)
+    (hm : a.tape a.head = b.tape b.head)
+    (hi : inputAt x a.cursor = inputAt y b.cursor) :
+    ControlEq (tick M x a) (tick M y b) ∧
+      ∀ p, a.tape p = b.tape p →
+        (tick M x a).tape p = (tick M y b).tape p := by
+  cases hs : a.state with
+  | inl v =>
+    have ht : b.state = Sum.inl v := hc.state.symm.trans hs
+    simp only [tick,hs,ht]
+    exact ⟨hc,fun _ h => h⟩
+  | inr q =>
+    have ht : b.state = Sum.inr q := hc.state.symm.trans hs
+    simp only [tick,hs,ht]
+    unfold advance
+    rw [hm,hi]
+    rcases hd : M.delta q (b.tape b.head) (inputAt y b.cursor) with ⟨st,w,mv,k⟩
+    simp only [hd]
+    constructor
+    · exact ⟨rfl,by rw [hc.head],by rw [hc.cursor]⟩
+    · intro p hp
+      simp [hc.head,hp]
+
+theorem tick_tape_off {n : Nat} (M : Machine) (x : Table n)
+    (a : Config M) (p : Int) (h : p ≠ a.head) :
+    (tick M x a).tape p = a.tape p := by
+  cases hs : a.state with
+  | inl v => simp [tick,hs]
+  | inr q =>
+    simp only [tick,hs]
+    unfold advance
+    rcases hd : M.delta q (a.tape a.head) (inputAt x a.cursor) with ⟨st,w,mv,k⟩
+    simp [hd,h]
+
+structure CutMatch {M : Machine} (b : Int) (z x y : Config M) : Prop where
+  leftTape : ∀ p, p ≤ b → z.tape p = x.tape p
+  rightTape : ∀ p, b < p → z.tape p = y.tape p
+  leftControl : x.head ≤ b → ControlEq z x
+  rightControl : b < x.head → ControlEq z y
+
+-- Both actual donors occupy the same side. A crossing synchronizes
+-- the next controls, not the entire work tape. The hybrid preserves
+-- both work-tape restrictions and the control of the currently active
+-- donor. No restrictions on the computation within either side.
+theorem splice_step {n : Nat} (M : Machine) (X Y Z : Table n)
+    (b : Int) (z x y : Config M)
+    (sync : x.head ≤ b ↔ y.head ≤ b)
+    (cross : ((x.head ≤ b ∧ b < (tick M X x).head) ∨
+        (b < x.head ∧ (tick M X x).head ≤ b)) →
+      ControlEq (tick M X x) (tick M Y y))
+    (readL : x.head ≤ b → inputAt Z x.cursor = inputAt X x.cursor)
+    (readR : b < x.head → inputAt Z y.cursor = inputAt Y y.cursor)
+    (h : CutMatch b z x y) :
+    CutMatch b (tick M Z z) (tick M X x) (tick M Y y) := by
+  by_cases hl : x.head ≤ b
+  · have hy := sync.mp hl
+    have hc := h.leftControl hl
+    have hm : z.tape z.head = x.tape x.head := by
+      rw [hc.head]
+      exact h.leftTape x.head hl
+    have hi : inputAt Z z.cursor = inputAt X x.cursor := by
+      rw [hc.cursor]
+      exact readL hl
+    obtain ⟨step,mem⟩ := tick_agree M Z X z x hc hm hi
+    refine ⟨?_,?_,?_,?_⟩
+    · intro p hp
+      exact mem p (h.leftTape p hp)
+    · intro p hp
+      have hz : p ≠ z.head := by
+        rw [hc.head]
+        omega
+      have hpy : p ≠ y.head := by omega
+      rw [tick_tape_off M Z z p hz,tick_tape_off M Y y p hpy]
+      exact h.rightTape p hp
+    · intro _
+      exact step
+    · intro hnew
+      exact step.trans (cross (Or.inl ⟨hl,hnew⟩))
+  · have hr : b < x.head := lt_of_not_ge hl
+    have hy : b < y.head := lt_of_not_ge (fun hh => hl (sync.mpr hh))
+    have hc := h.rightControl hr
+    have hm : z.tape z.head = y.tape y.head := by
+      rw [hc.head]
+      exact h.rightTape y.head hy
+    have hi : inputAt Z z.cursor = inputAt Y y.cursor := by
+      rw [hc.cursor]
+      exact readR hr
+    obtain ⟨step,mem⟩ := tick_agree M Z Y z y hc hm hi
+    refine ⟨?_,?_,?_,?_⟩
+    · intro p hp
+      have hz : p ≠ z.head := by
+        rw [hc.head]
+        omega
+      have hpx : p ≠ x.head := by omega
+      rw [tick_tape_off M Z z p hz,tick_tape_off M X x p hpx]
+      exact h.leftTape p hp
+    · intro p hp
+      exact mem p (h.rightTape p hp)
+    · intro hnew
+      exact step.trans (cross (Or.inr ⟨hr,hnew⟩)).symm
+    · intro _
+      exact step
+
+-- Freeze halts only for trace indexing; original runFrom is preserved.
+def replay {n : Nat} (M : Machine) (x : Table n) : Nat → Config M → Config M
+  | 0,c => c
+  | t+1,c => tick M x (replay M x t c)
+
+def outcome {M : Machine} (c : Config M) : Option Bool :=
+  match c.state with
+  | .inl b => some b
+  | .inr _ => none
+
+theorem replay_succ_start {n : Nat} (M : Machine) (x : Table n)
+    (t : Nat) (c : Config M) :
+    replay M x (t+1) c = replay M x t (tick M x c) := by
+  induction t generalizing c with
+  | zero => rfl
+  | succ t ih =>
+    change tick M x (replay M x (t+1) c) =
+      tick M x (replay M x t (tick M x c))
+    exact congrArg (tick M x) (ih c)
+
+theorem runFrom_tick {n : Nat} (M : Machine) (x : Table n)
+    (t : Nat) (c : Config M) :
+    runFrom M x (t+1) c = runFrom M x t (tick M x c) := by
+  cases hs : c.state with
+  | inl b => cases t <;> simp [runFrom,tick,hs]
+  | inr q => simp [runFrom,tick,hs]
+
+theorem runFrom_replay {n : Nat} (M : Machine) (x : Table n)
+    (t : Nat) (c : Config M) :
+    runFrom M x t c = outcome (replay M x t c) := by
+  induction t generalizing c with
+  | zero => rfl
+  | succ t ih =>
+    rw [runFrom_tick,ih,← replay_succ_start]
+
+def traceAt {n : Nat} (M : Machine) (x : Table n) (t : Nat) : Config M :=
+  replay M x t (initial M)
+
+-- These are the explicit consequences required of matching timed
+-- crossing receipts. Input agreement is a genuine consistency guard,
+-- especially for cursor-stay transitions. No universal receipt collision
+-- or low-to-high source family is asserted here.
+theorem online_splice_accept {n : Nat} (M : Machine) (X Y Z : Table n)
+    (b : Int) (T : Nat)
+    (sync : ∀ t, t ≤ T →
+      (traceAt M X t).head ≤ b ↔ (traceAt M Y t).head ≤ b)
+    (cross : ∀ t, t < T →
+      (((traceAt M X t).head ≤ b ∧ b < (traceAt M X (t+1)).head) ∨
+        (b < (traceAt M X t).head ∧ (traceAt M X (t+1)).head ≤ b)) →
+      ControlEq (traceAt M X (t+1)) (traceAt M Y (t+1)))
+    (readL : ∀ t, t < T → (traceAt M X t).head ≤ b →
+      inputAt Z (traceAt M X t).cursor = inputAt X (traceAt M X t).cursor)
+    (readR : ∀ t, t < T → b < (traceAt M X t).head →
+      inputAt Z (traceAt M Y t).cursor = inputAt Y (traceAt M Y t).cursor)
+    (hx : run M T X = some true) (hy : run M T Y = some true) :
+    run M T Z = some true := by
+  have inv : ∀ t, t ≤ T →
+      CutMatch b (traceAt M Z t) (traceAt M X t) (traceAt M Y t) := by
+    intro t
+    induction t with
+    | zero =>
+      intro _
+      exact ⟨fun _ _ => rfl,fun _ _ => rfl,
+        fun _ => ⟨rfl,rfl,rfl⟩,fun _ => ⟨rfl,rfl,rfl⟩⟩
+    | succ t ih =>
+      intro ht
+      exact splice_step M X Y Z b _ _ _ (sync t (by omega))
+        (cross t (by omega)) (readL t (by omega)) (readR t (by omega))
+        (ih (by omega))
+  have hfin := inv T le_rfl
+  rw [run,runFrom_replay] at hx hy ⊢
+  change outcome (traceAt M X T) = some true at hx
+  change outcome (traceAt M Y T) = some true at hy
+  change outcome (traceAt M Z T) = some true
+  by_cases hl : (traceAt M X T).head ≤ b
+  · unfold outcome at hx ⊢
+    rw [(hfin.leftControl hl).state]
+    exact hx
+  · unfold outcome at hy ⊢
+    rw [(hfin.rightControl (lt_of_not_ge hl)).state]
+    exact hy
+
+theorem acceptsHigh_failure (mu : ℝ) (M : Machine) (c n : Nat)
+    (z : Table n) (h : run M (nearClock c n) z = some true)
+    (high : ¬ Low n (threshold mu n) z) : Failure mu M c n z := by
+  simp [Failure,h,high]
+
+#print axioms online_splice_accept
+#print axioms acceptsHigh_failure
 
 end MCSP
 

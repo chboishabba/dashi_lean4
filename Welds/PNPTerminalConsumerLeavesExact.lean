@@ -211,7 +211,8 @@ def CanonicalGains (raw : CanonicalRaw) : Prop :=
 
 theorem grade_append (n : Nat) (F P : CNF n) :
     grade ⟨n,F⟩ ≤ grade ⟨n,F ++ P⟩ := by
-  simp [grade,List.map_append,List.sum_append]
+  simp only [grade,List.map_append,List.sum_append]
+  omega
 
 private theorem enoughFuel (n : Nat) : n ≤ 2^n := by
   induction n with
@@ -269,51 +270,72 @@ def legalGates : Nat → List Gate → Bool
 def legal (n : Nat) (c : Circuit) : Bool :=
   legalGates (n+2) c.gates && decide (c.output < n+2+c.gates.length)
 
-def evalCircuit (n : Nat) (c : Circuit) (address : Nat) : Bool :=
-  let initial := [false,true] ++ (List.range n).map (Nat.testBit address)
+def evalWith (initial : List Bool) (c : Circuit) : Bool :=
   let values := c.gates.foldl (fun vs g =>
     let i := (if vs[g.left]?.getD false then 2 else 0) +
       (if vs[g.right]?.getD false then 1 else 0)
     vs ++ [Nat.testBit g.op.val i]) initial
   values[c.output]?.getD false
 
+def evalCircuit (n : Nat) (c : Circuit) (address : Nat) : Bool :=
+  evalWith ([false,true] ++ (List.range n).map (Nat.testBit address)) c
+
 abbrev Table (n : Nat) := Fin (2^n) → Bool
 
-def Low (n s : Nat) (x : Table n) : Prop :=
+def LowB2 (n s : Nat) (x : Table n) : Prop :=
   ∃ c : Circuit, legal n c = true ∧ c.gates.length ≤ s ∧
     ∀ i : Fin (2^n), evalCircuit n c i.val = x i
+
+-- Published CHMY §2.1 uses AND/OR/NOT, not the free-constant B2
+-- experimental language. Retain separate exact gate budgets.
+-- 8 = AND, 14 = OR, 3 = NOT of the first wire (unary).
+def standardGate (g : Gate) : Bool :=
+  decide (g.op.val = 8 ∨ g.op.val = 14 ∨
+    (g.op.val = 3 ∧ g.left = g.right))
+
+def legalStandard (n : Nat) (c : Circuit) : Bool :=
+  legalGates n c.gates && c.gates.all standardGate &&
+    decide (c.output < n+c.gates.length)
+
+def evalStandard (n : Nat) (c : Circuit) (address : Nat) : Bool :=
+  evalWith ((List.range n).map (Nat.testBit address)) c
+
+-- Explicit fan-in-two convention, no free constants. For n>=1,
+-- constants are constructible with paid gates. Exact source-basis
+-- and machine-ABI correspondence remains an external transport.
+def Low (n s : Nat) (x : Table n) : Prop :=
+  ∃ c : Circuit, legalStandard n c = true ∧ c.gates.length ≤ s ∧
+    ∀ i : Fin (2^n), evalStandard n c i.val = x i
 
 inductive Move where
   | left | stay | right
 
-/-- Literal Section65 one-way input / single local work-head model.
-All control and work-symbol domains are finite; no local query oracle.
-Alphabet has two bits, blank, and any fixed number of extra symbols. -/
+/-- Ordinary one-way read-only input / two-way local work-head model.
+Finite control and work alphabet, no local query oracle. Unlike the
+clamped Section65 regression, head addresses here are integers.
+The currently scanned input symbol can be observed while the input
+head stays; advance is part of the finite transition. -/
 structure Machine where
   extraStates : Nat
   extraSymbols : Nat
-  reads : Fin (extraStates+1) → Bool
   delta : Fin (extraStates+1) → Fin (extraSymbols+3) → Fin 3 →
-    Sum Bool (Fin (extraStates+1)) × Fin (extraSymbols+3) × Move
+    Sum Bool (Fin (extraStates+1)) × Fin (extraSymbols+3) × Move × Bool
 
 structure Config (M : Machine) where
   state : Sum Bool (Fin (M.extraStates+1))
-  head : Nat
+  head : Int
   cursor : Nat
-  tape : Nat → Fin (M.extraSymbols+3)
+  tape : Int → Fin (M.extraSymbols+3)
 
 def initial (M : Machine) : Config M :=
   ⟨Sum.inr 0,0,0,fun _ => ⟨2,by omega⟩⟩
 
 def advance {n : Nat} (M : Machine) (x : Table n)
     (c : Config M) (q : Fin (M.extraStates+1)) : Config M :=
-  let consume := M.reads q
-  let input : Fin 3 := if consume then
-      if h : c.cursor < 2^n then
-        if x ⟨c.cursor,h⟩ then 1 else 0
-      else 2
+  let input : Fin 3 := if h : c.cursor < 2^n then
+      if x ⟨c.cursor,h⟩ then 1 else 0
     else 2
-  let (state,write,move) := M.delta q (c.tape c.head) input
+  let (state,write,move,consume) := M.delta q (c.tape c.head) input
   let head := match move with
     | .left => c.head - 1
     | .stay => c.head
@@ -353,22 +375,29 @@ def Failure (mu : ℝ) (M : Machine) (c n : Nat) (x : Table n) : Prop :=
 def CorrectTail (mu : ℝ) (M : Machine) (c L : Nat) : Prop :=
   ∀ n, L ≤ n → ∀ x : Table n, ¬ Failure mu M c n x
 
-def H : Prop :=
-  ∀ mu : ℝ, 0 < mu → ∀ (M : Machine) (c : Nat), 0 < c →
+def HAt (mu : ℝ) : Prop :=
+  ∀ (M : Machine) (c : Nat), 0 < c →
     ∀ L, ∃ n, L ≤ n ∧ ∃ x : Table n, Failure mu M c n x
 
-theorem hittingDual :
-    H ↔ ¬ (∃ mu : ℝ, 0 < mu ∧
-      ∃ (M : Machine) (c L : Nat), 0 < c ∧ CorrectTail mu M c L) := by
+-- Do not require HAt for all positive exponents: large thresholds
+-- eventually make the entire truth-table language low. Only a
+-- sufficiently small positive neighbourhood is a viable target.
+def H : Prop :=
+  ∃ delta : ℝ, 0 < delta ∧
+    ∀ mu : ℝ, 0 < mu → mu ≤ delta → HAt mu
+
+theorem hittingDual (mu : ℝ) :
+    HAt mu ↔ ¬ (∃ (M : Machine) (c L : Nat),
+      0 < c ∧ CorrectTail mu M c L) := by
   classical
   constructor
-  · rintro h ⟨mu,hmu,M,c,L,hc,correct⟩
-    obtain ⟨n,large,x,fail⟩ := h mu hmu M c hc L
+  · rintro h ⟨M,c,L,hc,correct⟩
+    obtain ⟨n,large,x,fail⟩ := h M c hc L
     exact correct n large x fail
-  · intro h mu hmu M c hc L
+  · intro h M c hc L
     by_contra noFail
     apply h
-    refine ⟨mu,hmu,M,c,L,hc,?_⟩
+    refine ⟨M,c,L,hc,?_⟩
     intro n large x fail
     exact noFail ⟨n,large,x,fail⟩
 
@@ -376,14 +405,28 @@ theorem hittingDual :
 -- The actual model/basis and finite-exception transport must be supplied.
 theorem H_to_S {Code : Type} (recover : Interpreter Code)
     (patch : TailC recover → C recover)
-    (magnificationContrapositive : C recover →
-      ∃ mu : ℝ, 0 < mu ∧
+    (magnificationContrapositive : C recover → ∀ delta : ℝ, 0 < delta →
+      ∃ mu : ℝ, 0 < mu ∧ mu ≤ delta ∧
         ∃ (M : Machine) (c L : Nat), 0 < c ∧ CorrectTail mu M c L) :
     H → S recover := by
+  rintro ⟨delta,hdelta,h⟩
+  apply (tailDual recover).2
+  intro tail
+  obtain ⟨mu,hmu,small,M,c,L,hc,correct⟩ :=
+    magnificationContrapositive (patch tail) delta hdelta
+  exact (hittingDual mu).mp (h mu hmu small) ⟨M,c,L,hc,correct⟩
+
+/-- Alternative: a single exponent known to have the published upper
+transfer suffices. No assertion that an arbitrary exponent has it. -/
+theorem calibratedH_to_S {Code : Type} (recover : Interpreter Code)
+    (patch : TailC recover → C recover) (mu : ℝ)
+    (upper : C recover → ∃ (M : Machine) (c L : Nat),
+      0 < c ∧ CorrectTail mu M c L) :
+    HAt mu → S recover := by
   intro h
   apply (tailDual recover).2
   intro tail
-  exact hittingDual.mp h (magnificationContrapositive (patch tail))
+  exact (hittingDual mu).mp h (upper (patch tail))
 
 end MCSP
 

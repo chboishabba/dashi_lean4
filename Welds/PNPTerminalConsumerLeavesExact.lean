@@ -166,6 +166,89 @@ theorem canonicalDual (raw : CanonicalRaw) :
     · exact False.elim (noMiss ⟨F,large,sat,hbit⟩)
     · rfl
 
+/-- Paid cofinality and realized canonical exits, not a new assumption
+that the canonical family succeeds. All clocks are on the original
+source and the code-to-clock implementation is independently owed. -/
+theorem canonicalTail_iff_C {Code : Type} (run : Interpreter Code)
+    (raw : CanonicalRaw) (patch : TailC run → C run)
+    (covers : ∀ e c k, ∃ j L, ∀ F : Source, L ≤ grade F →
+      hit run e c k F → score (raw j F.1) F.2 = true)
+    (realizes : ∀ j, ∃ e c k, ∀ F : Source,
+      score (raw j F.1) F.2 = true → hit run e c k F) :
+    CanonicalTail raw ↔ C run := by
+  constructor
+  · rintro ⟨j,L,h⟩
+    obtain ⟨e,c,k,paid⟩ := realizes j
+    exact patch ⟨e,c,k,L,fun F large sat => paid F (h F large sat)⟩
+  · rintro ⟨e,c,k,h⟩
+    obtain ⟨j,L,cov⟩ := covers e c k
+    exact ⟨j,L,fun F large sat => cov F large (h F sat)⟩
+
+theorem canonicalSeparation_iff_S {Code : Type} (run : Interpreter Code)
+    (raw : CanonicalRaw) (patch : TailC run → C run)
+    (covers : ∀ e c k, ∃ j L, ∀ F : Source, L ≤ grade F →
+      hit run e c k F → score (raw j F.1) F.2 = true)
+    (realizes : ∀ j, ∃ e c k, ∀ F : Source,
+      score (raw j F.1) F.2 = true → hit run e c k F) :
+    CanonicalMisses raw ↔ S run := by
+  classical
+  constructor
+  · intro h
+    apply (tailDual run).2
+    intro tail
+    exact (canonicalDual raw).1 h
+      ((canonicalTail_iff_C run raw patch covers realizes).2 (patch tail))
+  · intro h
+    apply (canonicalDual raw).2
+    intro tail
+    exact (tailDual run).1 h (C_to_tail
+      ((canonicalTail_iff_C run raw patch covers realizes).1 tail))
+
+def CanonicalGains (raw : CanonicalRaw) : Prop :=
+  ∀ k L, ∃ (F : Source) (l : Literal F.1),
+    L ≤ grade F ∧ score (raw k F.1) F.2 = false ∧
+      score (raw k F.1) (F.2 ++ [[l]]) = true
+
+theorem grade_append (n : Nat) (F P : CNF n) :
+    grade ⟨n,F⟩ ≤ grade ⟨n,F ++ P⟩ := by
+  simp [grade,List.map_append,List.sum_append]
+
+private theorem enoughFuel (n : Nat) : n ≤ 2^n := by
+  induction n with
+  | zero => decide
+  | succ n ih =>
+    have pos : 0 < (2:Nat)^n := by positivity
+    rw [pow_succ]
+    omega
+
+/-- All-code gain totality is NOT asserted. This is the exact
+anchored canonical gain receiver, reusing PNPTailGain.tailMissGain. -/
+theorem canonicalGain_iff_miss (raw : CanonicalRaw) :
+    CanonicalGains raw ↔ CanonicalMisses raw := by
+  constructor
+  · intro h k L
+    obtain ⟨F,l,large,miss,child⟩ := h k L
+    refine ⟨F,large,?_,miss⟩
+    cases hr : PNPFixedSourceGain.run (raw k F.1) (F.2 ++ [[l]]) with
+    | none => simp [score,hr] at child
+    | some w =>
+      have valid := run_sound (raw k F.1) (F.2 ++ [[l]]) w hr
+      exact ⟨w,fun c hc => valid c (List.mem_append.mpr (Or.inl hc))⟩
+  · intro h k L
+    obtain ⟨⟨n,F⟩,large,⟨w,valid⟩,miss⟩ := h k L
+    have hn : 0 < n := by
+      by_contra hz
+      have eq : n = 0 := by omega
+      have good := fullPrefixScore (raw k n) F w valid
+      have he : prefix F w n = F := by simp [prefix,eq]
+      rw [he] at good
+      rw [miss] at good
+      contradiction
+    obtain ⟨G,l,hG,hmiss,hhit⟩ := PNPTailGain.tailMissGain
+      (fun G : CNF n => grade ⟨n,G⟩) (grade_append n)
+      (raw k n) F w valid hn n L (enoughFuel n) large miss
+    exact ⟨⟨n,G⟩,l,hG,hmiss,hhit⟩
+
 -- H is a distinct model, not a SAT search callback.
 namespace MCSP
 

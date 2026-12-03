@@ -616,7 +616,7 @@ theorem ControlEq.trans {M : Machine} {a b c : Config M}
 theorem tick_agree {n : Nat} (M : Machine) (x y : Table n)
     (a b : Config M) (hc : ControlEq a b)
     (hm : a.tape a.head = b.tape b.head)
-    (hi : inputAt x a.cursor = inputAt y b.cursor) :
+    (hi : ∀ q, a.state = Sum.inr q → inputAt x a.cursor = inputAt y b.cursor) :
     ControlEq (tick M x a) (tick M y b) ∧
       ∀ p, a.tape p = b.tape p →
         (tick M x a).tape p = (tick M y b).tape p := by
@@ -629,7 +629,7 @@ theorem tick_agree {n : Nat} (M : Machine) (x y : Table n)
     have ht : b.state = Sum.inr q := hc.state.symm.trans hs
     simp only [tick,hs,ht]
     unfold advance
-    rw [hm,hi]
+    rw [hm,hi q hs]
     rcases hd : M.delta q (b.tape b.head) (inputAt y b.cursor) with ⟨st,w,mv,k⟩
     simp only [hd]
     constructor
@@ -664,8 +664,8 @@ theorem splice_step {n : Nat} (M : Machine) (X Y Z : Table n)
     (cross : ((x.head ≤ b ∧ b < (tick M X x).head) ∨
         (b < x.head ∧ (tick M X x).head ≤ b)) →
       ControlEq (tick M X x) (tick M Y y))
-    (readL : x.head ≤ b → inputAt Z x.cursor = inputAt X x.cursor)
-    (readR : b < x.head → inputAt Z y.cursor = inputAt Y y.cursor)
+    (readL : x.head ≤ b → ∀ q, x.state = Sum.inr q → inputAt Z x.cursor = inputAt X x.cursor)
+    (readR : b < x.head → ∀ q, y.state = Sum.inr q → inputAt Z y.cursor = inputAt Y y.cursor)
     (h : CutMatch b z x y) :
     CutMatch b (tick M Z z) (tick M X x) (tick M Y y) := by
   by_cases hl : x.head ≤ b
@@ -674,9 +674,10 @@ theorem splice_step {n : Nat} (M : Machine) (X Y Z : Table n)
     have hm : z.tape z.head = x.tape x.head := by
       rw [hc.head]
       exact h.leftTape x.head hl
-    have hi : inputAt Z z.cursor = inputAt X x.cursor := by
+    have hi : ∀ q, z.state = Sum.inr q → inputAt Z z.cursor = inputAt X x.cursor := by
+      intro q hq
       rw [hc.cursor]
-      exact readL hl
+      exact readL hl q (hc.state.symm.trans hq)
     obtain ⟨step,mem⟩ := tick_agree M Z X z x hc hm hi
     refine ⟨?_,?_,?_,?_⟩
     · intro p hp
@@ -698,9 +699,10 @@ theorem splice_step {n : Nat} (M : Machine) (X Y Z : Table n)
     have hm : z.tape z.head = y.tape y.head := by
       rw [hc.head]
       exact h.rightTape y.head hy
-    have hi : inputAt Z z.cursor = inputAt Y y.cursor := by
+    have hi : ∀ q, z.state = Sum.inr q → inputAt Z z.cursor = inputAt Y y.cursor := by
+      intro q hq
       rw [hc.cursor]
-      exact readR hr
+      exact readR hr q (hc.state.symm.trans hq)
     obtain ⟨step,mem⟩ := tick_agree M Z Y z y hc hm hi
     refine ⟨?_,?_,?_,?_⟩
     · intro p hp
@@ -768,9 +770,9 @@ theorem online_splice_accept {n : Nat} (M : Machine) (X Y Z : Table n)
         (b < (traceAt M X t).head ∧ (traceAt M X (t+1)).head ≤ b)) →
       ControlEq (traceAt M X (t+1)) (traceAt M Y (t+1)))
     (readL : ∀ t, t < T → (traceAt M X t).head ≤ b →
-      inputAt Z (traceAt M X t).cursor = inputAt X (traceAt M X t).cursor)
+      ∀ q, (traceAt M X t).state = Sum.inr q → inputAt Z (traceAt M X t).cursor = inputAt X (traceAt M X t).cursor)
     (readR : ∀ t, t < T → b < (traceAt M X t).head →
-      inputAt Z (traceAt M Y t).cursor = inputAt Y (traceAt M Y t).cursor)
+      ∀ q, (traceAt M Y t).state = Sum.inr q → inputAt Z (traceAt M Y t).cursor = inputAt Y (traceAt M Y t).cursor)
     (hx : run M T X = some true) (hy : run M T Y = some true) :
     run M T Z = some true := by
   have inv : ∀ t, t ≤ T →

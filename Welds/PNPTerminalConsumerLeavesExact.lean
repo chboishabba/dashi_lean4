@@ -428,6 +428,163 @@ theorem calibratedH_to_S {Code : Type} (recover : Interpreter Code)
   intro tail
   exact (hittingDual mu).mp h (upper (patch tail))
 
+/-! Direct finite H failure production on the SAME terminal carrier.
+No lower bound is inferred from finite exhaustion. Classical circuit
+enumeration is independent of the candidate's actual transition clock.
+Reuse Low, run, Failure; no B2 language substitution. -/
+
+def gatesAt (w : Nat) : List Gate :=
+  (List.finRange w).flatMap fun a =>
+    (List.finRange w).flatMap fun b =>
+      (List.finRange 16).map fun op => ⟨a.val,b.val,op⟩
+
+theorem gateAt_complete (w : Nat) (g : Gate)
+    (ha : g.left < w) (hb : g.right < w) : g ∈ gatesAt w := by
+  rcases g with ⟨a,b,op⟩
+  apply List.mem_flatMap.mpr
+  refine ⟨⟨a,ha⟩,by simp,?_⟩
+  apply List.mem_flatMap.mpr
+  refine ⟨⟨b,hb⟩,by simp,?_⟩
+  exact List.mem_map.mpr ⟨op,by simp,rfl⟩
+
+def gateLists (w : Nat) : Nat → List (List Gate)
+  | 0 => [[]]
+  | k+1 => (gatesAt w).flatMap fun g =>
+      (gateLists (w+1) k).map (fun gs => g::gs)
+termination_by k => k
+
+theorem gateLists_complete (w : Nat) (gs : List Gate)
+    (h : legalGates w gs = true) :
+    gs ∈ gateLists w gs.length := by
+  induction gs generalizing w with
+  | nil => simp [gateLists]
+  | cons g gs ih =>
+    have hh : (g.left < w ∧ g.right < w) ∧
+        legalGates (w+1) gs = true := by
+      simpa [legalGates] using h
+    simp only [List.length_cons,gateLists]
+    exact List.mem_flatMap.mpr
+      ⟨g,gateAt_complete w g hh.1.1 hh.1.2,
+        List.mem_map.mpr ⟨gs,ih (w+1) hh.2,rfl⟩⟩
+
+def circuitInventory (n s : Nat) : List Circuit :=
+  (List.range (s+1)).flatMap fun k =>
+    (gateLists n k).flatMap fun gs =>
+      (List.range (n+k)).map fun out => ⟨gs,out⟩
+
+theorem inventory_complete (n s : Nat) (c : Circuit)
+    (hl : legalStandard n c = true) (hs : c.gates.length ≤ s) :
+    c ∈ circuitInventory n s := by
+  have h : (legalGates n c.gates = true ∧
+      c.gates.all standardGate = true) ∧
+      c.output < n+c.gates.length := by
+    simpa [legalStandard,Bool.and_eq_true] using hl
+  rcases c with ⟨gs,out⟩
+  apply List.mem_flatMap.mpr
+  refine ⟨gs.length,List.mem_range.mpr (by omega),?_⟩
+  exact List.mem_flatMap.mpr ⟨gs,gateLists_complete n gs h.1.1,
+    List.mem_map.mpr ⟨out,List.mem_range.mpr h.2,rfl⟩⟩
+
+def lowCheck (n s : Nat) (x : Table n) : Bool :=
+  (circuitInventory n s).any fun c =>
+    legalStandard n c && decide (c.gates.length ≤ s) &&
+      (List.finRange (2^n)).all (fun i =>
+        decide (evalStandard n c i.val = x i))
+
+theorem lowCheck_exact (n s : Nat) (x : Table n) :
+    lowCheck n s x = true ↔ Low n s x := by
+  simp only [lowCheck,List.any_eq_true,Bool.and_eq_true,
+    decide_eq_true_eq,List.all_eq_true,Low]
+  constructor
+  · rintro ⟨c,_,⟨hl,hs⟩,he⟩
+    exact ⟨c,hl,hs,fun i => he i (by simp)⟩
+  · rintro ⟨c,hl,hs,he⟩
+    exact ⟨c,inventory_complete n s c hl hs,⟨hl,hs⟩,
+      fun i _ => he i⟩
+
+-- Explicit finite input inventory without assuming a noncomputable
+-- enumeration of arbitrary functions. Both Boolean extensions occur.
+def boolTables : (k : Nat) → List (Fin k → Bool)
+  | 0 => [Fin.elim0]
+  | k+1 => (boolTables k).flatMap fun f =>
+      [Fin.cons false f,Fin.cons true f]
+
+theorem boolTables_complete (k : Nat) (x : Fin k → Bool) :
+    x ∈ boolTables k := by
+  induction k with
+  | zero =>
+    have h : x = Fin.elim0 := by
+      funext i
+      exact Fin.elim0 i
+    simp [boolTables,h]
+  | succ k ih =>
+    let tail : Fin k → Bool := fun i => x i.succ
+    have h : Fin.cons (x 0) tail = x := by
+      funext i
+      refine Fin.cases ?_ (fun j => ?_) i <;> simp [tail]
+    simp only [boolTables]
+    apply List.mem_flatMap.mpr
+    refine ⟨tail,ih tail,?_⟩
+    rw [← h]
+    cases x 0 <;> simp
+
+-- Actual original-machine failure at an exact integer gate cap and
+-- transition cap. Threshold/clock conversion is not a simulation.
+def failureCheck (M : Machine) (n s t : Nat) (x : Table n) : Bool :=
+  match run M t x with
+  | none => true
+  | some false => lowCheck n s x
+  | some true => !(lowCheck n s x)
+
+theorem failureCheck_exact (mu : ℝ) (M : Machine) (c n : Nat)
+    (x : Table n) :
+    failureCheck M n (threshold mu n) (nearClock c n) x = true ↔
+      Failure mu M c n x := by
+  unfold failureCheck Failure
+  cases h : run M (nearClock c n) x with
+  | none => simp
+  | some b =>
+    cases b
+    · exact lowCheck_exact n (threshold mu n) x
+    · cases hl : lowCheck n (threshold mu n) x
+      · have hn : ¬ Low n (threshold mu n) x := fun hp => by
+          have ht := (lowCheck_exact n (threshold mu n) x).2 hp
+          rw [hl] at ht
+          contradiction
+        simp [hn]
+      · have hp := (lowCheck_exact n (threshold mu n) x).1 hl
+        simp [hp]
+
+-- Search directly for an original failure. This returns a table,
+-- not an observer collision or a surrogate decision problem.
+def findFailureAt (M : Machine) (n s t : Nat) : Option (Table n) :=
+  (boolTables (2^n)).find? (failureCheck M n s t)
+
+theorem findFailureAt_sound (mu : ℝ) (M : Machine) (c n : Nat)
+    (x : Table n)
+    (h : findFailureAt M n (threshold mu n) (nearClock c n) = some x) :
+    Failure mu M c n x := by
+  apply (failureCheck_exact mu M c n x).1
+  unfold findFailureAt at h
+  exact List.find?_some h
+
+theorem findFailureAt_exhausted (mu : ℝ) (M : Machine) (c n : Nat)
+    (h : findFailureAt M n (threshold mu n) (nearClock c n) = none) :
+    ∀ x : Table n, ¬ Failure mu M c n x := by
+  intro x bad
+  have hb := (failureCheck_exact mu M c n x).2 bad
+  unfold findFailureAt at h
+  have no := List.find?_eq_none.mp h x (boolTables_complete (2^n) x)
+  simp [hb] at no
+
+-- Direct pointwise HAt producer when an actual finite search succeeds.
+-- The missing universal theorem is a successful n>=L for EVERY M,c,L.
+theorem foundFailureInhabitsHAtInstance (mu : ℝ) (M : Machine)
+    (c n L : Nat) (large : L ≤ n) (x : Table n)
+    (found : findFailureAt M n (threshold mu n) (nearClock c n) = some x) :
+    ∃ m, L ≤ m ∧ ∃ y : Table m, Failure mu M c m y :=
+  ⟨n,large,x,findFailureAt_sound mu M c n x found⟩
+
 end MCSP
 
 #print axioms tailDual

@@ -441,17 +441,17 @@ def gatesAt (w : Nat) : List Gate :=
 theorem gateAt_complete (w : Nat) (g : Gate)
     (ha : g.left < w) (hb : g.right < w) : g ∈ gatesAt w := by
   rcases g with ⟨a,b,op⟩
+  unfold gatesAt
   apply List.mem_flatMap.mpr
   refine ⟨⟨a,ha⟩,by simp,?_⟩
   apply List.mem_flatMap.mpr
   refine ⟨⟨b,hb⟩,by simp,?_⟩
   exact List.mem_map.mpr ⟨op,by simp,rfl⟩
 
-def gateLists (w : Nat) : Nat → List (List Gate)
-  | 0 => [[]]
-  | k+1 => (gatesAt w).flatMap fun g =>
+def gateLists : Nat → Nat → List (List Gate)
+  | _, 0 => [[]]
+  | w, k+1 => (gatesAt w).flatMap fun g =>
       (gateLists (w+1) k).map (fun gs => g::gs)
-termination_by k => k
 
 theorem gateLists_complete (w : Nat) (gs : List Gate)
     (h : legalGates w gs = true) :
@@ -475,15 +475,16 @@ def circuitInventory (n s : Nat) : List Circuit :=
 theorem inventory_complete (n s : Nat) (c : Circuit)
     (hl : legalStandard n c = true) (hs : c.gates.length ≤ s) :
     c ∈ circuitInventory n s := by
-  have h : (legalGates n c.gates = true ∧
-      c.gates.all standardGate = true) ∧
+  have h : legalGates n c.gates = true ∧
+      c.gates.all standardGate = true ∧
       c.output < n+c.gates.length := by
-    simpa [legalStandard,Bool.and_eq_true] using hl
+    simpa [legalStandard,Bool.and_eq_true,and_assoc] using hl
   rcases c with ⟨gs,out⟩
+  unfold circuitInventory
   apply List.mem_flatMap.mpr
   refine ⟨gs.length,List.mem_range.mpr (by omega),?_⟩
-  exact List.mem_flatMap.mpr ⟨gs,gateLists_complete n gs h.1.1,
-    List.mem_map.mpr ⟨out,List.mem_range.mpr h.2,rfl⟩⟩
+  exact List.mem_flatMap.mpr ⟨gs,gateLists_complete n gs h.1,
+    List.mem_map.mpr ⟨out,List.mem_range.mpr h.2.2,rfl⟩⟩
 
 def lowCheck (n s : Nat) (x : Table n) : Bool :=
   (circuitInventory n s).any fun c =>
@@ -494,12 +495,12 @@ def lowCheck (n s : Nat) (x : Table n) : Bool :=
 theorem lowCheck_exact (n s : Nat) (x : Table n) :
     lowCheck n s x = true ↔ Low n s x := by
   simp only [lowCheck,List.any_eq_true,Bool.and_eq_true,
-    decide_eq_true_eq,List.all_eq_true,Low]
+    decide_eq_true_eq,List.all_eq_true,Low,and_assoc]
   constructor
-  · rintro ⟨c,_,⟨hl,hs⟩,he⟩
+  · rintro ⟨c,_,hl,hs,he⟩
     exact ⟨c,hl,hs,fun i => he i (by simp)⟩
   · rintro ⟨c,hl,hs,he⟩
-    exact ⟨c,inventory_complete n s c hl hs,⟨hl,hs⟩,
+    exact ⟨c,inventory_complete n s c hl hs,hl,hs,
       fun i _ => he i⟩
 
 -- Explicit finite input inventory without assuming a noncomputable
@@ -525,8 +526,10 @@ theorem boolTables_complete (k : Nat) (x : Fin k → Bool) :
     simp only [boolTables]
     apply List.mem_flatMap.mpr
     refine ⟨tail,ih tail,?_⟩
-    rw [← h]
-    cases x 0 <;> simp
+    cases hx : x 0
+    · exact List.mem_cons.mpr (Or.inl (by simpa [hx] using h.symm))
+    · exact List.mem_cons.mpr (Or.inr (List.mem_cons.mpr
+        (Or.inl (by simpa [hx] using h.symm))))
 
 -- Actual original-machine failure at an exact integer gate cap and
 -- transition cap. Threshold/clock conversion is not a simulation.

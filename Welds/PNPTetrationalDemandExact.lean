@@ -50,11 +50,10 @@ theorem sparseHit {I : Type} [DecidableEq I] (p : I → Bool)
     (outside : ∀ i, i ∉ E → p i = true) :
     ∃ i ∈ C, p i = true := by
   by_contra hn
-  push_neg at hn
   have sub : C ⊆ E := by
     intro i hi
     by_contra he
-    exact hn i hi (outside i he)
+    exact hn ⟨i,hi,outside i he⟩
   exact (not_lt_of_ge (Finset.card_le_card sub)) h
 
 theorem sparseSourceHit {n : Nat} {I : Type} [DecidableEq I]

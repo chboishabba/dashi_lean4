@@ -73,6 +73,31 @@ theorem ramified_even_power_on_group (n : Nat) :
     ramified ^ (2 * n) = (-(rotation + rotation + rotation)) ^ n :=
   ramified_even_power rotation rotation_quadratic n
 
+/-- Equality of actual point-group images is exactly a kernel-difference
+condition. No surjectivity on the arithmetic field is asserted. -/
+theorem ramified_same_fibre_iff (P Q : Point) :
+    ramified P = ramified Q ↔ ramified (P - Q) = 0 := by
+  rw [map_sub, sub_eq_zero]
+
+/-- On the original concrete point group, affine kernel points are precisely
+those with x-coordinate zero. -/
+theorem ramified_kernel_some_iff {x y : EisensteinField}
+    (h : eisensteinJZeroCurve.Nonsingular x y) :
+    ramified (.some h) = 0 ↔ x = 0 := by
+  rw [ramified_kernel_iff_fixed]
+  change (.some h : Point) = Integration.jZeroRotatePoint
+    eisensteinJZeroCurve eisensteinOmega rfl rfl rfl rfl
+    eisensteinOmega_cube (.some h) ↔ x = 0
+  simp only [Integration.jZeroRotatePoint_some,
+    WeierstrassCurve.Affine.Point.some.injEq, and_true]
+  constructor
+  · intro hx
+    have hp : (1 - eisensteinOmega) * x = 0 := by linear_combination hx
+    exact (mul_eq_zero.mp hp).resolve_left (sub_ne_zero.mpr
+      (Ne.symm eisensteinOmega_ne_one))
+  · intro hx
+    simp [hx]
+
 end
 
 section Affine
@@ -103,6 +128,81 @@ theorem inverse_x_polynomial (x X l : K)
   calc
     _ = x^3+4-l^2*x^2*X := by ring
     _ = 0 := sub_eq_zero.mpr h.symm
+
+/-- Reverse reconstruction identity: the target equation and the inverse
+x-polynomial force the square of the proposed y numerator. -/
+theorem inverse_y_square_numerator (x X Y l : K)
+    (hX : l^2*x^2*X = x^3+4) (hY : Y^2 = X^3+1)
+    (hl : l^6 = -27) :
+    (l^3*x^3*Y)^2 = (x^3+1)*(x^3-8)^2 := by
+  calc
+    _ = (l^2*x^2*X)^3 + l^6*x^6 := by rw [hY]; ring
+    _ = (x^3+4)^3-27*x^6 := by rw [hX, hl]; ring
+    _ = _ := by ring
+
+/-- Generic inverse: a root together with the retained target y-coordinate
+reconstructs a point on the original cubic. -/
+theorem inverse_y_recovers_curve (x X Y l : K)
+    (hX : l^2*x^2*X = x^3+4) (hY : Y^2 = X^3+1)
+    (hl : l^6 = -27) (hd : x^3-8 ≠ 0) :
+    (l^3*x^3*Y/(x^3-8))^2 = x^3+1 := by
+  rw [div_pow, div_eq_iff (pow_ne_zero 2 hd)]
+  exact inverse_y_square_numerator x X Y l hX hY hl
+
+/-- A nonzero target y forbids the exceptional inverse denominator, provided
+the inverse x and lambda are nonzero. -/
+theorem inverse_denominator_ne_zero (x X Y l : K)
+    (hX : l^2*x^2*X = x^3+4) (hY : Y^2 = X^3+1)
+    (hl : l^6 = -27) (hx : x ≠ 0) (hL : l ≠ 0) (hy : Y ≠ 0) :
+    x^3-8 ≠ 0 := by
+  intro hd
+  have h := inverse_y_square_numerator x X Y l hX hY hl
+  rw [hd, zero_pow (by decide : 2 ≠ 0), mul_zero] at h
+  exact (pow_ne_zero 2 (mul_ne_zero
+    (mul_ne_zero (pow_ne_zero 3 hL) (pow_ne_zero 3 hx)) hy)) h
+
+/-- At a target with y=0, put v=lambda^2*X/3. Then v^3=1,
+and the repeated x root is not a lost elliptic point. -/
+theorem exceptional_inverse_factor (x v : K) (hv : v^3 = 1) :
+    x^3-3*v*x^2+4 = (x-2*v)^2*(x+v) := by
+  calc
+    _ = (x-2*v)^2*(x+v) + 4*(1-v^3) := by ring
+    _ = _ := by rw [hv]; ring
+
+/-- The single-root lift has y=0; the double-root lifts have y=±3.
+The two signs must remain distinct in characteristic zero. -/
+theorem exceptional_inverse_points (v : K) (hv : v^3 = 1) :
+    (0 : K)^2 = (-v)^3+1 ∧
+    (3 : K)^2 = (2*v)^3+1 ∧
+    (-3 : K)^2 = (2*v)^3+1 := by
+  constructor
+  · calc
+      (0 : K)^2 = -v^3+1 := by rw [hv]; ring
+      _ = (-v)^3+1 := by ring
+  constructor
+  · calc
+      (3 : K)^2 = 8*v^3+1 := by rw [hv]; ring
+      _ = (2*v)^3+1 := by ring
+  · calc
+      (-3 : K)^2 = 8*v^3+1 := by rw [hv]; ring
+      _ = (2*v)^3+1 := by ring
+
+/-- Explicit cubic discriminant expression (the standard discriminant
+formula for x^3-t*x^2+4). It equals -432*Y^2. -/
+theorem inverse_cubic_discriminant (X Y l : K)
+    (hY : Y^2 = X^3+1) (hl : l^6 = -27) :
+    16*(l^2*X)^3-432 = -432*Y^2 := by
+  calc
+    _ = 16*l^6*X^3-432 := by ring
+    _ = -432*Y^2 := by rw [hl, hY]; ring
+
+/-- The exceptional target has a cube-root-of-unity parameter. -/
+theorem exceptional_parameter {K : Type*} [Field K] [CharZero K]
+    (X l : K) (hX : X^3+1 = 0) (hl : l^6 = -27) :
+    (l^2*X/3)^3 = 1 := by
+  have hx : X^3 = -1 := by linear_combination hX
+  rw [div_pow, mul_pow, ← pow_mul, show (2*3 : Nat) = 6 by decide, hl, hx]
+  norm_num
 
 end Affine
 end Integration.EisensteinWeierstrassRamifiedExact

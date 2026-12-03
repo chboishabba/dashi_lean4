@@ -15,7 +15,7 @@ rev = "e8c905a0f6b3e7ddcb32fefeea79f7bf51ef3b10"
 [[lean_lib]]
 name = "Synthesis"
 srcDir = "../.."
-globs = ["Synthesis.MillenniumBSDJacobiOriginalAnalyticExact"]
+globs = ["Synthesis.MillenniumBSDJacobiOriginalAnalyticExact", "Synthesis.MillenniumBSDCMActualCentralMellinPositiveExact"]
 
 [[lean_lib]]
 name = "BSDJacobiAdmission"

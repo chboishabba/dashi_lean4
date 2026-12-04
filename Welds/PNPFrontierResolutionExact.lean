@@ -557,4 +557,54 @@ theorem admittedUnitDropCharge (w W W' Q U : Nat)
 #print axioms volumeStagesBound
 #print axioms admittedUnitDropCharge
 
+
+-- Existing SCC implication geometry, used as a source-authorized affine
+-- chart even when nonbinary clauses remain. A path must consist of
+-- sound arcs; no assertion of equality from connectivity alone.
+def LiteralHolds {n : Nat} (x : Assignment n) (l : Literal n) : Prop :=
+  x l.1 = l.2
+
+theorem binaryImplicationSound {n : Nat} (x : Assignment n)
+    (a b : Literal n) (h : SatClause x ({flip a,b} : Clause n)) :
+    LiteralHolds x a → LiteralHolds x b := by
+  intro ha
+  obtain ⟨l,hm,hs⟩ := h
+  simp only [Finset.mem_insert,Finset.mem_singleton] at hm
+  rcases hm with e|e
+  · subst l
+    change x a.1 = a.2 at ha
+    cases hb : a.2 <;> simp_all [flip]
+  · subst l
+    exact hs
+
+theorem implicationPathSound {n : Nat} (x : Assignment n)
+    (arc : Literal n → Literal n → Prop)
+    (sound : ∀ a b, arc a b → LiteralHolds x a → LiteralHolds x b)
+    (a b : Literal n) (path : Relation.ReflTransGen arc a b) :
+    LiteralHolds x a → LiteralHolds x b := by
+  intro ha
+  induction path with
+  | refl => exact ha
+  | tail _ edge ih => exact sound _ _ edge ih
+
+theorem mutualImplicationPhase {n : Nat} (x : Assignment n)
+    (a b : Literal n)
+    (ab : LiteralHolds x a → LiteralHolds x b)
+    (ba : LiteralHolds x b → LiteralHolds x a) :
+    (x a.1 == a.2) = (x b.1 == b.2) := by
+  cases ha : x a.1 <;> cases hb : x b.1 <;>
+    cases sa : a.2 <;> cases sb : b.2 <;>
+      simp_all [LiteralHolds]
+
+theorem complementaryImplicationContradiction {n : Nat}
+    (x : Assignment n) (a : Literal n)
+    (ab : LiteralHolds x a → LiteralHolds x (flip a))
+    (ba : LiteralHolds x (flip a) → LiteralHolds x a) : False := by
+  have h := mutualImplicationPhase x a (flip a) ab ba
+  cases ha : x a.1 <;> cases hb : a.2 <;> simp_all [flip]
+
+#print axioms binaryImplicationSound
+#print axioms implicationPathSound
+#print axioms mutualImplicationPhase
+
 end PNPFrontierResolution

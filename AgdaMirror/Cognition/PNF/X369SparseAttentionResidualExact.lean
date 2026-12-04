@@ -82,4 +82,65 @@ theorem carryMergesLinear {n r m : ℕ} (h : CarryLedger n r m) :
   have := carryBalance h
   omega
 
+
+/-- Coordinatewise covariance mixture; the cross term is signed. -/
+theorem covarianceMix (d a b v w k l : ℝ) :
+    (1-d)*a+d*b-((1-d)*v+d*w)*((1-d)*k+d*l) =
+      (1-d)*(a-v*k)+d*(b-w*l)+d*(1-d)*(v-w)*(k-l) := by
+  ring
+
+theorem covarianceResidualReopen (d cr co cross : ℝ) :
+    cr+(d*(co-cr)+d*(1-d)*cross) =
+      (1-d)*cr+d*co+d*(1-d)*cross := by
+  ring
+
+/-- Normed residual certificate with separately supplied covariance and
+cross-moment norm producers. No assumption of an orthogonal omitted bank. -/
+theorem directionalCreditBound {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (d V S D : ℝ) (vr vo cr co cross : E)
+    (hd : 0 ≤ d) (hd1 : d ≤ 1) (hV : 0 ≤ V) (hS : 0 ≤ S) (hD : 0 ≤ D)
+    (hvr : ‖vr‖ ≤ D) (hvo : ‖vo‖ ≤ D)
+    (hcr : ‖cr‖ ≤ V*S) (hco : ‖co‖ ≤ V*S)
+    (hc : ‖cross‖ ≤ 4*V*S) :
+    ‖d • (vo-vr) + d • (co-cr) + (d*(1-d)) • cross‖ ≤
+      (2*D+6*V*S)*d := by
+  have h₁ : ‖vo-vr‖ ≤ 2*D := by linarith [norm_sub_le vo vr]
+  have h₂ : ‖co-cr‖ ≤ 2*(V*S) := by linarith [norm_sub_le co cr]
+  have hcoef : 0 ≤ d*(1-d) := mul_nonneg hd (sub_nonneg.mpr hd1)
+  have hcoefle : d*(1-d) ≤ d := by nlinarith [sq_nonneg d]
+  calc
+    _ ≤ ‖d • (vo-vr) + d • (co-cr)‖ + ‖(d*(1-d)) • cross‖ := norm_add_le _ _
+    _ ≤ (‖d • (vo-vr)‖ + ‖d • (co-cr)‖) + ‖(d*(1-d)) • cross‖ :=
+      add_le_add_right (norm_add_le _ _) _
+    _ = d*‖vo-vr‖+d*‖co-cr‖+(d*(1-d))*‖cross‖ := by
+      simp only [norm_smul, Real.norm_eq_abs, abs_of_nonneg hd, abs_of_nonneg hcoef]
+    _ ≤ d*(2*D)+d*(2*(V*S))+(d*(1-d))*(4*V*S) :=
+      add_le_add (add_le_add (mul_le_mul_of_nonneg_left h₁ hd)
+        (mul_le_mul_of_nonneg_left h₂ hd))
+        (mul_le_mul_of_nonneg_left hc hcoef)
+    _ ≤ d*(2*D)+d*(2*(V*S))+d*(4*V*S) :=
+      add_le_add_left (mul_le_mul_of_nonneg_right hcoefle (by positivity)) _
+    _ = (2*D+6*V*S)*d := by ring
+
+/-- Reverse-solved sufficient mass tolerance, including the degenerate
+zero coefficient case without division. -/
+theorem creditBudget (d cap C ε : ℝ) (hd : d ≤ cap) (hC : 0 ≤ C)
+    (hcap : C*cap ≤ ε) : C*d ≤ ε :=
+  (mul_le_mul_of_nonneg_left hd hC).trans hcap
+
+/-- Whole-source derivative chain error: a single reverse edge once
+operator-norm and primal transport bounds are supplied. -/
+theorem reverseErrorStep (a b e d E : ℝ)
+    (h : E ≤ a*e+b*d) (he : e ≤ 0) (hd : d ≤ 0)
+    (ha : 0 ≤ a) (hb : 0 ≤ b) : E ≤ 0 := by
+  have h₁ := mul_nonpos_of_nonneg_of_nonpos ha he
+  have h₂ := mul_nonpos_of_nonneg_of_nonpos hb hd
+  linarith
+
+/-- A source gradient pairing lower bound pays both credit error and
+the quadratic remainder; the actual line-search consumer remains separate. -/
+theorem certifiedDescent (gain debt remainder change : ℝ)
+    (h : change ≤ -gain+debt+remainder) (hpay : debt+remainder < gain) :
+    change < 0 := by linarith
+
 end AgdaMirror.X369SparseAttentionResidualExact

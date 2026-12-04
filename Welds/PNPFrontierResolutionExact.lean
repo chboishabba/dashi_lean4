@@ -1181,4 +1181,109 @@ theorem minMessage_linear (a : List (Nat × Nat)) (s : Bool) :
 end ForestCompletion
 
 
+
+
+/-! §49: replayable conditional SCC consequences, not a solver-specific
+refusal. Learning-sensitive backdoors (Dilkina/Gomes/Sabharwal) and
+implication graph conflict analysis are prior art. -/
+namespace SwitchingCompletion
+
+def LitTrue {n : Nat} (x : Assignment n) (p : Literal n) : Prop :=
+  x p.1 = p.2
+
+theorem flip_not_true {n : Nat} (x : Assignment n) (p : Literal n)
+    (h : LitTrue x p) : ¬ LitTrue x (flip p) := by
+  rcases p with ⟨i,b⟩
+  cases b <;> simp [LitTrue,flip] at * <;> simp_all
+
+theorem one_polarity {n : Nat} (x : Assignment n) (p : Literal n) :
+    LitTrue x p ∨ LitTrue x (flip p) := by
+  rcases p with ⟨i,b⟩
+  cases b <;> cases h : x i <;> simp [LitTrue,flip,h]
+
+structure Edge (n : Nat) where
+  dest : Literal n
+  sourceIndex : Nat
+
+-- Each edge is justified by one original clause. Under falsity of
+-- all literals in C that clause is the binary implication u -> v.
+def PathOK {n : Nat} (F : List (Clause n)) (C : Clause n) :
+    Literal n → Literal n → List (Edge n) → Prop
+  | u,v,[] => u=v
+  | u,v,e::es =>
+    (∃ d, lookup F e.sourceIndex=some d ∧
+      d ⊆ insert (flip u) (insert e.dest C)) ∧
+      PathOK F C e.dest v es
+
+theorem path_sound {n : Nat} (F : List (Clause n)) (C : Clause n)
+    (x : Assignment n) (hF : SatAll x F) (hC : ¬ SatClause x C)
+    (u v : Literal n) (es : List (Edge n))
+    (ok : PathOK F C u v es) (hu : LitTrue x u) :
+    LitTrue x v := by
+  induction es generalizing u with
+  | nil =>
+    have eq : u=v := ok
+    simpa [← eq] using hu
+  | cons e es ih =>
+    obtain ⟨⟨d,hd,sub⟩,rest⟩ := ok
+    obtain ⟨p,hp,ht⟩ := hF d (lookup_mem hd)
+    have hm := sub hp
+    simp only [Finset.mem_insert] at hm
+    have he : LitTrue x e.dest := by
+      rcases hm with h|h|h
+      · subst p
+        exact False.elim (flip_not_true x u hu ht)
+      · subst p
+        exact ht
+      · exact False.elim (hC ⟨p,h,ht⟩)
+    exact ih e.dest rest he
+
+theorem flip_involutive {n : Nat} (p : Literal n) : flip (flip p)=p := by
+  rcases p with ⟨i,b⟩
+  cases b <;> rfl
+
+theorem opposingPaths_entail {n : Nat} (F : List (Clause n)) (C : Clause n)
+    (p : Literal n) (forward backward : List (Edge n))
+    (hf : PathOK F C p (flip p) forward)
+    (hb : PathOK F C (flip p) p backward)
+    (x : Assignment n) (hF : SatAll x F) : SatClause x C := by
+  classical
+  by_contra hC
+  rcases one_polarity x p with h|h
+  · exact flip_not_true x p h (path_sound F C x hF hC p (flip p) forward hf h)
+  · exact flip_not_true x p
+      (path_sound F C x hF hC (flip p) p backward hb h) h
+
+theorem append_consequence_exact {n : Nat} (F : List (Clause n)) (C : Clause n)
+    (entails : ∀ x, SatAll x F → SatClause x C) (x : Assignment n) :
+    SatAll x (F++[C]) ↔ SatAll x F := by
+  constructor
+  · intro h d hd
+    exact h d (List.mem_append.mpr (Or.inl hd))
+  · intro h d hd
+    rcases List.mem_append.mp hd with e|e
+    · exact h d e
+    · have eq : d=C := by simpa using e
+      subst d
+      exact entails x h
+
+-- All successive learned consequences preserve precisely the original
+-- models, irrespective of the intervening search representations.
+theorem learnChain_exact {n : Nat} (F G : List (Clause n))
+    (h : ∀ c ∈ G, ∀ x, SatAll x F → SatClause x c)
+    (x : Assignment n) : SatAll x (F++G) ↔ SatAll x F := by
+  constructor
+  · intro e c hc
+    exact e c (List.mem_append.mpr (Or.inl hc))
+  · intro e c hc
+    rcases List.mem_append.mp hc with p|p
+    · exact e c p
+    · exact h c p x e
+
+#print axioms path_sound
+#print axioms opposingPaths_entail
+#print axioms append_consequence_exact
+#print axioms learnChain_exact
+end SwitchingCompletion
+
 end PNPFrontierResolution

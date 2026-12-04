@@ -142,6 +142,7 @@ theorem partialSelectorActivePair (a b c : Option Bool)
     (ab : pairGood a b) (ac : pairGood a c) (bc : pairGood b c) :
     pairActive a b ∨ pairActive a c ∨ pairActive b c := by
   revert touched ab ac bc
+  unfold pairGood pairActive
   rcases a with _ | (_ | _) <;>
     rcases b with _ | (_ | _) <;>
     rcases c with _ | (_ | _) <;> decide

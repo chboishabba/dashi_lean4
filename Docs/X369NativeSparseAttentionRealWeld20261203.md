@@ -22,3 +22,20 @@ amortized end-to-end discovery bound under explicit input conditions,
 native training, and measured GPU acceptance. Agda remains golden;
 Lean proof is a parallel authority, not imported as an Agda proof.
 No CI invocation; no execution of Lean kernel in authoring environment.
+
+
+## 4 December — full local directional residual
+Agda #1550 golden owner 5802d7e contains coordinatewise covariance and
+reverse residual identities. This PR e4c77cc/f73789b writes covarianceMix,
+covarianceResidualReopen, directionalCreditBound, creditBudget,
+reverseErrorStep, certifiedDescent. Whole derivative dot y =
+E[dot v]+Cov(v,dot s) includes shared parameter tangent; for fixed
+retained set omitted mass delta, derivative error <=(2D+6VS)*delta.
+Bound theorem explicitly requires conditional covariance, value derivative
+mean and cross-product bounds. Finite weighted mean/variance/Cauchy,
+actual finite-sum derivative and source layer/operator norms still owe
+constructive producers. No kernel executed, no directed FP proof.
+[Native integrated controlling roadmap](https://github.com/chboishabba/LeechTransformer/blob/1b7fd272844fd5a6ac4f2d2676e17fa0138f19ea/docs/X369_P0_READY_TO_USE_20261129.md)
+records native fixed-cut replay, coupled signed secant and Muon controls,
+checkpoint read-only codec and exact trust boundary, 3072/3072 independent
+FP64 reference checks. No CI or physical training claim.

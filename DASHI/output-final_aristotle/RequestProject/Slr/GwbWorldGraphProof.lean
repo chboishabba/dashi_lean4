@@ -204,16 +204,28 @@ theorem qualifiedYearRowsExact (entity : Json) (subject property target : String
 
 /-- Construct the JMD property proof directly from the independently
     reopened original EntityData, not from an SLR candidate triple. -/
-def originalEntityPropertyProof? (entity : Json)
+def importedEntityPropertyProof? (matches : Bool) (kb : PKB)
     (subject property target : String) : Option CheckedWorldProperty := do
-  if !jsonEntityMatchesQid subject entity then none else
-    let kb := pkbFromImportedEntities (Cli.entitiesOfJson entity)
+  if !matches then none else
     let p := Pid.wd property
     let s := Qid.wd subject
     let o := Qid.wd target
     if h : kb.supportsB p s o = true then
       some ⟨kb, p, s, o, h⟩
     else none
+
+/-- Original JMD constructor, definitionally equal to the factored importer.
+The shared KB is never accepted without its exact original import binding. -/
+def originalEntityPropertyProof? (entity : Json)
+    (subject property target : String) : Option CheckedWorldProperty :=
+  importedEntityPropertyProof? (jsonEntityMatchesQid subject entity)
+    (pkbFromImportedEntities (Cli.entitiesOfJson entity)) subject property target
+
+theorem originalEntityPropertyProof_factor (entity : Json)
+    (subject property target : String) :
+    originalEntityPropertyProof? entity subject property target =
+      importedEntityPropertyProof? (jsonEntityMatchesQid subject entity)
+        (pkbFromImportedEntities (Cli.entitiesOfJson entity)) subject property target := rfl
 
 /-- The qualified producer retains the full native statement JSON. The
     independent property proof and the same-row time check are separate
@@ -303,6 +315,41 @@ theorem recordedQualifiedYearPremiseSound {entity : Json} {subject property targ
       yearIntervalStatementMatches property target startYear endYear w.statement = true := by
   obtain ⟨w⟩ := h.2
   exact ⟨w, originalQualifiedYearWitnessSound w⟩
+
+
+/-- DASHI factorisation of the original JMD importer, retaining its exact
+proof witness rather than trusting a cached Boolean or caller KB. -/
+theorem recordedItemPremiseOfSharedChecks (entity : Json)
+    (subject property target : String) (revision : Nat)
+    (matches : Bool) (kb : PKB)
+    (hm : matches = jsonEntityMatchesQid subject entity)
+    (hk : kb = pkbFromImportedEntities (Cli.entitiesOfJson entity))
+    (hr : exactEntityRevision entity subject revision = true)
+    (hp : (importedEntityPropertyProof? matches kb subject property target).isSome = true) :
+    RecordedItemPremise entity subject property target revision := by
+  subst matches
+  subst kb
+  exact recordedItemPremiseOfChecks entity subject property target revision hr hp
+
+/-- The shared property witness and the original same-row qualification
+are independent requirements. No cross-row start/end join is permitted. -/
+theorem recordedQualifiedYearPremiseOfSharedChecks (entity : Json)
+    (subject property target : String) (revision startYear endYear : Nat)
+    (matches : Bool) (kb : PKB)
+    (hm : matches = jsonEntityMatchesQid subject entity)
+    (hk : kb = pkbFromImportedEntities (Cli.entitiesOfJson entity))
+    (hr : exactEntityRevision entity subject revision = true)
+    (hp : (importedEntityPropertyProof? matches kb subject property target).isSome = true)
+    (hy : (qualifiedYearRows entity subject property target startYear endYear).isEmpty = false) :
+    RecordedQualifiedYearPremise entity subject property target revision startYear endYear := by
+  have item := recordedItemPremiseOfSharedChecks entity subject property target revision
+    matches kb hm hk hr hp
+  obtain ⟨w, hw⟩ := item.2
+  refine ⟨hr, ?_⟩
+  cases hrows : qualifiedYearRows entity subject property target startYear endYear with
+  | nil => simp [hrows] at hy
+  | cons row rows =>
+    exact ⟨⟨row, by simp [hrows], w, hw⟩⟩
 
 end GwbWorldGraph
 end Slr

@@ -1015,4 +1015,136 @@ theorem arbitrarySplitSum_lower {n : Nat} (A B y : Fin n → Bool) :
 end DemandCompletion
 
 
+
+
+/-! §48: local factor-tree message, exactly attained. Classical
+min-sum / tree structured CSP. Child subtree costs are independent
+given the parent value; no universal bounded-treewidth assumption. -/
+namespace ForestCompletion
+
+def flagCost (already : Bool) (b : Bool) : Nat :=
+  if already || b then 0 else 1
+
+-- A child may supply satisfaction, or not. Its two conditional
+-- subtree costs can differ by arbitrary nonnegative integers.
+def clauseCost (already : Bool) (a : List (Nat × Nat))
+    (b : List Bool) : Nat :=
+  match a,b with
+  | [],_ => if already then 0 else 1
+  | (p,q)::as,z::zs =>
+      (if z then q else p) + clauseCost (already || z) as zs
+  | _::_,[] => 0
+
+def minMessage : List (Nat × Nat) → Bool → Nat
+  | [],already => if already then 0 else 1
+  | (p,q)::as,already =>
+    min (p + minMessage as already) (q + minMessage as true)
+
+def messageChoice : List (Nat × Nat) → Bool → List Bool
+  | [],_ => []
+  | (p,q)::as,already =>
+    if q + minMessage as true < p + minMessage as already then
+      true :: messageChoice as true
+    else false :: messageChoice as already
+
+theorem messageChoice_length (a : List (Nat × Nat)) (s : Bool) :
+    (messageChoice a s).length = a.length := by
+  induction a generalizing s with
+  | nil => rfl
+  | cons h t ih =>
+    rcases h with ⟨p,q⟩
+    simp only [messageChoice]
+    split <;> simp [ih]
+
+theorem message_attained (a : List (Nat × Nat)) (s : Bool) :
+    clauseCost s a (messageChoice a s) = minMessage a s := by
+  induction a generalizing s with
+  | nil => cases s <;> rfl
+  | cons h t ih =>
+    rcases h with ⟨p,q⟩
+    simp only [messageChoice,minMessage]
+    split
+    · rename_i h
+      simp [clauseCost,ih,Nat.min_eq_right (Nat.le_of_lt h)]
+    · rename_i h
+      have le : p + minMessage t s ≤ q + minMessage t true := by omega
+      simp [clauseCost,ih,Nat.min_eq_left le]
+
+theorem message_lower (a : List (Nat × Nat)) (s : Bool)
+    (b : List Bool) (len : b.length = a.length) :
+    minMessage a s ≤ clauseCost s a b := by
+  induction a generalizing s b with
+  | nil => simp [minMessage,clauseCost]
+  | cons h t ih =>
+    rcases h with ⟨p,q⟩
+    cases b with
+    | nil => simp at len
+    | cons z zs =>
+      have l : zs.length = t.length := by simpa using len
+      cases z
+      · exact (min_le_left _ _).trans (Nat.add_le_add_left (ih s zs l) p)
+      · exact (min_le_right _ _).trans (Nat.add_le_add_left (ih true zs l) q)
+
+-- If a root has disjoint child subtrees then exact conditional
+-- minima add; reopening uses one optimum of each child.
+theorem independentChildren_attained {n : Nat}
+    (cost : Fin n → Bool → Nat) (pick : Fin n → Bool)
+    (h : ∀ i, cost i (pick i) = min (cost i false) (cost i true)) :
+    (∑ i, cost i (pick i)) = ∑ i, min (cost i false) (cost i true) := by
+  apply Finset.sum_congr rfl
+  intro i _
+  exact h i
+
+-- A path of duplicated equality-clause occurrences and a positive
+-- root unit. Mixed assignments must incur >=2 defect. The proof uses
+-- the exact original occurrence semantics, not a local-search bound.
+def pathDefect : List Bool → Nat
+  | [] => 0
+  | [_] => 0
+  | a::b::bs => (if a=b then 0 else 2) + pathDefect (b::bs)
+
+theorem pathDefect_mixed (a : Bool) (xs : List Bool)
+    (h : ∃ b ∈ xs, b ≠ a) : 2 ≤ pathDefect (a::xs) := by
+  induction xs generalizing a with
+  | nil => simp at h
+  | cons b bs ih =>
+    by_cases e : a=b
+    · subst b
+      have rest : ∃ c ∈ bs, c ≠ a := by
+        obtain ⟨c,hc,ne⟩ := h
+        rcases List.mem_cons.mp hc with r|r
+        · exact False.elim (ne r)
+        · exact ⟨c,r,ne⟩
+      simpa [pathDefect] using ih a rest
+    · simp [pathDefect,e]
+
+def rootedPathDefect (a : Bool) (xs : List Bool) : Nat :=
+  (if a then 0 else 1) + pathDefect (a::xs)
+
+theorem rootedPathMixed (a : Bool) (xs : List Bool)
+    (h : ∃ b ∈ xs, b ≠ a) : 2 ≤ rootedPathDefect a xs := by
+  have e := pathDefect_mixed a xs h
+  unfold rootedPathDefect
+  omega
+
+theorem repeatedPathZero (a : Bool) (n : Nat) :
+    pathDefect (a::List.replicate n a) = 0 := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simpa [List.replicate_succ,pathDefect] using ih
+
+theorem allZeroTrap (n : Nat) :
+    rootedPathDefect false (List.replicate n false) = 1 := by
+  simp [rootedPathDefect,repeatedPathZero]
+
+theorem allOneExit (n : Nat) :
+    rootedPathDefect true (List.replicate n true) = 0 := by
+  simp [rootedPathDefect,repeatedPathZero]
+
+#print axioms message_attained
+#print axioms message_lower
+#print axioms rootedPathMixed
+end ForestCompletion
+
+
 end PNPFrontierResolution

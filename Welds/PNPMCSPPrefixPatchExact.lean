@@ -99,4 +99,44 @@ theorem patch_exact {N : Nat} (old want : Fin N → Bool)
   · have hz : hitCount (masks x) = 0 := by simp [hits,h]
     simpa [h] using toggle_zero (old x) (masks x) hz
 
+
+-- The standard AND/OR/NOT construction sets one point directly, without
+-- a free XOR gate. Actual code uses a conjunction of address literals,
+-- then OR for one or AND with the complemented mask for zero.
+def pointSet (old mask b : Bool) : Bool :=
+  if b then old || mask else old && !mask
+
+theorem pointSet_exact (old mask b : Bool) :
+    pointSet old mask b = (if mask then b else old) := by
+  cases old <;> cases mask <;> cases b <;> rfl
+
+theorem literalPointPatch_exact {N : Nat} (old : Fin N → Bool)
+    (k : Fin N) (b : Bool) (mask : Fin N → Bool)
+    (maskExact : ∀ x, mask x = true ↔ x = k) (x : Fin N) :
+    pointSet (old x) (mask x) b = (if x = k then b else old x) := by
+  rw [pointSet_exact]
+  by_cases e : x = k
+  · have h := (maskExact x).2 e
+    simp [e,h]
+  · have h : mask x = false := by
+      cases hm : mask x
+      · rfl
+      · exact False.elim (e ((maskExact x).1 hm))
+    simp [e,h]
+
+theorem literalPointPatch_prefix {N : Nat} (old : Fin N → Bool)
+    (k : Fin N) (b : Bool) (mask : Fin N → Bool)
+    (maskExact : ∀ x, mask x = true ↔ x = k)
+    (x : Fin N) (hx : x.val < k.val) :
+    pointSet (old x) (mask x) b = old x := by
+  rw [literalPointPatch_exact old k b mask maskExact]
+  have ne : x ≠ k := by
+    intro e
+    subst x
+    exact (Nat.lt_irrefl _) hx
+  simp [ne]
+
+#print axioms literalPointPatch_exact
+#print axioms literalPointPatch_prefix
+
 end PNPMCSPPrefixPatch

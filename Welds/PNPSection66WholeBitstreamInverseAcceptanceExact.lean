@@ -1,0 +1,6 @@
+import Welds.PNPOriginalCNFWholeBitstreamInverseExact
+
+#print axioms PNPOriginalCNFSyntax.decodeCNFFuel_encode
+#print axioms PNPOriginalCNFSyntax.cnf_source_length_pays_visits
+#print axioms PNPOriginalCNFSyntax.decodeCNF_encode
+#print axioms PNPOriginalCNFSyntax.encodeCNF_injective

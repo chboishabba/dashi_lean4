@@ -1,0 +1,961 @@
+import Mathlib
+import Welds.PNPFixedSourceGainExact
+import Welds.PNPOptimalOwnerTailGainExact
+
+/-!
+# Three terminal P0 leaves (C, H, S)
+
+DASHI endpoint integration, not a proof of P=NP or P!=NP.
+Cook 1971 doi:10.1145/800157.805047; Karp 1972
+doi:10.1007/978-1-4684-2001-2_9; Levin 1973 Math-Net.Ru:ppi914.
+Cheraghchi–Hirahara–Myrisiotis–Yoshida, STACS 2021 Thm 1,
+doi:10.4230/LIPIcs.STACS.2021.23: external magnification boundary.
+Original ordered CNF verifier and gain transport are reused.
+Agda's canonical FactorsThrough / ConsumerSufficient owner is the
+source of the factorization/non-descent statements; this file pays
+classical quantifier duals and a finite-table H carrier.
+-/
+namespace PNPTerminalConsumerLeaves
+open PNPFixedSourceGain
+
+abbrev Source := Σ n : Nat, CNF n
+abbrev Witness (F : Source) := Assignment F.1
+
+def InhabitedSource (F : Source) : Prop := ∃ w : Witness F, Sat F.2 w
+
+-- Declared variables, literal occurrences, and ordered clause delimiters
+-- are counted. This is a polynomially equivalent grade for explicit
+-- variable inventories with binary indices, not a compressed max-ID ABI.
+def grade (F : Source) : Nat :=
+  F.1 + (F.2.map (fun c => 1 + c.length)).sum
+
+def polyClock (c k m : Nat) : Nat := c * (m+1)^k
+
+/-- The parameter run is the actual bounded interpreter of ONE fixed code.
+The formal dual below holds for any run; identifying it with ordinary
+machine time, including witness verification, is a separate cost weld.
+No mathematical function is admitted to C merely because it is total. -/
+abbrev Interpreter (Code : Type) :=
+  Code → Nat → (F : Source) → Option (Witness F)
+
+def hit {Code : Type} (run : Interpreter Code)
+    (e : Code) (c k : Nat) (F : Source) : Prop :=
+  ∃ w : Witness F, run e (polyClock c k (grade F)) F = some w ∧
+    Sat F.2 w
+
+def verifiedBit {Code : Type} (run : Interpreter Code)
+    (e : Code) (c k : Nat) (F : Source) : Bool :=
+  match run e (polyClock c k (grade F)) F with
+  | none => false
+  | some w => eval F.2 w
+
+theorem verifiedBit_iff {Code : Type} (run : Interpreter Code)
+    (e : Code) (c k : Nat) (F : Source) :
+    verifiedBit run e c k F = true ↔ hit run e c k F := by
+  unfold verifiedBit hit
+  cases h : run e (polyClock c k (grade F)) F with
+  | none => simp
+  | some w => simp [eval_exact]
+
+theorem hit_sound {Code : Type} {run : Interpreter Code}
+    {e c k F} (h : hit run e c k F) : InhabitedSource F := by
+  obtain ⟨w,_,hw⟩ := h
+  exact ⟨w,hw⟩
+
+def C {Code : Type} (run : Interpreter Code) : Prop :=
+  ∃ e c k, ∀ F, InhabitedSource F → hit run e c k F
+
+def TailC {Code : Type} (run : Interpreter Code) : Prop :=
+  ∃ e c k L, ∀ F, L ≤ grade F → InhabitedSource F → hit run e c k F
+
+def S {Code : Type} (run : Interpreter Code) : Prop :=
+  ∀ e c k L, ∃ F, L ≤ grade F ∧ InhabitedSource F ∧ ¬ hit run e c k F
+
+theorem tailDual {Code : Type} (run : Interpreter Code) :
+    S run ↔ ¬ TailC run := by
+  classical
+  constructor
+  · rintro h ⟨e,c,k,L,complete⟩
+    obtain ⟨F,large,sat,miss⟩ := h e c k L
+    exact miss (complete F large sat)
+  · intro h e c k L
+    by_contra noMiss
+    apply h
+    refine ⟨e,c,k,L,?_⟩
+    intro F large sat
+    by_contra miss
+    exact noMiss ⟨F,large,sat,miss⟩
+
+theorem C_to_tail {Code : Type} {run : Interpreter Code} :
+    C run → TailC run := by
+  rintro ⟨e,c,k,complete⟩
+  exact ⟨e,c,k,0,fun F _ h => complete F h⟩
+
+/-- Finite patching is explicit, so arbitrary incomplete code families
+cannot be mistaken for a cofinal ordinary programming model. -/
+theorem constructiveDual {Code : Type} (run : Interpreter Code)
+    (patch : TailC run → C run) : C run ↔ ¬ S run := by
+  classical
+  constructor
+  · intro h s
+    exact (tailDual run).1 s (C_to_tail h)
+  · intro h
+    apply patch
+    by_contra noTail
+    exact h ((tailDual run).2 noTail)
+
+/-- Complete recovery is exactly truth of the actual verified success bit.
+The semantic predicate alone does not supply a code or runtime. -/
+theorem complete_iff_consumer {Code : Type} (run : Interpreter Code)
+    (e : Code) (c k : Nat) :
+    (∀ F, InhabitedSource F → hit run e c k F) ↔
+    ∀ F, verifiedBit run e c k F = true ↔ InhabitedSource F := by
+  constructor
+  · intro h F
+    exact ⟨fun v => hit_sound ((verifiedBit_iff run e c k F).1 v),
+      fun sat => (verifiedBit_iff run e c k F).2 (h F sat)⟩
+  · intro h F sat
+    exact (verifiedBit_iff run e c k F).1 ((h F).2 sat)
+
+/-- A verified success bit is sound. An inhabited miss collides with
+any known empty source for that bit, not necessarily for every state
+observer. This is the two-valued specialization of the Agda core. -/
+theorem missCollision {Code : Type} (run : Interpreter Code)
+    (e : Code) (c k : Nat) (F G : Source)
+    (sat : InhabitedSource F) (empty : ¬ InhabitedSource G)
+    (miss : ¬ hit run e c k F) :
+    verifiedBit run e c k F = verifiedBit run e c k G ∧
+      ¬ (InhabitedSource F ↔ InhabitedSource G) := by
+  have f0 : verifiedBit run e c k F = false := by
+    cases h : verifiedBit run e c k F
+    · rfl
+    · exact False.elim (miss ((verifiedBit_iff run e c k F).1 h))
+  have g0 : verifiedBit run e c k G = false := by
+    cases h : verifiedBit run e c k G
+    · rfl
+    · exact False.elim (empty (hit_sound ((verifiedBit_iff run e c k G).1 h)))
+  exact ⟨f0.trans g0.symm, fun h => empty (h.mp sat)⟩
+
+-- Canonical clock family uses the existing original verifier and anchor.
+-- Each U_k must have an actual paid implementation, cofinal coverage
+-- and finite patching before it is identified with standard SAT search.
+abbrev CanonicalRaw := (k n : Nat) → CNF n → Option (Assignment n)
+
+def CanonicalTail (raw : CanonicalRaw) : Prop :=
+  ∃ k L, ∀ F : Source, L ≤ grade F → InhabitedSource F →
+    score (raw k F.1) F.2 = true
+
+def CanonicalMisses (raw : CanonicalRaw) : Prop :=
+  ∀ k L, ∃ F : Source, L ≤ grade F ∧ InhabitedSource F ∧
+    score (raw k F.1) F.2 = false
+
+theorem canonicalDual (raw : CanonicalRaw) :
+    CanonicalMisses raw ↔ ¬ CanonicalTail raw := by
+  classical
+  constructor
+  · rintro h ⟨k,L,complete⟩
+    obtain ⟨F,hL,hs,hm⟩ := h k L
+    have bad := hm.symm.trans (complete F hL hs)
+    contradiction
+  · intro h k L
+    by_contra noMiss
+    apply h
+    refine ⟨k,L,?_⟩
+    intro F large sat
+    cases hbit : score (raw k F.1) F.2
+    · exact False.elim (noMiss ⟨F,large,sat,hbit⟩)
+    · rfl
+
+/-- Paid cofinality and realized canonical exits, not a new assumption
+that the canonical family succeeds. All clocks are on the original
+source and the code-to-clock implementation is independently owed. -/
+theorem canonicalTail_iff_C {Code : Type} (run : Interpreter Code)
+    (raw : CanonicalRaw) (patch : TailC run → C run)
+    (covers : ∀ e c k, ∃ j L, ∀ F : Source, L ≤ grade F →
+      hit run e c k F → score (raw j F.1) F.2 = true)
+    (realizes : ∀ j, ∃ e c k, ∀ F : Source,
+      score (raw j F.1) F.2 = true → hit run e c k F) :
+    CanonicalTail raw ↔ C run := by
+  constructor
+  · rintro ⟨j,L,h⟩
+    obtain ⟨e,c,k,paid⟩ := realizes j
+    exact patch ⟨e,c,k,L,fun F large sat => paid F (h F large sat)⟩
+  · rintro ⟨e,c,k,h⟩
+    obtain ⟨j,L,cov⟩ := covers e c k
+    exact ⟨j,L,fun F large sat => cov F large (h F sat)⟩
+
+theorem canonicalSeparation_iff_S {Code : Type} (run : Interpreter Code)
+    (raw : CanonicalRaw) (patch : TailC run → C run)
+    (covers : ∀ e c k, ∃ j L, ∀ F : Source, L ≤ grade F →
+      hit run e c k F → score (raw j F.1) F.2 = true)
+    (realizes : ∀ j, ∃ e c k, ∀ F : Source,
+      score (raw j F.1) F.2 = true → hit run e c k F) :
+    CanonicalMisses raw ↔ S run := by
+  classical
+  constructor
+  · intro h
+    apply (tailDual run).2
+    intro tail
+    exact (canonicalDual raw).1 h
+      ((canonicalTail_iff_C run raw patch covers realizes).2 (patch tail))
+  · intro h
+    apply (canonicalDual raw).2
+    intro tail
+    exact (tailDual run).1 h (C_to_tail
+      ((canonicalTail_iff_C run raw patch covers realizes).1 tail))
+
+def CanonicalGains (raw : CanonicalRaw) : Prop :=
+  ∀ k L, ∃ (F : Source) (l : Literal F.1),
+    L ≤ grade F ∧ score (raw k F.1) F.2 = false ∧
+      score (raw k F.1) (F.2 ++ [[l]]) = true
+
+theorem grade_append (n : Nat) (F P : CNF n) :
+    grade ⟨n,F⟩ ≤ grade ⟨n,F ++ P⟩ := by
+  simp only [grade,List.map_append,List.sum_append]
+  omega
+
+private theorem enoughFuel (n : Nat) : n ≤ 2^n := by
+  induction n with
+  | zero => decide
+  | succ n ih =>
+    have pos : 0 < (2:Nat)^n := by positivity
+    rw [pow_succ]
+    omega
+
+/-- All-code gain totality is NOT asserted. This is the exact
+anchored canonical gain receiver, reusing PNPTailGain.tailMissGain. -/
+theorem canonicalGain_iff_miss (raw : CanonicalRaw) :
+    CanonicalGains raw ↔ CanonicalMisses raw := by
+  constructor
+  · intro h k L
+    obtain ⟨F,l,large,miss,child⟩ := h k L
+    refine ⟨F,large,?_,miss⟩
+    cases hr : PNPFixedSourceGain.run (raw k F.1) (F.2 ++ [[l]]) with
+    | none => simp [score,hr] at child
+    | some w =>
+      have valid := run_sound (raw k F.1) (F.2 ++ [[l]]) w hr
+      exact ⟨w,fun c hc => valid c (List.mem_append.mpr (Or.inl hc))⟩
+  · intro h k L
+    obtain ⟨⟨n,F⟩,large,⟨w,valid⟩,miss⟩ := h k L
+    have hn : 0 < n := by
+      by_contra hz
+      have eq : n = 0 := by omega
+      have good := fullPrefixScore (raw k n) F w valid
+      have he : prefix F w n = F := by simp [prefix,eq]
+      rw [he] at good
+      rw [miss] at good
+      contradiction
+    obtain ⟨G,l,hG,hmiss,hhit⟩ := PNPTailGain.tailMissGain
+      (fun G : CNF n => grade ⟨n,G⟩) (grade_append n)
+      (raw k n) F w valid hn n L (enoughFuel n) large miss
+    exact ⟨⟨n,G⟩,l,hG,hmiss,hhit⟩
+
+-- H is a distinct model, not a SAT search callback.
+namespace MCSP
+
+structure Gate where
+  left : Nat
+  right : Nat
+  op : Fin 16
+
+structure Circuit where
+  gates : List Gate
+  output : Nat
+
+def legalGates : Nat → List Gate → Bool
+  | _, [] => true
+  | wires, g :: rest =>
+    decide (g.left < wires ∧ g.right < wires) && legalGates (wires+1) rest
+
+def legal (n : Nat) (c : Circuit) : Bool :=
+  legalGates (n+2) c.gates && decide (c.output < n+2+c.gates.length)
+
+def evalWith (initial : List Bool) (c : Circuit) : Bool :=
+  let values := c.gates.foldl (fun vs g =>
+    let i := (if vs[g.left]?.getD false then 2 else 0) +
+      (if vs[g.right]?.getD false then 1 else 0)
+    vs ++ [Nat.testBit g.op.val i]) initial
+  values[c.output]?.getD false
+
+def evalCircuit (n : Nat) (c : Circuit) (address : Nat) : Bool :=
+  evalWith ([false,true] ++ (List.range n).map (Nat.testBit address)) c
+
+abbrev Table (n : Nat) := Fin (2^n) → Bool
+
+def LowB2 (n s : Nat) (x : Table n) : Prop :=
+  ∃ c : Circuit, legal n c = true ∧ c.gates.length ≤ s ∧
+    ∀ i : Fin (2^n), evalCircuit n c i.val = x i
+
+-- Published CHMY §2.1 uses AND/OR/NOT, not the free-constant B2
+-- experimental language. Retain separate exact gate budgets.
+-- 8 = AND, 14 = OR, 3 = NOT of the first wire (unary).
+def standardGate (g : Gate) : Bool :=
+  decide (g.op.val = 8 ∨ g.op.val = 14 ∨
+    (g.op.val = 3 ∧ g.left = g.right))
+
+def legalStandard (n : Nat) (c : Circuit) : Bool :=
+  legalGates n c.gates && c.gates.all standardGate &&
+    decide (c.output < n+c.gates.length)
+
+def evalStandard (n : Nat) (c : Circuit) (address : Nat) : Bool :=
+  evalWith ((List.range n).map (Nat.testBit address)) c
+
+-- Explicit fan-in-two convention, no free constants. For n>=1,
+-- constants are constructible with paid gates. Exact source-basis
+-- and machine-ABI correspondence remains an external transport.
+def Low (n s : Nat) (x : Table n) : Prop :=
+  ∃ c : Circuit, legalStandard n c = true ∧ c.gates.length ≤ s ∧
+    ∀ i : Fin (2^n), evalStandard n c i.val = x i
+
+inductive Move where
+  | left | stay | right
+
+/-- Ordinary one-way read-only input / two-way local work-head model.
+Finite control and work alphabet, no local query oracle. Unlike the
+clamped Section65 regression, head addresses here are integers.
+The currently scanned input symbol can be observed while the input
+head stays; advance is part of the finite transition. -/
+structure Machine where
+  extraStates : Nat
+  extraSymbols : Nat
+  delta : Fin (extraStates+1) → Fin (extraSymbols+3) → Fin 3 →
+    Sum Bool (Fin (extraStates+1)) × Fin (extraSymbols+3) × Move × Bool
+
+structure Config (M : Machine) where
+  state : Sum Bool (Fin (M.extraStates+1))
+  head : Int
+  cursor : Nat
+  tape : Int → Fin (M.extraSymbols+3)
+
+def initial (M : Machine) : Config M :=
+  ⟨Sum.inr 0,0,0,fun _ => ⟨2,by omega⟩⟩
+
+def inputAt {n : Nat} (x : Table n) (p : Nat) : Fin 3 :=
+  if h : p < 2^n then if x ⟨p,h⟩ then 1 else 0 else 2
+
+def advance {n : Nat} (M : Machine) (x : Table n)
+    (c : Config M) (q : Fin (M.extraStates+1)) : Config M :=
+  let input := inputAt x c.cursor
+  let (state,write,move,consume) := M.delta q (c.tape c.head) input
+  let head := match move with
+    | .left => c.head - 1
+    | .stay => c.head
+    | .right => c.head + 1
+  ⟨state,head,
+    if consume && decide (c.cursor < 2^n) then c.cursor+1 else c.cursor,
+    fun p => if p = c.head then write else c.tape p⟩
+
+-- Fuel counts original transitions; it does NOT count Lean evaluation.
+-- Timeout is none, including a live state exactly at the cap.
+def runFrom {n : Nat} (M : Machine) (x : Table n) :
+    Nat → Config M → Option Bool
+  | 0, c => match c.state with
+    | .inl b => some b
+    | .inr _ => none
+  | t+1, c => match c.state with
+    | .inl b => some b
+    | .inr q => runFrom M x t (advance M x c q)
+
+def run {n : Nat} (M : Machine) (t : Nat) (x : Table n) : Option Bool :=
+  runFrom M x t (initial M)
+
+-- Real exponents avoid assuming the unknown magnification threshold
+-- rational or treating a larger threshold as logically interchangeable.
+noncomputable def threshold (mu : ℝ) (n : Nat) : Nat :=
+  Nat.floor (Real.rpow 2 (mu * (n : ℝ)))
+
+noncomputable def nearClock (c n : Nat) : Nat :=
+  Nat.floor ((c : ℝ) * Real.rpow ((2^n : Nat) : ℝ) ((101 : ℝ)/100))
+
+def Failure (mu : ℝ) (M : Machine) (c n : Nat) (x : Table n) : Prop :=
+  match run M (nearClock c n) x with
+  | none => True
+  | some false => Low n (threshold mu n) x
+  | some true => ¬ Low n (threshold mu n) x
+
+def CorrectTail (mu : ℝ) (M : Machine) (c L : Nat) : Prop :=
+  ∀ n, L ≤ n → ∀ x : Table n, ¬ Failure mu M c n x
+
+def HAt (mu : ℝ) : Prop :=
+  ∀ (M : Machine) (c : Nat), 0 < c →
+    ∀ L, ∃ n, L ≤ n ∧ ∃ x : Table n, Failure mu M c n x
+
+-- Do not require HAt for all positive exponents: large thresholds
+-- eventually make the entire truth-table language low. Only a
+-- sufficiently small positive neighbourhood is a viable target.
+def H : Prop :=
+  ∃ delta : ℝ, 0 < delta ∧
+    ∀ mu : ℝ, 0 < mu → mu ≤ delta → HAt mu
+
+theorem hittingDual (mu : ℝ) :
+    HAt mu ↔ ¬ (∃ (M : Machine) (c L : Nat),
+      0 < c ∧ CorrectTail mu M c L) := by
+  classical
+  constructor
+  · rintro h ⟨M,c,L,hc,correct⟩
+    obtain ⟨n,large,x,fail⟩ := h M c hc L
+    exact correct n large x fail
+  · intro h M c hc L
+    by_contra noFail
+    apply h
+    refine ⟨M,c,L,hc,?_⟩
+    intro n large x fail
+    exact noFail ⟨n,large,x,fail⟩
+
+-- CHMY Thm1 is not silently turned into an axiom or an implementation.
+-- The actual model/basis and finite-exception transport must be supplied.
+theorem H_to_S {Code : Type} (recover : Interpreter Code)
+    (patch : TailC recover → C recover)
+    (magnificationContrapositive : C recover → ∀ delta : ℝ, 0 < delta →
+      ∃ mu : ℝ, 0 < mu ∧ mu ≤ delta ∧
+        ∃ (M : Machine) (c L : Nat), 0 < c ∧ CorrectTail mu M c L) :
+    H → S recover := by
+  rintro ⟨delta,hdelta,h⟩
+  apply (tailDual recover).2
+  intro tail
+  obtain ⟨mu,hmu,small,M,c,L,hc,correct⟩ :=
+    magnificationContrapositive (patch tail) delta hdelta
+  exact (hittingDual mu).mp (h mu hmu small) ⟨M,c,L,hc,correct⟩
+
+/-- Alternative: a single exponent known to have the published upper
+transfer suffices. No assertion that an arbitrary exponent has it. -/
+theorem calibratedH_to_S {Code : Type} (recover : Interpreter Code)
+    (patch : TailC recover → C recover) (mu : ℝ)
+    (upper : C recover → ∃ (M : Machine) (c L : Nat),
+      0 < c ∧ CorrectTail mu M c L) :
+    HAt mu → S recover := by
+  intro h
+  apply (tailDual recover).2
+  intro tail
+  exact (hittingDual mu).mp h (upper (patch tail))
+
+/-! Direct finite H failure production on the SAME terminal carrier.
+No lower bound is inferred from finite exhaustion. Classical circuit
+enumeration is independent of the candidate's actual transition clock.
+Reuse Low, run, Failure; no B2 language substitution. -/
+
+def gatesAt (w : Nat) : List Gate :=
+  (List.finRange w).flatMap fun a =>
+    (List.finRange w).flatMap fun b =>
+      (List.finRange 16).map fun op => ⟨a.val,b.val,op⟩
+
+theorem gateAt_complete (w : Nat) (g : Gate)
+    (ha : g.left < w) (hb : g.right < w) : g ∈ gatesAt w := by
+  rcases g with ⟨a,b,op⟩
+  unfold gatesAt
+  apply List.mem_flatMap.mpr
+  refine ⟨⟨a,ha⟩,by simp,?_⟩
+  apply List.mem_flatMap.mpr
+  refine ⟨⟨b,hb⟩,by simp,?_⟩
+  exact List.mem_map.mpr ⟨op,by simp,rfl⟩
+
+def gateLists : Nat → Nat → List (List Gate)
+  | _, 0 => [[]]
+  | w, k+1 => (gatesAt w).flatMap fun g =>
+      (gateLists (w+1) k).map (fun gs => g::gs)
+
+theorem gateLists_complete (w : Nat) (gs : List Gate)
+    (h : legalGates w gs = true) :
+    gs ∈ gateLists w gs.length := by
+  induction gs generalizing w with
+  | nil => simp [gateLists]
+  | cons g gs ih =>
+    have hh : (g.left < w ∧ g.right < w) ∧
+        legalGates (w+1) gs = true := by
+      simpa [legalGates] using h
+    simp only [List.length_cons,gateLists]
+    exact List.mem_flatMap.mpr
+      ⟨g,gateAt_complete w g hh.1.1 hh.1.2,
+        List.mem_map.mpr ⟨gs,ih (w+1) hh.2,rfl⟩⟩
+
+def circuitInventory (n s : Nat) : List Circuit :=
+  (List.range (s+1)).flatMap fun k =>
+    (gateLists n k).flatMap fun gs =>
+      (List.range (n+k)).map fun out => ⟨gs,out⟩
+
+theorem inventory_complete (n s : Nat) (c : Circuit)
+    (hl : legalStandard n c = true) (hs : c.gates.length ≤ s) :
+    c ∈ circuitInventory n s := by
+  have h : legalGates n c.gates = true ∧
+      c.gates.all standardGate = true ∧
+      c.output < n+c.gates.length := by
+    simpa [legalStandard,Bool.and_eq_true,and_assoc] using hl
+  rcases c with ⟨gs,out⟩
+  unfold circuitInventory
+  apply List.mem_flatMap.mpr
+  refine ⟨gs.length,List.mem_range.mpr (by omega),?_⟩
+  exact List.mem_flatMap.mpr ⟨gs,gateLists_complete n gs h.1,
+    List.mem_map.mpr ⟨out,List.mem_range.mpr h.2.2,rfl⟩⟩
+
+def lowCheck (n s : Nat) (x : Table n) : Bool :=
+  (circuitInventory n s).any fun c =>
+    legalStandard n c && decide (c.gates.length ≤ s) &&
+      (List.finRange (2^n)).all (fun i =>
+        decide (evalStandard n c i.val = x i))
+
+theorem lowCheck_exact (n s : Nat) (x : Table n) :
+    lowCheck n s x = true ↔ Low n s x := by
+  simp only [lowCheck,List.any_eq_true,Bool.and_eq_true,
+    decide_eq_true_eq,List.all_eq_true,Low,and_assoc]
+  constructor
+  · rintro ⟨c,_,hl,hs,he⟩
+    exact ⟨c,hl,hs,fun i => he i (by simp)⟩
+  · rintro ⟨c,hl,hs,he⟩
+    exact ⟨c,inventory_complete n s c hl hs,hl,hs,
+      fun i _ => he i⟩
+
+-- Explicit finite input inventory without assuming a noncomputable
+-- enumeration of arbitrary functions. Both Boolean extensions occur.
+def boolTables : (k : Nat) → List (Fin k → Bool)
+  | 0 => [Fin.elim0]
+  | k+1 => (boolTables k).flatMap fun f =>
+      [Fin.cons false f,Fin.cons true f]
+
+theorem boolTables_complete (k : Nat) (x : Fin k → Bool) :
+    x ∈ boolTables k := by
+  induction k with
+  | zero =>
+    have h : x = Fin.elim0 := by
+      funext i
+      exact Fin.elim0 i
+    simp [boolTables,h]
+  | succ k ih =>
+    let tail : Fin k → Bool := fun i => x i.succ
+    have h : Fin.cons (x 0) tail = x := by
+      funext i
+      refine Fin.cases ?_ (fun j => ?_) i <;> simp [tail]
+    simp only [boolTables]
+    apply List.mem_flatMap.mpr
+    refine ⟨tail,ih tail,?_⟩
+    cases hx : x 0
+    · exact List.mem_cons.mpr (Or.inl (by simpa [hx] using h.symm))
+    · exact List.mem_cons.mpr (Or.inr (List.mem_cons.mpr
+        (Or.inl (by simpa [hx] using h.symm))))
+
+-- Actual original-machine failure at an exact integer gate cap and
+-- transition cap. Threshold/clock conversion is not a simulation.
+def failureCheck (M : Machine) (n s t : Nat) (x : Table n) : Bool :=
+  match run M t x with
+  | none => true
+  | some false => lowCheck n s x
+  | some true => !(lowCheck n s x)
+
+theorem failureCheck_exact (mu : ℝ) (M : Machine) (c n : Nat)
+    (x : Table n) :
+    failureCheck M n (threshold mu n) (nearClock c n) x = true ↔
+      Failure mu M c n x := by
+  unfold failureCheck Failure
+  cases h : run M (nearClock c n) x with
+  | none => simp
+  | some b =>
+    cases b
+    · exact lowCheck_exact n (threshold mu n) x
+    · cases hl : lowCheck n (threshold mu n) x
+      · have hn : ¬ Low n (threshold mu n) x := fun hp => by
+          have ht := (lowCheck_exact n (threshold mu n) x).2 hp
+          rw [hl] at ht
+          contradiction
+        simp [hn]
+      · have hp := (lowCheck_exact n (threshold mu n) x).1 hl
+        simp [hp]
+
+-- Search directly for an original failure. This returns a table,
+-- not an observer collision or a surrogate decision problem.
+def findFailureAt (M : Machine) (n s t : Nat) : Option (Table n) :=
+  (boolTables (2^n)).find? (failureCheck M n s t)
+
+theorem findFailureAt_sound (mu : ℝ) (M : Machine) (c n : Nat)
+    (x : Table n)
+    (h : findFailureAt M n (threshold mu n) (nearClock c n) = some x) :
+    Failure mu M c n x := by
+  apply (failureCheck_exact mu M c n x).1
+  unfold findFailureAt at h
+  exact List.find?_some h
+
+theorem findFailureAt_exhausted (mu : ℝ) (M : Machine) (c n : Nat)
+    (h : findFailureAt M n (threshold mu n) (nearClock c n) = none) :
+    ∀ x : Table n, ¬ Failure mu M c n x := by
+  intro x bad
+  have hb := (failureCheck_exact mu M c n x).2 bad
+  unfold findFailureAt at h
+  have no := List.find?_eq_none.mp h x (boolTables_complete (2^n) x)
+  simp [hb] at no
+
+-- Direct pointwise HAt producer when an actual finite search succeeds.
+-- The missing universal theorem is a successful n>=L for EVERY M,c,L.
+theorem foundFailureInhabitsHAtInstance (mu : ℝ) (M : Machine)
+    (c n L : Nat) (large : L ≤ n) (x : Table n)
+    (found : findFailureAt M n (threshold mu n) (nearClock c n) = some x) :
+    ∃ m, L ≤ m ∧ ∃ y : Table m, Failure mu M c m y :=
+  ⟨n,large,x,findFailureAt_sound mu M c n x found⟩
+
+
+/-! Section27: direct online splice on this exact Machine. Timed
+crossing labels synchronize controls on a side change; the currently
+scanned symbol must agree even if the input cursor does not consume.
+No assumption about work-tape representation or a copied input. -/
+
+def tick {n : Nat} (M : Machine) (x : Table n) (c : Config M) : Config M :=
+  match c.state with
+  | .inl _ => c
+  | .inr q => advance M x c q
+
+structure ControlEq {M : Machine} (a b : Config M) : Prop where
+  state : a.state = b.state
+  head : a.head = b.head
+  cursor : a.cursor = b.cursor
+
+theorem ControlEq.symm {M : Machine} {a b : Config M}
+    (h : ControlEq a b) : ControlEq b a :=
+  ⟨h.state.symm,h.head.symm,h.cursor.symm⟩
+
+theorem ControlEq.trans {M : Machine} {a b c : Config M}
+    (h : ControlEq a b) (k : ControlEq b c) : ControlEq a c :=
+  ⟨h.state.trans k.state,h.head.trans k.head,h.cursor.trans k.cursor⟩
+
+theorem tick_agree {n : Nat} (M : Machine) (x y : Table n)
+    (a b : Config M) (hc : ControlEq a b)
+    (hm : a.tape a.head = b.tape b.head)
+    (hi : ∀ q, a.state = Sum.inr q → inputAt x a.cursor = inputAt y b.cursor) :
+    ControlEq (tick M x a) (tick M y b) ∧
+      ∀ p, a.tape p = b.tape p →
+        (tick M x a).tape p = (tick M y b).tape p := by
+  cases hs : a.state with
+  | inl v =>
+    have ht : b.state = Sum.inl v := hc.state.symm.trans hs
+    simp only [tick,hs,ht]
+    exact ⟨hc,fun _ h => h⟩
+  | inr q =>
+    have ht : b.state = Sum.inr q := hc.state.symm.trans hs
+    simp only [tick,hs,ht]
+    unfold advance
+    rw [hm,hi q hs]
+    rcases hd : M.delta q (b.tape b.head) (inputAt y b.cursor) with ⟨st,w,mv,k⟩
+    simp only [hd]
+    constructor
+    · exact ⟨rfl,by rw [hc.head],by rw [hc.cursor]⟩
+    · intro p hp
+      simp [hc.head,hp]
+
+theorem tick_tape_off {n : Nat} (M : Machine) (x : Table n)
+    (a : Config M) (p : Int) (h : p ≠ a.head) :
+    (tick M x a).tape p = a.tape p := by
+  cases hs : a.state with
+  | inl v => simp [tick,hs]
+  | inr q =>
+    simp only [tick,hs]
+    unfold advance
+    rcases hd : M.delta q (a.tape a.head) (inputAt x a.cursor) with ⟨st,w,mv,k⟩
+    simp [hd,h]
+
+structure CutMatch {M : Machine} (b : Int) (z x y : Config M) : Prop where
+  leftTape : ∀ p, p ≤ b → z.tape p = x.tape p
+  rightTape : ∀ p, b < p → z.tape p = y.tape p
+  leftControl : x.head ≤ b → ControlEq z x
+  rightControl : b < x.head → ControlEq z y
+
+-- Both actual donors occupy the same side. A crossing synchronizes
+-- the next controls, not the entire work tape. The hybrid preserves
+-- both work-tape restrictions and the control of the currently active
+-- donor. No restrictions on the computation within either side.
+theorem splice_step {n : Nat} (M : Machine) (X Y Z : Table n)
+    (b : Int) (z x y : Config M)
+    (sync : x.head ≤ b ↔ y.head ≤ b)
+    (cross : ((x.head ≤ b ∧ b < (tick M X x).head) ∨
+        (b < x.head ∧ (tick M X x).head ≤ b)) →
+      ControlEq (tick M X x) (tick M Y y))
+    (readL : x.head ≤ b → ∀ q, x.state = Sum.inr q → inputAt Z x.cursor = inputAt X x.cursor)
+    (readR : b < x.head → ∀ q, y.state = Sum.inr q → inputAt Z y.cursor = inputAt Y y.cursor)
+    (h : CutMatch b z x y) :
+    CutMatch b (tick M Z z) (tick M X x) (tick M Y y) := by
+  by_cases hl : x.head ≤ b
+  · have hy := sync.mp hl
+    have hc := h.leftControl hl
+    have hm : z.tape z.head = x.tape x.head := by
+      rw [hc.head]
+      exact h.leftTape x.head hl
+    have hi : ∀ q, z.state = Sum.inr q → inputAt Z z.cursor = inputAt X x.cursor := by
+      intro q hq
+      rw [hc.cursor]
+      exact readL hl q (hc.state.symm.trans hq)
+    obtain ⟨step,mem⟩ := tick_agree M Z X z x hc hm hi
+    refine ⟨?_,?_,?_,?_⟩
+    · intro p hp
+      exact mem p (h.leftTape p hp)
+    · intro p hp
+      have hz : p ≠ z.head := by
+        rw [hc.head]
+        omega
+      have hpy : p ≠ y.head := by omega
+      rw [tick_tape_off M Z z p hz,tick_tape_off M Y y p hpy]
+      exact h.rightTape p hp
+    · intro _
+      exact step
+    · intro hnew
+      exact step.trans (cross (Or.inl ⟨hl,hnew⟩))
+  · have hr : b < x.head := lt_of_not_ge hl
+    have hy : b < y.head := lt_of_not_ge (fun hh => hl (sync.mpr hh))
+    have hc := h.rightControl hr
+    have hm : z.tape z.head = y.tape y.head := by
+      rw [hc.head]
+      exact h.rightTape y.head hy
+    have hi : ∀ q, z.state = Sum.inr q → inputAt Z z.cursor = inputAt Y y.cursor := by
+      intro q hq
+      rw [hc.cursor]
+      exact readR hr q (hc.state.symm.trans hq)
+    obtain ⟨step,mem⟩ := tick_agree M Z Y z y hc hm hi
+    refine ⟨?_,?_,?_,?_⟩
+    · intro p hp
+      have hz : p ≠ z.head := by
+        rw [hc.head]
+        omega
+      have hpx : p ≠ x.head := by omega
+      rw [tick_tape_off M Z z p hz,tick_tape_off M X x p hpx]
+      exact h.leftTape p hp
+    · intro p hp
+      exact mem p (h.rightTape p hp)
+    · intro hnew
+      exact step.trans (cross (Or.inr ⟨hr,hnew⟩)).symm
+    · intro _
+      exact step
+
+-- Freeze halts only for trace indexing; original runFrom is preserved.
+def replay {n : Nat} (M : Machine) (x : Table n) : Nat → Config M → Config M
+  | 0,c => c
+  | t+1,c => tick M x (replay M x t c)
+
+def outcome {M : Machine} (c : Config M) : Option Bool :=
+  match c.state with
+  | .inl b => some b
+  | .inr _ => none
+
+theorem replay_succ_start {n : Nat} (M : Machine) (x : Table n)
+    (t : Nat) (c : Config M) :
+    replay M x (t+1) c = replay M x t (tick M x c) := by
+  induction t generalizing c with
+  | zero => rfl
+  | succ t ih =>
+    change tick M x (replay M x (t+1) c) =
+      tick M x (replay M x t (tick M x c))
+    exact congrArg (tick M x) (ih c)
+
+theorem runFrom_tick {n : Nat} (M : Machine) (x : Table n)
+    (t : Nat) (c : Config M) :
+    runFrom M x (t+1) c = runFrom M x t (tick M x c) := by
+  cases hs : c.state with
+  | inl b => cases t <;> simp [runFrom,tick,hs]
+  | inr q => simp [runFrom,tick,hs]
+
+theorem runFrom_replay {n : Nat} (M : Machine) (x : Table n)
+    (t : Nat) (c : Config M) :
+    runFrom M x t c = outcome (replay M x t c) := by
+  induction t generalizing c with
+  | zero => rfl
+  | succ t ih =>
+    rw [runFrom_tick,ih,← replay_succ_start]
+
+def traceAt {n : Nat} (M : Machine) (x : Table n) (t : Nat) : Config M :=
+  replay M x t (initial M)
+
+-- These are the explicit consequences required of matching timed
+-- crossing receipts. Input agreement is a genuine consistency guard,
+-- especially for cursor-stay transitions. No universal receipt collision
+-- or low-to-high source family is asserted here.
+theorem online_splice_accept {n : Nat} (M : Machine) (X Y Z : Table n)
+    (b : Int) (T : Nat)
+    (sync : ∀ t, t ≤ T →
+      (traceAt M X t).head ≤ b ↔ (traceAt M Y t).head ≤ b)
+    (cross : ∀ t, t < T →
+      (((traceAt M X t).head ≤ b ∧ b < (traceAt M X (t+1)).head) ∨
+        (b < (traceAt M X t).head ∧ (traceAt M X (t+1)).head ≤ b)) →
+      ControlEq (traceAt M X (t+1)) (traceAt M Y (t+1)))
+    (readL : ∀ t, t < T → (traceAt M X t).head ≤ b →
+      ∀ q, (traceAt M X t).state = Sum.inr q → inputAt Z (traceAt M X t).cursor = inputAt X (traceAt M X t).cursor)
+    (readR : ∀ t, t < T → b < (traceAt M X t).head →
+      ∀ q, (traceAt M Y t).state = Sum.inr q → inputAt Z (traceAt M Y t).cursor = inputAt Y (traceAt M Y t).cursor)
+    (hx : run M T X = some true) (hy : run M T Y = some true) :
+    run M T Z = some true := by
+  have inv : ∀ t, t ≤ T →
+      CutMatch b (traceAt M Z t) (traceAt M X t) (traceAt M Y t) := by
+    intro t
+    induction t with
+    | zero =>
+      intro _
+      exact ⟨fun _ _ => rfl,fun _ _ => rfl,
+        fun _ => ⟨rfl,rfl,rfl⟩,fun _ => ⟨rfl,rfl,rfl⟩⟩
+    | succ t ih =>
+      intro ht
+      exact splice_step M X Y Z b _ _ _ (sync t (by omega))
+        (cross t (by omega)) (readL t (by omega)) (readR t (by omega))
+        (ih (by omega))
+  have hfin := inv T le_rfl
+  rw [run,runFrom_replay] at hx hy ⊢
+  change outcome (traceAt M X T) = some true at hx
+  change outcome (traceAt M Y T) = some true at hy
+  change outcome (traceAt M Z T) = some true
+  by_cases hl : (traceAt M X T).head ≤ b
+  · unfold outcome at hx ⊢
+    rw [(hfin.leftControl hl).state]
+    exact hx
+  · unfold outcome at hy ⊢
+    rw [(hfin.rightControl (lt_of_not_ge hl)).state]
+    exact hy
+
+theorem acceptsHigh_failure (mu : ℝ) (M : Machine) (c n : Nat)
+    (z : Table n) (h : run M (nearClock c n) z = some true)
+    (high : ¬ Low n (threshold mu n) z) : Failure mu M c n z := by
+  simp [Failure,h,high]
+
+#print axioms online_splice_accept
+#print axioms acceptsHigh_failure
+
+
+/-! Section29: input-midpoint configuration collision on the literal
+online Machine. Equal arrival times are unnecessary: splice the
+earlier prefix to the later donor's suffix. This is a space /
+one-way communication lower-bound receiver, not a time lower bound. -/
+
+theorem inputAt_agreeBelow {n : Nat} (X Z : Table n) (k p : Nat)
+    (agree : ∀ i : Fin (2^n), i.val < k → Z i = X i)
+    (hp : p < k) : inputAt Z p = inputAt X p := by
+  by_cases h : p < 2^n
+  · simp only [inputAt,dif_pos h,agree ⟨p,h⟩ hp]
+  · simp [inputAt,h]
+
+theorem inputAt_agreeAbove {n : Nat} (Y Z : Table n) (k p : Nat)
+    (agree : ∀ i : Fin (2^n), k ≤ i.val → Z i = Y i)
+    (hp : k ≤ p) : inputAt Z p = inputAt Y p := by
+  by_cases h : p < 2^n
+  · simp only [inputAt,dif_pos h,agree ⟨p,h⟩ hp]
+  · simp [inputAt,h]
+
+theorem tick_input_eq {n : Nat} (M : Machine) (X Z : Table n)
+    (c : Config M) (h : inputAt Z c.cursor = inputAt X c.cursor) :
+    tick M Z c = tick M X c := by
+  cases hs : c.state with
+  | inl v => simp [tick,hs]
+  | inr q => simp [tick,hs,advance,h]
+
+theorem tick_cursor_ge {n : Nat} (M : Machine) (X : Table n)
+    (c : Config M) : c.cursor ≤ (tick M X c).cursor := by
+  cases hs : c.state with
+  | inl v => simp [tick,hs]
+  | inr q =>
+    simp only [tick,hs]
+    unfold advance
+    rcases hd : M.delta q (c.tape c.head) (inputAt X c.cursor) with ⟨st,w,mv,k⟩
+    simp only [hd]
+    split <;> omega
+
+theorem replay_prefix_agree {n : Nat} (M : Machine) (X Z : Table n)
+    (k t : Nat) (c : Config M)
+    (agree : ∀ i : Fin (2^n), i.val < k → Z i = X i)
+    (before : ∀ j, j < t → (replay M X j c).cursor < k) :
+    replay M Z t c = replay M X t c := by
+  induction t with
+  | zero => rfl
+  | succ t ih =>
+    have he := ih (fun j hj => before j (by omega))
+    change tick M Z (replay M Z t c) = tick M X (replay M X t c)
+    rw [he]
+    exact tick_input_eq M X Z _ (inputAt_agreeBelow X Z k _ agree
+      (before t (by omega)))
+
+theorem runFrom_suffix_agree {n : Nat} (M : Machine) (Y Z : Table n)
+    (k t : Nat) (c : Config M)
+    (agree : ∀ i : Fin (2^n), k ≤ i.val → Z i = Y i)
+    (after : k ≤ c.cursor) :
+    runFrom M Z t c = runFrom M Y t c := by
+  induction t generalizing c with
+  | zero => rfl
+  | succ t ih =>
+    simp only [runFrom_tick]
+    rw [tick_input_eq M Y Z c (inputAt_agreeAbove Y Z k _ agree after)]
+    exact ih _ (after.trans (tick_cursor_ge M Y c))
+
+theorem runFrom_add {n : Nat} (M : Machine) (X : Table n)
+    (a b : Nat) (c : Config M) :
+    runFrom M X (a+b) c = runFrom M X b (replay M X a c) := by
+  induction a generalizing c with
+  | zero => simp [replay]
+  | succ a ih =>
+    rw [Nat.succ_add,runFrom_tick,ih,← replay_succ_start]
+
+theorem runFrom_extend {n : Nat} (M : Machine) (X : Table n)
+    (a b : Nat) (c : Config M) (v : Bool)
+    (h : runFrom M X a c = some v) :
+    runFrom M X (a+b) c = some v := by
+  rw [runFrom_add]
+  have ho : outcome (replay M X a c) = some v := by
+    rwa [runFrom_replay] at h
+  cases hs : (replay M X a c).state with
+  | inl w =>
+    have hw : w = v := by simpa [outcome,hs] using ho
+    subst w
+    cases b <;> simp [runFrom,hs]
+  | inr q => simp [outcome,hs] at ho
+
+theorem early_prefix_accept {n : Nat} (M : Machine) (X Z : Table n)
+    (k T : Nat)
+    (agree : ∀ i : Fin (2^n), i.val < k → Z i = X i)
+    (before : ∀ j, j < T → (traceAt M X j).cursor < k)
+    (hx : run M T X = some true) : run M T Z = some true := by
+  have he : traceAt M Z T = traceAt M X T :=
+    replay_prefix_agree M X Z k T (initial M) agree before
+  rw [run,runFrom_replay] at hx ⊢
+  change outcome (traceAt M Z T) = some true
+  rw [he]
+  exact hx
+
+theorem midpoint_collision_accept {n : Nat} (M : Machine)
+    (X Y Z : Table n) (k a b T : Nat)
+    (ha : a ≤ b) (hb : b ≤ T)
+    (left : ∀ i : Fin (2^n), i.val < k → Z i = X i)
+    (right : ∀ i : Fin (2^n), k ≤ i.val → Z i = Y i)
+    (before : ∀ j, j < a → (traceAt M X j).cursor < k)
+    (after : k ≤ (traceAt M Y b).cursor)
+    (collision : traceAt M X a = traceAt M Y b)
+    (hy : run M T Y = some true) : run M T Z = some true := by
+  have hp : traceAt M Z a = traceAt M X a :=
+    replay_prefix_agree M X Z k a (initial M) left before
+  have hs : runFrom M Y (T-b) (traceAt M Y b) = some true := by
+    have h := runFrom_add M Y b (T-b) (initial M)
+    rw [Nat.add_sub_of_le hb] at h
+    exact h.symm.trans hy
+  have hz : run M (a+(T-b)) Z = some true := by
+    unfold run
+    rw [runFrom_add]
+    change runFrom M Z (T-b) (traceAt M Z a) = some true
+    rw [hp,collision,runFrom_suffix_agree M Y Z k (T-b) _ right after]
+    exact hs
+  have hle : a+(T-b) ≤ T := by omega
+  have he := runFrom_extend M Z (a+(T-b)) (T-(a+(T-b)))
+    (initial M) true hz
+  simpa [run,Nat.add_sub_of_le hle] using he
+
+theorem midpoint_collision_failure {n : Nat} (mu : ℝ)
+    (M : Machine) (X Y Z : Table n) (c k a b : Nat)
+    (ha : a ≤ b) (hb : b ≤ nearClock c n)
+    (left : ∀ i : Fin (2^n), i.val < k → Z i = X i)
+    (right : ∀ i : Fin (2^n), k ≤ i.val → Z i = Y i)
+    (before : ∀ j, j < a → (traceAt M X j).cursor < k)
+    (after : k ≤ (traceAt M Y b).cursor)
+    (collision : traceAt M X a = traceAt M Y b)
+    (hy : run M (nearClock c n) Y = some true)
+    (high : ¬ Low n (threshold mu n) Z) : Failure mu M c n Z :=
+  acceptsHigh_failure mu M c n Z
+    (midpoint_collision_accept M X Y Z k a b (nearClock c n)
+      ha hb left right before after collision hy) high
+
+#print axioms early_prefix_accept
+#print axioms midpoint_collision_accept
+#print axioms midpoint_collision_failure
+
+end MCSP
+
+#print axioms tailDual
+#print axioms constructiveDual
+#print axioms canonicalDual
+#print axioms MCSP.hittingDual
+#print axioms MCSP.H_to_S
+end PNPTerminalConsumerLeaves

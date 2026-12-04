@@ -141,14 +141,10 @@ theorem partialSelectorActivePair (a b c : Option Bool)
     (touched : a ≠ none ∨ b ≠ none ∨ c ≠ none)
     (ab : pairGood a b) (ac : pairGood a c) (bc : pairGood b c) :
     pairActive a b ∨ pairActive a c ∨ pairActive b c := by
-  cases a with
-  | none =>
-    cases b with
-    | none => cases c <;> simp_all [pairGood,pairActive]
-    | some b => cases b <;> cases c <;> simp_all [pairGood,pairActive]
-  | some a =>
-    cases a <;> cases b <;> cases c <;> simp_all [pairGood,pairActive] <;>
-      (repeat' first | split at * | contradiction) <;> simp_all
+  revert touched ab ac bc
+  rcases a with _ | (_ | _) <;>
+    rcases b with _ | (_ | _) <;>
+    rcases c with _ | (_ | _) <;> decide
 
 -- A payload assignment touching the two redundant clauses
 -- (a ∨ b ∨ x) and (a ∨ b ∨ ¬x) must satisfy the positive pair

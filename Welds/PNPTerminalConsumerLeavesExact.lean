@@ -1745,6 +1745,202 @@ theorem exhaustivePrefixRun_exact {n : Nat} (hn : 0 < n)
 #print axioms exhaustiveMerge_exact
 #print axioms exhaustivePrefixRun_exact
 
+
+/-! Section44: literal archive/replay compiler on the EXISTING MCSP
+Machine. The local update is finite control on one-sided scratch.
+Neither a SAT oracle nor a host-length query is a transition. -/
+namespace ArchiveCompiler
+
+inductive ArchiveTrack where
+  | blank | leftMark | zero | one | endMark
+  deriving DecidableEq, Fintype
+
+inductive Payload (a : Nat) where
+  | blank | unary | data (v : Fin a)
+  deriving DecidableEq, Fintype
+
+inductive Scratch (a : Nat) where
+  | leftMark | rightMark | value (v : Payload a)
+  deriving DecidableEq, Fintype
+
+structure Cell (a : Nat) where
+  archive : ArchiveTrack
+  live : Bool
+  scratch : Scratch a
+  deriving DecidableEq, Fintype
+
+def blankCell (a : Nat) : Cell a := ⟨.blank,false,.value .blank⟩
+
+inductive ReturnMode where
+  | pass | appendUnary | initEnd
+  deriving DecidableEq, Fintype
+
+inductive Phase (q a : Nat) where
+  | start | archive
+  | backTo (r : ReturnMode)
+  | pass (odd paired : Bool)
+  | appendUnary | initEnd | seekL (init : Bool)
+  | init | read
+  | sub (state : Fin q) (bit : Fin 3)
+  | grow (state : Fin q) (bit : Fin 3)
+  | findR | shiftR | shiftOld | shiftRead
+  | shiftWrite (value : Scratch a)
+  | shiftBack | clearOldL | afterL
+  deriving DecidableEq, Fintype
+
+structure LocalProgram (q a : Nat) where
+  init : Fin q
+  update : Fin q
+  -- inl true = finished successfully, inl false = exact rejection.
+  -- A local routine must never move left of its scratch start.
+  delta : Fin q → Payload a → Fin 3 →
+    Sum Bool (Fin q) × Payload a × Move
+
+abbrev Step (q a : Nat) :=
+  Sum Bool (Phase q a) × Cell a × Move × Bool
+
+def returnPhase {q a : Nat} : ReturnMode → Phase q a
+  | .pass => .pass false false
+  | .appendUnary => .appendUnary
+  | .initEnd => .initEnd
+
+def localStep {q a : Nat} (P : LocalProgram q a)
+    (phase : Phase q a) (w : Cell a) (input : Fin 3) : Step q a :=
+  let next (p : Phase q a) (d : Move := .stay) : Step q a :=
+    (Sum.inr p,w,d,false)
+  let set (v : Scratch a) (p : Phase q a) (d : Move := .stay) : Step q a :=
+    (Sum.inr p,{ w with scratch := v },d,false)
+  let halt (b : Bool) : Step q a := (Sum.inl b,w,.stay,false)
+  match phase with
+  | .start => (Sum.inr .archive,⟨.leftMark,false,.leftMark⟩,.right,false)
+  | .archive =>
+    if input.val = 2 then
+      (Sum.inr (.backTo .pass),⟨.endMark,false,.value .blank⟩,.left,false)
+    else
+      (Sum.inr .archive,
+       ⟨if input.val = 0 then .zero else .one,true,.value .blank⟩,.right,true)
+  | .backTo r =>
+    if w.archive = .leftMark then next (returnPhase r) .right
+    else next phase .left
+  | .pass odd paired =>
+    if w.archive = .endMark then
+      if odd && !paired then next (.backTo .initEnd) .left
+      else if odd || !paired then halt false
+      else next (.backTo .appendUnary) .left
+    else if !w.live then next phase .right
+    else (Sum.inr (.pass (!odd) (paired || odd)),{w with live := odd},.right,false)
+  | .appendUnary =>
+    match w.scratch with
+    | .value .unary => next phase .right
+    | .value .blank => set (.value .unary) (.backTo .pass) .left
+    | _ => halt false
+  | .initEnd =>
+    match w.scratch with
+    | .value .unary => next phase .right
+    | .value .blank => set .rightMark (.seekL true) .left
+    | _ => halt false
+  | .seekL init =>
+    if w.scratch = .leftMark then next (if init then .init else .read) .right
+    else next phase .left
+  | .init => next (.sub P.init 2)
+  | .read =>
+    match w.archive with
+    | .endMark => halt true
+    | .zero => next (.sub P.update 0)
+    | .one => next (.sub P.update 1)
+    | _ => halt false
+  | .sub state bit =>
+    match w.scratch with
+    | .leftMark => halt false
+    | .rightMark => set (.value .blank) (.grow state bit) .right
+    | .value s =>
+      let (u,z,d) := P.delta state s bit
+      match u with
+      | Sum.inl false => (Sum.inl false,{w with scratch := .value z},d,false)
+      | Sum.inl true => set (.value z)
+          (if bit.val = 2 then .seekL false else .findR) d
+      | Sum.inr t => set (.value z) (.sub t bit) d
+  | .grow state bit => set .rightMark (.sub state bit) .left
+  | .findR => if w.scratch = .rightMark then next .shiftR .right
+              else next phase .right
+  | .shiftR => set .rightMark .shiftOld .left
+  | .shiftOld => next .shiftRead .left
+  | .shiftRead => next (.shiftWrite w.scratch) .right
+  | .shiftWrite v => set v (if v = .leftMark then .clearOldL else .shiftBack) .left
+  | .shiftBack => next .shiftRead .left
+  | .clearOldL => set (.value .blank) .afterL .right
+  | .afterL => next .read .right
+
+-- Use finite enumeration only to assign numeric control symbols. Two
+-- spare alphabet slots and one spare state are harmless and fail closed.
+-- Anchor the actual initial state at 0 and actual blank symbol at 2.
+noncomputable def rawEncode {X : Type} [Fintype X] (e : Nat)
+    (x : X) : Fin (Fintype.card X + e) :=
+  ⟨(Fintype.equivFin X x).val,by have h := (Fintype.equivFin X x).isLt; omega⟩
+
+noncomputable def rawDecode {X : Type} [Fintype X] (e : Nat)
+    (i : Fin (Fintype.card X + e)) : Option X :=
+  if h : i.val < Fintype.card X then some ((Fintype.equivFin X).symm ⟨i.val,h⟩)
+  else none
+
+theorem rawRoundTrip {X : Type} [Fintype X] (e : Nat) (x : X) :
+    rawDecode e (rawEncode e x) = some x := by
+  classical
+  simp [rawDecode,rawEncode,(Fintype.equivFin X x).isLt]
+
+noncomputable def anchorEncode {X : Type} [Fintype X] (e : Nat)
+    (anchor : X) (i : Fin (Fintype.card X+e)) (x : X) :=
+  Equiv.swap (rawEncode e anchor) i (rawEncode e x)
+
+noncomputable def anchorDecode {X : Type} [Fintype X] (e : Nat)
+    (anchor : X) (i j : Fin (Fintype.card X+e)) : Option X :=
+  rawDecode e ((Equiv.swap (rawEncode e anchor) i).symm j)
+
+theorem anchorRoundTrip {X : Type} [Fintype X] (e : Nat)
+    (anchor x : X) (i : Fin (Fintype.card X+e)) :
+    anchorDecode e anchor i (anchorEncode e anchor i x) = some x := by
+  simp [anchorDecode,anchorEncode,rawRoundTrip]
+
+noncomputable def stateCode {q a : Nat} (p : Phase q a) :=
+  anchorEncode 1 (.start : Phase q a) 0 p
+
+noncomputable def cellCode {a : Nat} (w : Cell a) :
+    Fin (Fintype.card (Cell a)+3) :=
+  anchorEncode 3 (blankCell a) ⟨2,by omega⟩ w
+
+noncomputable def encodeStep {q a : Nat} (r : Step q a) :
+    Sum Bool (Fin (Fintype.card (Phase q a)+1)) ×
+    Fin (Fintype.card (Cell a)+3) × Move × Bool :=
+  (r.1.map id stateCode,cellCode r.2.1,r.2.2.1,r.2.2.2)
+
+noncomputable def compile {q a : Nat} (P : LocalProgram q a) : Machine where
+  extraStates := Fintype.card (Phase q a)
+  extraSymbols := Fintype.card (Cell a)
+  delta s w b :=
+    match anchorDecode 1 (.start : Phase q a) 0 s,
+      anchorDecode 3 (blankCell a) ⟨2,by omega⟩ w with
+    | some p, some c => encodeStep (localStep P p c b)
+    | _, _ => (Sum.inl false,w,.stay,false)
+
+theorem compiledLocalExact {q a : Nat} (P : LocalProgram q a)
+    (p : Phase q a) (w : Cell a) (b : Fin 3) :
+    (compile P).delta (stateCode p) (cellCode w) b =
+      encodeStep (localStep P p w b) := by
+  simp [compile,stateCode,cellCode,anchorRoundTrip]
+
+-- Numeric anchoring of the actual model's initial control and blank.
+theorem initialCode {q a : Nat} : stateCode (.start : Phase q a) = 0 := by
+  simp [stateCode,anchorEncode]
+theorem blankCode {a : Nat} : cellCode (blankCell a) = ⟨2,by omega⟩ := by
+  simp [cellCode,anchorEncode]
+
+#print axioms rawRoundTrip
+#print axioms compiledLocalExact
+#print axioms initialCode
+#print axioms blankCode
+end ArchiveCompiler
+
+
 end MCSP
 
 #print axioms tailDual

@@ -282,4 +282,157 @@ theorem pivotProjection_exact {n : Nat} (v : Fin n)
 
 #print axioms pivotProjection_exact
 
+
+/-! Section41: factorized projection and scope-local reopening.
+The same original pivot semantics can be retained without expanding
+all pairs. Functional gate auxiliaries are not independent choices. -/
+
+theorem pivotFactor_exact {n : Nat} (x : Assignment n)
+    (R P Q : List (Clause n)) :
+    SatAll x (pivotProject R P Q) ↔
+      SatAll x R ∧ (SatAll x P ∨ SatAll x Q) := by
+  classical
+  rw [pivotProjectSat_iff]
+  constructor
+  · rintro ⟨hr,hpair⟩
+    refine ⟨hr,?_⟩
+    by_cases hp : SatAll x P
+    · exact Or.inl hp
+    · right
+      unfold SatAll at hp
+      push_neg at hp
+      obtain ⟨p,pm,bad⟩ := hp
+      intro q qm
+      exact (hpair p pm q qm).resolve_left bad
+  · rintro ⟨hr,hp|hq⟩
+    · exact ⟨hr,fun p pm _ _ => Or.inl (hp p pm)⟩
+    · exact ⟨hr,fun _ _ q qm => Or.inr (hq q qm)⟩
+
+def HoldsFactors {n : Nat} (x : Assignment n)
+    (fs : List (Assignment n → Prop)) : Prop :=
+  ∀ f ∈ fs, f x
+
+def ScopeFree {n : Nat} (v : Fin n) (f : Assignment n → Prop) : Prop :=
+  ∀ x b, f (setPivot x v b) ↔ f x
+
+-- Retain all factors outside the actual pivot support once. Only the
+-- active conjunction needs two cofactors. The reverse witness is the
+-- selected Boolean cofactor; no oracle for the eliminated bit.
+theorem scopedFactorProjection_exact {n : Nat} (v : Fin n)
+    (x : Assignment n) (R A : List (Assignment n → Prop))
+    (free : ∀ f ∈ R, ScopeFree v f) :
+    (HoldsFactors x R ∧
+      (HoldsFactors (setPivot x v false) A ∨
+       HoldsFactors (setPivot x v true) A)) ↔
+    ∃ b : Bool, HoldsFactors (setPivot x v b) (R ++ A) := by
+  constructor
+  · rintro ⟨hr,ha⟩
+    have lift (b : Bool) (h : HoldsFactors (setPivot x v b) A) :
+        HoldsFactors (setPivot x v b) (R ++ A) := by
+      intro f fm
+      rcases List.mem_append.mp fm with hm|hm
+      · exact (free f hm x b).2 (hr f hm)
+      · exact h f hm
+    rcases ha with h|h
+    · exact ⟨false,lift false h⟩
+    · exact ⟨true,lift true h⟩
+  · rintro ⟨b,h⟩
+    refine ⟨?_,?_⟩
+    · intro f fm
+      exact (free f fm x b).1 (h f (List.mem_append.mpr (Or.inl fm)))
+    · have ha : HoldsFactors (setPivot x v b) A :=
+        fun f fm => h f (List.mem_append.mpr (Or.inr fm))
+      cases b
+      · exact Or.inl ha
+      · exact Or.inr ha
+
+-- A functional gate valuation can be substituted before eliminating
+-- genuine choices. Existence of a definitional valuation adds no
+-- independent information to the projected predicate.
+theorem functionalAuxProjection {S A U : Type*}
+    (eval : S → A → U) (bad : S → A → U → Prop) (s : S) :
+    (∃ a u, u = eval s a ∧ bad s a u) ↔
+    ∃ a, bad s a (eval s a) := by
+  constructor
+  · rintro ⟨a,u,rfl,h⟩
+    exact ⟨a,h⟩
+  · rintro ⟨a,h⟩
+    exact ⟨a,eval s a,rfl,h⟩
+
+-- Source-written harmonic charge bound: each accepted acquisition
+-- consumes a disjoint interval of remaining integer potential.
+def harmonicQ : Nat → ℚ
+  | 0 => 0
+  | n+1 => harmonicQ n + 1 / ((n+1 : Nat) : ℚ)
+
+theorem harmonicIntervalLower (b d N : Nat)
+    (h : b+d ≤ N) (hN : 0 < N) :
+    (d : ℚ) / (N : ℚ) ≤ harmonicQ (b+d) - harmonicQ b := by
+  induction d with
+  | zero => simp
+  | succ d ih =>
+    have hsmall : b+d ≤ N := by omega
+    have prev := ih hsmall
+    have hpos : (0 : ℚ) < ((b+d+1 : Nat) : ℚ) := by positivity
+    have hle : ((b+d+1 : Nat) : ℚ) ≤ (N : ℚ) := by exact_mod_cast h
+    have term : (1 : ℚ) / (N : ℚ) ≤ 1 / ((b+d+1 : Nat) : ℚ) :=
+      div_le_div_of_nonneg_left (by norm_num) hpos hle
+    rw [Nat.add_succ, harmonicQ]
+    push_cast at *
+    rw [add_div]
+    linarith
+
+theorem harmonicDropLower (a b : Nat) (h : b ≤ a) (ha : 0 < a) :
+    ((a-b : Nat) : ℚ) / (a : ℚ) ≤ harmonicQ a - harmonicQ b := by
+  have e : b+(a-b) = a := by omega
+  have hh := harmonicIntervalLower b (a-b) a (by omega) ha
+  simpa only [e] using hh
+
+theorem chargedHarmonicStep (P w : ℚ) (a b : Nat)
+    (hp : 0 ≤ P) (ha : 0 < a) (hab : b ≤ a)
+    (charge : w*(a : ℚ) ≤ P*((a-b : Nat) : ℚ)) :
+    w ≤ P*(harmonicQ a-harmonicQ b) := by
+  have ap : (0 : ℚ) < (a : ℚ) := by exact_mod_cast ha
+  calc
+    w ≤ (P*((a-b : Nat) : ℚ))/(a : ℚ) := (le_div_iff₀ ap).2 charge
+    _ = P*(((a-b : Nat) : ℚ)/(a : ℚ)) := by ring
+    _ ≤ P*(harmonicQ a-harmonicQ b) :=
+      mul_le_mul_of_nonneg_left (harmonicDropLower a b hab ha) hp
+
+-- This recursive ledger describes complete charged stages, including the
+-- last. No complexity conclusion unless the original policy supplies
+-- the charge inequality and starts at the original potential.
+def ChargedStages (P : ℚ) : Nat → List (ℚ × Nat) → Prop
+  | a, [] => a = 0
+  | a, (w,b)::rest =>
+      0 < a ∧ b ≤ a ∧ 0 < w ∧
+      w*(a : ℚ) ≤ P*((a-b : Nat) : ℚ) ∧
+      ChargedStages P b rest
+
+def stageWork : List (ℚ × Nat) → ℚ
+  | [] => 0
+  | (w,_)::rest => w + stageWork rest
+
+theorem chargedStagesHarmonic (P : ℚ) (hp : 0 ≤ P)
+    (a : Nat) (stages : List (ℚ × Nat))
+    (h : ChargedStages P a stages) :
+    stageWork stages ≤ P*harmonicQ a := by
+  induction stages generalizing a with
+  | nil =>
+    have e : a = 0 := h
+    subst a
+    simp [stageWork,harmonicQ]
+  | cons stage rest ih =>
+    rcases stage with ⟨w,b⟩
+    obtain ⟨ha,hab,_,charge,tail⟩ := h
+    have first := chargedHarmonicStep P w a b hp ha hab charge
+    have later := ih b tail
+    simp only [stageWork]
+    linarith
+
+#print axioms pivotFactor_exact
+#print axioms scopedFactorProjection_exact
+#print axioms functionalAuxProjection
+#print axioms chargedStagesHarmonic
+
 end PNPFrontierResolution

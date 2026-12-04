@@ -1284,6 +1284,44 @@ theorem learnChain_exact {n : Nat} (F G : List (Clause n))
 #print axioms opposingPaths_entail
 #print axioms append_consequence_exact
 #print axioms learnChain_exact
+
+
+-- Reverse: the retained OR relation has a unique forbidden point.
+-- Any clause false at zero and valid on every nonzero assignment
+-- must contain every positive coordinate. The functional lifted
+-- OR-chain is an inexpensive alternative, so this is not P != NP.
+def singletonAssignment {n : Nat} (i : Fin n) : Assignment n :=
+  fun j => decide (j=i)
+
+theorem necessaryBoundaryLiteral {n : Nat} (C : Clause n)
+    (positive : ∀ p ∈ C, p.2=true)
+    (valid : ∀ i : Fin n, SatClause (singletonAssignment i) C)
+    (i : Fin n) : (i,true) ∈ C := by
+  obtain ⟨⟨j,b⟩,mem,truth⟩ := valid i
+  have hb : b=true := positive (j,b) mem
+  subst b
+  have eq : j=i := of_decide_eq_true truth
+  subst j
+  exact mem
+
+theorem boundaryClause_width {n : Nat} (C : Clause n)
+    (positive : ∀ p ∈ C, p.2=true)
+    (valid : ∀ i : Fin n, SatClause (singletonAssignment i) C) :
+    n ≤ C.card := by
+  let A : Finset (Literal n) := Finset.univ.image (fun i : Fin n => (i,true))
+  have sub : A ⊆ C := by
+    intro p hp
+    obtain ⟨i,_,rfl⟩ := Finset.mem_image.mp hp
+    exact necessaryBoundaryLiteral C positive valid i
+  have cardA : A.card=n := by
+    unfold A
+    rw [Finset.card_image_of_injective _ (fun a b h => congrArg Prod.fst h)]
+    simp
+  rw [← cardA]
+  exact Finset.card_le_card sub
+
+#print axioms boundaryClause_width
+
 end SwitchingCompletion
 
 end PNPFrontierResolution

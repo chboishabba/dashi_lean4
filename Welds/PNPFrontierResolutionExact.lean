@@ -607,4 +607,142 @@ theorem complementaryImplicationContradiction {n : Nat}
 #print axioms implicationPathSound
 #print axioms mutualImplicationPhase
 
+
+
+/-! §46. Affine-clause projection in forbidden-flat coordinates.
+Beame and Sun, SAT 2026, DOI 10.4230/LIPIcs.SAT.2026.5,
+arXiv:2605.15002v2 (affine resolution and elimination).
+The following is the DASHI integration in the existing pivot owner.
+No bound on global affine proof search is assumed. -/
+
+structure ForbiddenPort (n : Nat) where
+  support : Assignment n → Prop
+  forbiddenBit : Assignment n → Bool
+
+def PortAllows {n : Nat} (x : Assignment n) (b : Bool)
+    (p : ForbiddenPort n) : Prop :=
+  ¬ (p.support x ∧ p.forbiddenBit x = b)
+
+def PortCompatible {n : Nat} (x : Assignment n)
+    (p q : ForbiddenPort n) : Prop :=
+  ¬ (p.support x ∧ q.support x ∧
+      p.forbiddenBit x ≠ q.forbiddenBit x)
+
+-- The complete residual is the absence of BOTH forbidden bits.
+-- A reverse extension is computed by choosing the other bit of any
+-- supported port, or either bit when no support is inhabited.
+theorem forbiddenPortsProjection_exact {n : Nat} (x : Assignment n)
+    (A : List (ForbiddenPort n)) :
+    (∀ p ∈ A, ∀ q ∈ A, PortCompatible x p q) ↔
+      ∃ b : Bool, ∀ p ∈ A, PortAllows x b p := by
+  classical
+  constructor
+  · intro h
+    by_cases active : ∃ p ∈ A, p.support x
+    · obtain ⟨p,hp,hs⟩ := active
+      refine ⟨!p.forbiddenBit x,?_⟩
+      intro q hq bad
+      have same : p.forbiddenBit x = q.forbiddenBit x := by
+        by_contra ne
+        exact h p hp q hq ⟨hs,bad.1,ne⟩
+      have eq := same.trans bad.2
+      cases he : p.forbiddenBit x <;> simp [he] at eq
+    · refine ⟨false,?_⟩
+      intro p hp bad
+      exact active ⟨p,hp,bad.1⟩
+  · rintro ⟨b,h⟩ p hp q hq bad
+    have np : p.forbiddenBit x ≠ b :=
+      fun eq => h p hp ⟨bad.1,eq⟩
+    have nq : q.forbiddenBit x ≠ b :=
+      fun eq => h q hq ⟨bad.2.1,eq⟩
+    cases hb : b <;> cases he : p.forbiddenBit x <;>
+      cases hf : q.forbiddenBit x <;> simp_all
+
+-- General Boolean cofactor statement: the active port representation
+-- must itself be exact on both actual pivot settings, and outside
+-- factors must be pivot-free. This weld uses the earlier projection.
+theorem affinePortCompletion_exact {n : Nat} (v : Fin n)
+    (x : Assignment n) (R F : List (Assignment n → Prop))
+    (A : List (ForbiddenPort n))
+    (free : ∀ f ∈ R, ScopeFree v f)
+    (chart : ∀ b : Bool, HoldsFactors (setPivot x v b) F ↔
+      ∀ p ∈ A, PortAllows x b p) :
+    (HoldsFactors x R ∧ (∀ p ∈ A, ∀ q ∈ A, PortCompatible x p q)) ↔
+      ∃ b : Bool, HoldsFactors (setPivot x v b) (R ++ F) := by
+  rw [← scopedFactorProjection_exact v x R F free]
+  rw [chart false, chart true, forbiddenPortsProjection_exact x A]
+  constructor
+  · rintro ⟨hr,b,hb⟩
+    cases b
+    · exact ⟨hr,Or.inl hb⟩
+    · exact ⟨hr,Or.inr hb⟩
+  · rintro ⟨hr,h|h⟩
+    · exact ⟨hr,false,h⟩
+    · exact ⟨hr,true,h⟩
+
+-- The additional disagreement equation is essential for an affine
+-- port intersection. Boolean inequality is XOR=true.
+theorem oppositeAffineBits {X : Type*} (x : X)
+    (a d : X → Bool) (b c : Bool) :
+    ((a x != b) ≠ (d x != c)) ↔
+      ((a x != d x) != (b != c)) = true := by
+  cases ha : a x <;> cases hd : d x <;>
+    cases b <;> cases c <;> simp [ha,hd]
+
+-- Union of two parallel cosets with distinct RHS vectors. Preserve
+-- equal-RHS rows; combine differing rows with a distinguished
+-- differing row; its free bit then selects the original coset.
+def CosetRows {I X : Type*} (f : I → X → Bool) (p : I → Bool)
+    (x : X) : Prop := ∀ j, f j x = p j
+
+def CosetCompletion {I X : Type*} (f : I → X → Bool)
+    (p q : I → Bool) (i : I) (x : X) : Prop :=
+  ∀ j, if p j = q j then f j x = p j
+       else (f j x != f i x) = (p j != p i)
+
+theorem parallelCosetUnion_exact {I X : Type*} (f : I → X → Bool)
+    (p q : I → Bool) (i : I) (different : p i ≠ q i) (x : X) :
+    CosetCompletion f p q i x ↔ CosetRows f p x ∨ CosetRows f q x := by
+  constructor
+  · intro h
+    by_cases e : f i x = p i
+    · left
+      intro j
+      have hj := h j
+      split at hj
+      · exact hj
+      · rw [e] at hj
+        cases h1 : f j x <;> cases h2 : p j <;>
+          cases h3 : p i <;> simp_all
+    · right
+      have e' : f i x = q i := by
+        cases h1 : f i x <;> cases h2 : p i <;>
+          cases h3 : q i <;> simp_all
+      intro j
+      have hj := h j
+      split at hj
+      · rename_i equal
+        exact hj.trans equal
+      · rename_i unequal
+        rw [e'] at hj
+        cases h1 : f j x <;> cases h2 : p j <;>
+          cases h3 : q j <;> cases h4 : p i <;>
+          cases h5 : q i <;> simp_all
+  · intro h j
+    by_cases equal : p j = q j
+    · rw [if_pos equal]
+      exact h.elim (fun hp => hp j) (fun hq => (hq j).trans equal.symm)
+    · rw [if_neg equal]
+      rcases h with hp|hq
+      · rw [hp j,hp i]
+      · rw [hq j,hq i]
+        cases h1 : p j <;> cases h2 : q j <;>
+          cases h3 : p i <;> cases h4 : q i <;> simp_all
+
+#print axioms forbiddenPortsProjection_exact
+#print axioms affinePortCompletion_exact
+#print axioms oppositeAffineBits
+#print axioms parallelCosetUnion_exact
+
+
 end PNPFrontierResolution

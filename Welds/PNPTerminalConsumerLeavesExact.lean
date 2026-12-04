@@ -1327,6 +1327,86 @@ theorem exhaustedBlocked_noFailure (mu : ℝ) (M : Machine) (c n : Nat)
 #print axioms failure_iff_circuit_sources
 #print axioms exhaustedBlocked_noFailure
 
+
+/-! Section36: exact complete-language prefix merge, on original
+standard circuits. The compact predicate is exists circuit, forall
+address; evaluation is the same evalStandard. No polynomial decision
+procedure for this predicate is asserted. -/
+
+def PrefixFits {n : Nat} (s k : Nat) (x : Table n) (C : Circuit) : Prop :=
+  legalStandard n C = true ∧ C.gates.length ≤ s ∧
+    ∀ i : Fin (2^n), i.val < k → evalStandard n C i.val = x i
+
+def MergeFits {n : Nat} (s : Nat) (old : Circuit)
+    (k : Fin (2^n)) (b : Bool) (C : Circuit) : Prop :=
+  legalStandard n C = true ∧ C.gates.length ≤ s ∧
+    (∀ i : Fin (2^n), i.val < k.val →
+      evalStandard n C i.val = evalStandard n old i.val) ∧
+    evalStandard n C k.val = b
+
+theorem mergeFits_iff_prefixFits {n : Nat} (s : Nat)
+    (x : Table n) (k : Fin (2^n)) (old C : Circuit)
+    (prior : PrefixFits s k.val x old) :
+    MergeFits s old k (x k) C ↔ PrefixFits s (k.val+1) x C := by
+  constructor
+  · rintro ⟨legal,cap,agree,newbit⟩
+    refine ⟨legal,cap,?_⟩
+    intro i hi
+    by_cases h : i.val < k.val
+    · exact (agree i h).trans (prior.2.2 i h)
+    · have e : i = k := Fin.ext (by omega)
+      subst i
+      exact newbit
+  · rintro ⟨legal,cap,agree⟩
+    refine ⟨legal,cap,?_,agree k (by omega)⟩
+    intro i hi
+    exact (agree i (by omega)).trans (prior.2.2 i hi).symm
+
+theorem reusePrefixCircuit {n : Nat} (s : Nat) (x : Table n)
+    (k : Fin (2^n)) (old : Circuit)
+    (prior : PrefixFits s k.val x old)
+    (bit : evalStandard n old k.val = x k) :
+    PrefixFits s (k.val+1) x old :=
+  (mergeFits_iff_prefixFits s x k old old prior).1
+    ⟨prior.1,prior.2.1,fun _ _ => rfl,bit⟩
+
+theorem mergeEmptyHigh {n : Nat} (s : Nat) (x : Table n)
+    (k : Fin (2^n)) (old : Circuit) (prior : PrefixFits s k.val x old)
+    (empty : ¬ ∃ C, MergeFits s old k (x k) C) : ¬ Low n s x := by
+  rintro ⟨C,legal,cap,eq⟩
+  apply empty
+  exact ⟨C,(mergeFits_iff_prefixFits s x k old C prior).2
+    ⟨legal,cap,fun i _ => eq i⟩⟩
+
+theorem prefixFull_iff_low {n : Nat} (s : Nat) (x : Table n) :
+    (∃ C, PrefixFits s (2^n) x C) ↔ Low n s x := by
+  constructor
+  · rintro ⟨C,legal,cap,agree⟩
+    exact ⟨C,legal,cap,fun i => agree i i.isLt⟩
+  · rintro ⟨C,legal,cap,agree⟩
+    exact ⟨C,legal,cap,fun i _ => agree i⟩
+
+-- Finite sample acquisition may be incomplete, but any proved empty
+-- sample source refutes the full prefix. Every sample must be bound
+-- to the actual prefix; no arbitrary sample or budget UNKNOWN suffices.
+theorem prefixSampleEmptyHigh {n : Nat} (s k : Nat) (x : Table n)
+    (samples : Finset (Fin (2^n) × Bool))
+    (bound : ∀ p ∈ samples, p.1.val < k ∧ p.2 = x p.1)
+    (empty : ¬ ∃ C : Circuit, legalStandard n C = true ∧
+      C.gates.length ≤ s ∧
+      ∀ p ∈ samples, evalStandard n C p.1.val = p.2) :
+    ¬ ∃ C, PrefixFits s k x C := by
+  rintro ⟨C,legal,cap,agree⟩
+  apply empty
+  refine ⟨C,legal,cap,?_⟩
+  intro p hp
+  exact (agree p.1 (bound p hp).1).trans (bound p hp).2.symm
+
+#print axioms mergeFits_iff_prefixFits
+#print axioms mergeEmptyHigh
+#print axioms prefixFull_iff_low
+#print axioms prefixSampleEmptyHigh
+
 end MCSP
 
 #print axioms tailDual

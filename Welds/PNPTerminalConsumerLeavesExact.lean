@@ -2110,6 +2110,113 @@ theorem encodeRun {q a n : Nat} (P : LocalProgram q a) (x : Table n)
 #print axioms encodeRun
 
 
+
+
+-- §48: exact live-mark halving arithmetic, with the actual phase
+-- transition checked at each nonterminal archived cell.
+def markCount : List Bool → Nat
+  | [] => 0
+  | b::bs => (if b then 1 else 0) + markCount bs
+
+def halveMarks : Nat → List Bool → List Bool
+  | _,[] => []
+  | k,b::bs =>
+      (b && decide (k % 2 = 1)) ::
+        halveMarks (k + (if b then 1 else 0)) bs
+
+theorem halveMarks_length (k : Nat) (bs : List Bool) :
+    (halveMarks k bs).length = bs.length := by
+  induction bs generalizing k with
+  | nil => rfl
+  | cons b bs ih => simp [halveMarks,ih]
+
+theorem halveMarks_count (k : Nat) (bs : List Bool) :
+    markCount (halveMarks k bs) + k/2 = (k+markCount bs)/2 := by
+  induction bs generalizing k with
+  | nil => simp [halveMarks,markCount]
+  | cons b bs ih =>
+    cases b
+    · simpa [halveMarks,markCount] using ih k
+    · have h := ih (k+1)
+      simp only [halveMarks,markCount,Bool.true_and,ite_true]
+      by_cases odd : k%2=1
+      · simp [odd]; omega
+      · simp [odd]; omega
+
+def passState (q a k : Nat) : Phase q a :=
+  .pass (decide (k%2=1)) (decide (2≤k))
+
+theorem livePassStep {q a : Nat} (P : LocalProgram q a) (k : Nat)
+    (w : Cell a) (input : Fin 3) (h : w.archive ≠ .endMark) :
+    localStep P (passState q a k) w input =
+      (Sum.inr (passState q a (k+(if w.live then 1 else 0))),
+        {w with live := w.live && decide (k%2=1)},.right,false) := by
+  cases hl : w.live
+  · simp [localStep,passState,h,hl]
+  · have parity : decide ((k+1)%2=1) = !(decide (k%2=1)) := by
+      by_cases e : k%2=1 <;> simp [e] <;> omega
+    have paired : decide (2≤k+1) = (decide (2≤k) || decide (k%2=1)) := by
+      by_cases h2 : 2≤k <;> by_cases e : k%2=1 <;> simp [h2,e] <;> omega
+    simp [localStep,passState,h,hl,parity,paired]
+
+theorem endPassSingleton {q a : Nat} (P : LocalProgram q a)
+    (w : Cell a) (input : Fin 3) (h : w.archive = .endMark) :
+    localStep P (passState q a 1) w input =
+      (Sum.inr (.backTo .initEnd),w,.left,false) := by
+  simp [localStep,passState,h]
+
+theorem endPassEven {q a : Nat} (P : LocalProgram q a) (k : Nat)
+    (w : Cell a) (input : Fin 3) (h : w.archive = .endMark)
+    (positive : 2≤k) (even : k%2=0) :
+    localStep P (passState q a k) w input =
+      (Sum.inr (.backTo .appendUnary),w,.left,false) := by
+  have ne : k%2≠1 := by omega
+  simp [localStep,passState,h,ne,positive]
+
+def repeatHalve : Nat → List Bool → List Bool
+  | 0,bs => bs
+  | n+1,bs => repeatHalve n (halveMarks 0 bs)
+
+theorem repeatHalve_power (n : Nat) (bs : List Bool)
+    (h : markCount bs=2^n) :
+    markCount (repeatHalve n bs)=1 := by
+  induction n generalizing bs with
+  | zero => simpa [repeatHalve] using h
+  | succ n ih =>
+    apply ih
+    have e := halveMarks_count 0 bs
+    simp only [Nat.zero_div,Nat.add_zero,Nat.zero_add] at e
+    rw [e,h,pow_succ]
+    omega
+
+-- Exact clocks of the actual phase layout, with j starting at one.
+def evenPassClock (N j : Nat) : Nat := 2*N+2+2*j
+def finalPassClock (N n : Nat) : Nat := 2*N+2*n+4
+def prefixClock (N : Nat) : Nat → Nat
+  | 0 => 2*N+3
+  | n+1 => prefixClock N n + evenPassClock N (n+1)
+
+theorem prefixClock_closed (N n : Nat) :
+    prefixClock N n = 2*N+3+n*(2*N+2)+n*(n+1) := by
+  induction n with
+  | zero => simp [prefixClock]
+  | succ n ih => rw [prefixClock,ih]; unfold evenPassClock; ring
+
+theorem archiveInitClock_closed (N n : Nat) :
+    prefixClock N n+finalPassClock N n =
+      (2*n+4)*N+n*n+5*n+7 := by
+  rw [prefixClock_closed]
+  unfold finalPassClock
+  ring
+
+-- The list invariant and pointwise local transition are now explicit.
+-- The full tape traversal/marker/shift run induction remains to be
+-- welded to encodeRun; the clock formula alone is not such a receipt.
+#print axioms halveMarks_count
+#print axioms livePassStep
+#print axioms repeatHalve_power
+#print axioms archiveInitClock_closed
+
 end ArchiveCompiler
 
 

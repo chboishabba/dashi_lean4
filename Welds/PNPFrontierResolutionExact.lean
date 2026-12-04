@@ -640,7 +640,7 @@ theorem forbiddenPortsProjection_exact {n : Nat} (x : Assignment n)
   · intro h
     by_cases active : ∃ p ∈ A, p.support x
     · obtain ⟨p,hp,hs⟩ := active
-      refine ⟨!p.forbiddenBit x,?_⟩
+      refine ⟨!(p.forbiddenBit x),?_⟩
       intro q hq bad
       have same : p.forbiddenBit x = q.forbiddenBit x := by
         by_contra ne
@@ -743,6 +743,126 @@ theorem parallelCosetUnion_exact {I X : Type*} (f : I → X → Bool)
 #print axioms affinePortCompletion_exact
 #print axioms oppositeAffineBits
 #print axioms parallelCosetUnion_exact
+
+
+
+
+/-! Reverse test: quadratic Boolean graph (Veronese features).
+If a != b, the difference of their full degree<=2 feature vectors
+determines the unordered pair. Hence no two distinct pairs of graph
+points have equal XOR, so an affine flat contained in this graph has
+at most two points. This is a representation-size theorem, NOT a
+lower bound for algorithms which retain functional auxiliary wires. -/
+
+theorem quadraticAnchorBit (a b u v w z : Bool)
+    (different : a ≠ b)
+    (linear : (u != v) = (w != z))
+    (quadratic : ((a && u) != (b && v)) =
+      ((a && w) != (b && z))) :
+    u = w ∧ v = z := by
+  cases a <;> cases b <;> cases u <;> cases v <;>
+    cases w <;> cases z <;> simp_all
+
+theorem quadraticDifferenceUnique {n : Nat}
+    (a b c d : Assignment n) (different : a ≠ b)
+    (linear : ∀ i, (a i != b i) = (c i != d i))
+    (quadratic : ∀ i j, ((a i && a j) != (b i && b j)) =
+      ((c i && c j) != (d i && d j))) :
+    (a = c ∧ b = d) ∨ (a = d ∧ b = c) := by
+  classical
+  have distinctCoordinate : ∃ i, a i ≠ b i := by
+    by_contra h
+    push_neg at h
+    exact different (funext h)
+  obtain ⟨i,hi⟩ := distinctCoordinate
+  have aligned (u v : Assignment n)
+      (start : a i = u i)
+      (lin : ∀ j, (a j != b j) = (u j != v j))
+      (quad : ∀ j, ((a i && a j) != (b i && b j)) =
+        ((u i && u j) != (v i && v j))) :
+      a = u ∧ b = v := by
+    have finish : b i = v i := by
+      have h := lin i
+      rw [← start] at h
+      cases ha : a i <;> cases hb : b i <;>
+        cases hv : v i <;> simp_all
+    have point (j : Fin n) : a j = u j ∧ b j = v j := by
+      have q := quad j
+      rw [← start, ← finish] at q
+      exact quadraticAnchorBit (a i) (b i) (a j) (b j) (u j) (v j)
+        hi (lin j) q
+    exact ⟨funext (fun j => (point j).1),funext (fun j => (point j).2)⟩
+  by_cases h : a i = c i
+  · exact Or.inl (aligned c d h linear (quadratic i))
+  · have h' : a i = d i := by
+      have l := linear i
+      cases ha : a i <;> cases hb : b i <;>
+        cases hc : c i <;> cases hd : d i <;> simp_all
+    have lin : ∀ j, (a j != b j) = (d j != c j) := by
+      intro j
+      have l := linear j
+      cases hc : c j <;> cases hd : d j <;> simp_all
+    have quad : ∀ j, ((a i && a j) != (b i && b j)) =
+        ((d i && d j) != (c i && c j)) := by
+      intro j
+      have q := quadratic i j
+      cases hc : (c i && c j) <;>
+        cases hd : (d i && d j) <;> simp_all
+    exact Or.inr (aligned d c h' lin quad)
+
+def flatCoverUnion {X : Type*} [DecidableEq X] :
+    List (Finset X) → Finset X
+  | [] => ∅
+  | A::As => A ∪ flatCoverUnion As
+
+theorem flatCoverUnion_mem {X : Type*} [DecidableEq X]
+    (F : List (Finset X)) (x : X) :
+    x ∈ flatCoverUnion F ↔ ∃ A ∈ F, x ∈ A := by
+  induction F with
+  | nil => simp [flatCoverUnion]
+  | cons A As ih =>
+    constructor
+    · intro h
+      rcases Finset.mem_union.mp h with h|h
+      · exact ⟨A,by simp,h⟩
+      · obtain ⟨B,hB,hx⟩ := ih.mp h
+        exact ⟨B,List.mem_cons_of_mem _ hB,hx⟩
+    · rintro ⟨B,hB,hx⟩
+      rcases List.mem_cons.mp hB with e|e
+      · subst B
+        exact Finset.mem_union.mpr (Or.inl hx)
+      · exact Finset.mem_union.mpr (Or.inr (ih.mpr ⟨B,e,hx⟩))
+
+theorem smallFlatCoverCard {X : Type*} [DecidableEq X]
+    (F : List (Finset X))
+    (small : ∀ A ∈ F, A.card ≤ 2) :
+    (flatCoverUnion F).card ≤ 2*F.length := by
+  induction F with
+  | nil => simp [flatCoverUnion]
+  | cons A As ih =>
+    have tail : ∀ B ∈ As, B.card ≤ 2 :=
+      fun B h => small B (List.mem_cons_of_mem _ h)
+    have a := small A (by simp)
+    have b := ih tail
+    calc
+      (flatCoverUnion (A::As)).card ≤ A.card + (flatCoverUnion As).card :=
+        Finset.card_union_le _ _
+      _ ≤ 2 + 2*As.length := Nat.add_le_add a b
+      _ = 2*(A::As).length := by simp; omega
+
+theorem exactFlatCoverLower {X : Type*} [DecidableEq X]
+    (G : Finset X) (F : List (Finset X))
+    (cover : ∀ x ∈ G, ∃ A ∈ F, x ∈ A)
+    (small : ∀ A ∈ F, A.card ≤ 2) :
+    G.card ≤ 2*F.length := by
+  have incl : G ⊆ flatCoverUnion F := by
+    intro x hx
+    exact (flatCoverUnion_mem F x).2 (cover x hx)
+  exact (Finset.card_le_card incl).trans (smallFlatCoverCard F small)
+
+#print axioms quadraticAnchorBit
+#print axioms quadraticDifferenceUnique
+#print axioms exactFlatCoverLower
 
 
 end PNPFrontierResolution

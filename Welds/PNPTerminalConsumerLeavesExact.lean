@@ -251,6 +251,145 @@ theorem canonicalGain_iff_miss (raw : CanonicalRaw) :
     exact ⟨⟨n,G⟩,l,hG,hmiss,hhit⟩
 
 -- H is a distinct model, not a SAT search callback.
+
+/-! Section34: literal occurrence splitting, not a tractability claim.
+Every ordered triple receives three fresh coordinates, with binary
+equality bridges to the original variable inventory. Classical
+variable splitting / SAT reductions are prior art. This theorem
+explains why exact small local boundary tables cannot alone pay C. -/
+
+def tripleCNF {n m : Nat} (F : Fin m → Fin 3 → Literal n) : CNF n :=
+  (List.finRange m).map fun j => (List.finRange 3).map (F j)
+
+def cloneMaster {n m : Nat} (i : Fin n) : Fin (n+3*m) :=
+  ⟨i.val,by have hi := i.isLt; omega⟩
+
+def cloneOccurrence {n m : Nat} (j : Fin m) (i : Fin 3) : Fin (n+3*m) :=
+  ⟨n+3*j.val+i.val,by have hj := j.isLt; have hi := i.isLt; omega⟩
+
+def cloneBridge {n m : Nat} (p : Fin n) (j : Fin m) (i : Fin 3) :
+    CNF (n+3*m) :=
+  [[(cloneMaster p,false),(cloneOccurrence j i,true)],
+   [(cloneMaster p,true),(cloneOccurrence j i,false)]]
+
+def cloneCNF {n m : Nat} (F : Fin m → Fin 3 → Literal n) :
+    CNF (n+3*m) :=
+  ((List.finRange m).map fun j =>
+    (List.finRange 3).map fun i => (cloneOccurrence j i,(F j i).2)) ++
+  ((List.finRange m).flatMap fun j =>
+    (List.finRange 3).flatMap fun i => cloneBridge (F j i).1 j i)
+
+theorem tripleSat_iff {n m : Nat} (F : Fin m → Fin 3 → Literal n)
+    (x : Assignment n) :
+    Sat (tripleCNF F) x ↔ ∀ j, ∃ i, x (F j i).1 = (F j i).2 := by
+  constructor
+  · intro h j
+    obtain ⟨p,hp,he⟩ := h _ (List.mem_map.mpr ⟨j,by simp,rfl⟩)
+    obtain ⟨i,_,rfl⟩ := List.mem_map.mp hp
+    exact ⟨i,he⟩
+  · intro h c hc
+    obtain ⟨j,_,rfl⟩ := List.mem_map.mp hc
+    obtain ⟨i,hi⟩ := h j
+    exact ⟨F j i,List.mem_map.mpr ⟨i,by simp,rfl⟩,hi⟩
+
+theorem cloneSat_iff {n m : Nat} (F : Fin m → Fin 3 → Literal n)
+    (y : Assignment (n+3*m)) :
+    Sat (cloneCNF F) y ↔
+      (∀ j, ∃ i, y (cloneOccurrence j i) = (F j i).2) ∧
+      (∀ j i, y (cloneOccurrence j i) = y (cloneMaster (F j i).1)) := by
+  constructor
+  · intro h
+    constructor
+    · intro j
+      obtain ⟨p,hp,he⟩ := h _
+        (List.mem_append.mpr (Or.inl (List.mem_map.mpr ⟨j,by simp,rfl⟩)))
+      obtain ⟨i,_,rfl⟩ := List.mem_map.mp hp
+      exact ⟨i,he⟩
+    · intro j i
+      let a : Fin (n+3*m) := cloneMaster (F j i).1
+      let b : Fin (n+3*m) := cloneOccurrence j i
+      have memBridge : ∀ c ∈ cloneBridge (F j i).1 j i, c ∈ cloneCNF F := by
+        intro c hc
+        apply List.mem_append.mpr
+        right
+        exact List.mem_flatMap.mpr ⟨j,by simp,List.mem_flatMap.mpr ⟨i,by simp,hc⟩⟩
+      have h1 := h [(a,false),(b,true)] (memBridge _ (by simp [cloneBridge,a,b]))
+      have h2 := h [(a,true),(b,false)] (memBridge _ (by simp [cloneBridge,a,b]))
+      change y b = y a
+      cases ha : y a <;> cases hb : y b <;> simp [ha,hb] at h1 h2 ⊢
+  · rintro ⟨locals,bridges⟩ c hc
+    rcases List.mem_append.mp hc with hc | hc
+    · obtain ⟨j,_,rfl⟩ := List.mem_map.mp hc
+      obtain ⟨i,hi⟩ := locals j
+      exact ⟨(cloneOccurrence j i,(F j i).2),List.mem_map.mpr ⟨i,by simp,rfl⟩,hi⟩
+    · obtain ⟨j,_,hc⟩ := List.mem_flatMap.mp hc
+      obtain ⟨i,_,hc⟩ := List.mem_flatMap.mp hc
+      let a : Fin (n+3*m) := cloneMaster (F j i).1
+      let b : Fin (n+3*m) := cloneOccurrence j i
+      have e : y b = y a := bridges j i
+      change c ∈ [[(a,false),(b,true)],[(a,true),(b,false)]] at hc
+      simp only [List.mem_cons,List.not_mem_nil,or_false] at hc
+      rcases hc with rfl | rfl
+      · cases ha : y a
+        · exact ⟨(a,false),by simp,ha⟩
+        · exact ⟨(b,true),by simp,e.trans ha⟩
+      · cases ha : y a
+        · exact ⟨(b,false),by simp,e.trans ha⟩
+        · exact ⟨(a,true),by simp,ha⟩
+
+def cloneLift {n m : Nat} (F : Fin m → Fin 3 → Literal n)
+    (x : Assignment n) (v : Fin (n+3*m)) : Bool :=
+  if h : v.val < n then x ⟨v.val,h⟩
+  else x (F ⟨(v.val-n)/3,by have hv := v.isLt; omega⟩
+    ⟨(v.val-n)%3,by omega⟩).1
+
+theorem cloneLift_master {n m : Nat} (F : Fin m → Fin 3 → Literal n)
+    (x : Assignment n) (i : Fin n) :
+    cloneLift F x (cloneMaster i) = x i := by
+  simp [cloneLift,cloneMaster,i.isLt]
+
+theorem cloneLift_occurrence {n m : Nat} (F : Fin m → Fin 3 → Literal n)
+    (x : Assignment n) (j : Fin m) (i : Fin 3) :
+    cloneLift F x (cloneOccurrence j i) = x (F j i).1 := by
+  have hi := i.isLt
+  have hj := j.isLt
+  have hp : ¬ (cloneOccurrence (n:=n) j i).val < n := by
+    change ¬ n+3*j.val+i.val < n
+    omega
+  have hd : ((cloneOccurrence (n:=n) j i).val-n)/3 = j.val := by
+    change (n+3*j.val+i.val-n)/3 = j.val
+    omega
+  have hr : ((cloneOccurrence (n:=n) j i).val-n)%3 = i.val := by
+    change (n+3*j.val+i.val-n)%3 = i.val
+    omega
+  unfold cloneLift
+  rw [dif_neg hp]
+  have ej : (⟨((cloneOccurrence (n:=n) j i).val-n)/3,by rw [hd]; exact hj⟩ : Fin m) = j :=
+    Fin.ext hd
+  have ei : (⟨((cloneOccurrence (n:=n) j i).val-n)%3,by rw [hr]; exact hi⟩ : Fin 3) = i :=
+    Fin.ext hr
+  rw [ej,ei]
+
+theorem cloneSourceInhabited_iff {n m : Nat} (F : Fin m → Fin 3 → Literal n) :
+    InhabitedSource ⟨n,tripleCNF F⟩ ↔
+    InhabitedSource ⟨n+3*m,cloneCNF F⟩ := by
+  constructor
+  · rintro ⟨x,hx⟩
+    refine ⟨cloneLift F x,(cloneSat_iff F _).2 ⟨?_,?_⟩⟩
+    · intro j
+      obtain ⟨i,hi⟩ := (tripleSat_iff F x).1 hx j
+      exact ⟨i,(cloneLift_occurrence F x j i).trans hi⟩
+    · intro j i
+      rw [cloneLift_occurrence,cloneLift_master]
+  · rintro ⟨y,hy⟩
+    let x : Assignment n := fun i => y (cloneMaster i)
+    refine ⟨x,(tripleSat_iff F x).2 ?_⟩
+    intro j
+    obtain ⟨i,hi⟩ := ((cloneSat_iff F y).1 hy).1 j
+    exact ⟨i,(((cloneSat_iff F y).1 hy).2 j i).symm.trans hi⟩
+
+#print axioms cloneSourceInhabited_iff
+
 namespace MCSP
 
 structure Gate where
@@ -950,6 +1089,72 @@ theorem midpoint_collision_failure {n : Nat} (mu : ℝ)
 #print axioms early_prefix_accept
 #print axioms midpoint_collision_accept
 #print axioms midpoint_collision_failure
+
+
+/-! Section34: exact full failure polarity. Reuse the already complete
+finite lowCheck and findFailureAt. A low-only miter cannot witness
+every candidate: constant acceptance has no low nonacceptance. -/
+
+theorem high_iff_allCircuitMismatch (n s : Nat) (x : Table n) :
+    ¬ Low n s x ↔ ∀ c : Circuit, legalStandard n c = true →
+      c.gates.length ≤ s → ∃ i : Fin (2^n), evalStandard n c i.val ≠ x i := by
+  classical
+  constructor
+  · intro high c legal cap
+    by_contra no
+    push_neg at no
+    exact high ⟨c,legal,cap,no⟩
+  · intro mismatch low
+    obtain ⟨c,legal,cap,eq⟩ := low
+    obtain ⟨i,hi⟩ := mismatch c legal cap
+    exact hi (eq i)
+
+theorem failure_iff_three_arms (mu : ℝ) (M : Machine) (c n : Nat)
+    (x : Table n) :
+    Failure mu M c n x ↔
+      (Low n (threshold mu n) x ∧ run M (nearClock c n) x ≠ some true) ∨
+      run M (nearClock c n) x = none ∨
+      (run M (nearClock c n) x = some true ∧ ¬ Low n (threshold mu n) x) := by
+  classical
+  unfold Failure
+  cases h : run M (nearClock c n) x with
+  | none => simp
+  | some b => cases b <;> simp
+
+theorem failure_iff_circuit_sources (mu : ℝ) (M : Machine) (c n : Nat)
+    (x : Table n) :
+    Failure mu M c n x ↔
+      (Low n (threshold mu n) x ∧ run M (nearClock c n) x ≠ some true) ∨
+      run M (nearClock c n) x = none ∨
+      (run M (nearClock c n) x = some true ∧
+        ∀ p : Circuit, legalStandard n p = true →
+          p.gates.length ≤ threshold mu n →
+          ∃ i : Fin (2^n), evalStandard n p i.val ≠ x i) := by
+  rw [← high_iff_allCircuitMismatch]
+  exact failure_iff_three_arms mu M c n x
+
+-- Exact receiver for the bounded source solver's exhaustion path:
+-- every blocked accepted word has an independent original circuit,
+-- and an empty residual accepted source covers all other words.
+-- These hypotheses require real source/replay proofs, not UNKNOWN.
+theorem exhaustedBlocked_noFailure (mu : ℝ) (M : Machine) (c n : Nat)
+    (blocked : Finset (Table n))
+    (lowCovered : ∀ x, Low n (threshold mu n) x →
+      run M (nearClock c n) x = some true)
+    (noTimeout : ∀ x : Table n, run M (nearClock c n) x ≠ none)
+    (blockedLow : ∀ x ∈ blocked, Low n (threshold mu n) x)
+    (acceptCovered : ∀ x : Table n, run M (nearClock c n) x = some true →
+      x ∈ blocked) :
+    ∀ x : Table n, ¬ Failure mu M c n x := by
+  intro x bad
+  rcases (failure_iff_three_arms mu M c n x).1 bad with h | h | h
+  · exact h.2 (lowCovered x h.1)
+  · exact noTimeout x h
+  · exact h.2 (blockedLow x (acceptCovered x h.1))
+
+#print axioms high_iff_allCircuitMismatch
+#print axioms failure_iff_circuit_sources
+#print axioms exhaustedBlocked_noFailure
 
 end MCSP
 

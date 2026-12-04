@@ -978,6 +978,40 @@ theorem originalZero_iff {n : Nat} {X : Type*}
 #print axioms choose_exact
 #print axioms blockMinimum_attained
 #print axioms originalZero_iff
+
+
+-- Reverse weld: arbitrary Boolean clause tails A,B retain their
+-- original defect after introducing one private complementary bit.
+-- This is a literal two-clause split, not a hardness proof for all
+-- possible independently acquired charts.
+def splitDefect (A B y : Bool) : Nat :=
+  (if A || y then 0 else 1) + (if B || !y then 0 else 1)
+
+def originalDefect (A B : Bool) : Nat := if A || B then 0 else 1
+
+theorem splitDefect_attained (A B : Bool) :
+    splitDefect A B (!A) = originalDefect A B := by
+  cases A <;> cases B <;> rfl
+
+theorem splitDefect_lower (A B y : Bool) :
+    originalDefect A B ≤ splitDefect A B y := by
+  cases A <;> cases B <;> cases y <;> decide
+
+theorem arbitrarySplitSum_exact {n : Nat} (A B : Fin n → Bool) :
+    (∑ i, splitDefect (A i) (B i) (!(A i))) =
+      ∑ i, originalDefect (A i) (B i) := by
+  simp [splitDefect_attained]
+
+theorem arbitrarySplitSum_lower {n : Nat} (A B y : Fin n → Bool) :
+    (∑ i, originalDefect (A i) (B i)) ≤
+      ∑ i, splitDefect (A i) (B i) (y i) := by
+  apply Finset.sum_le_sum
+  intro i _
+  exact splitDefect_lower _ _ _
+
+#print axioms arbitrarySplitSum_exact
+#print axioms arbitrarySplitSum_lower
+
 end DemandCompletion
 
 

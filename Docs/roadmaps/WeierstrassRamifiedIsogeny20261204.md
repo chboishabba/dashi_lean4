@@ -72,3 +72,8 @@ script git blob ce6dc68723585b3901791877a2b0a38757183e46; committed script
 no CI requested. Classical identities and external guide retain prior
 attribution; DASHI contribution is the owner composition and signed
 consumer weld, not a new classical isogeny theorem.
+
+
+## JMD Vesper Legendre / qualia companion
+
+`Integration/JMDVesperFiniteGeometryExact.lean` source-writes the universal Legendre cross-factor identity, exact six-alternative inverse recognition, normalized-j equality equivalence on the nonsingular chart, circle subtraction and original qualia cleared-denominator curve transport. No geometric isogeny degree or Hasse criterion is manufactured. Companion Agda #1570 commit b3840754da5e1a90786d45c091afcb13f838a872 independently enumerates the source data, 14 graph projections and 1024 point-addition pairs. Both polynomial identities independently checked by local SymPy. Lean kernel pending, no CI. Original source JMD Vesper revision 820c230bc729a892d69abdd79eb7018f41dba361; standard Legendre/Vélu separately attributed. See the companion Vesper-specific roadmap for remaining gates.

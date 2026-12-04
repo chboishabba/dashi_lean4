@@ -390,6 +390,177 @@ theorem cloneSourceInhabited_iff {n m : Nat} (F : Fin m → Fin 3 → Literal n)
 
 #print axioms cloneSourceInhabited_iff
 
+
+/-! Section36: exact majority lift of arbitrary ordered 3-CNF.
+The lifted satisfying set, when nonempty, contains a point and all
+of its one-coordinate flips. Hence its binary affine hull is full.
+This is a reduction/control, not a SAT lower bound. -/
+
+def majority3 (a b c : Bool) : Bool :=
+  (a && b) || (a && c) || (b && c)
+
+def majorityCoord {n : Nat} (i : Fin n) (j : Fin 3) : Fin (3*n) :=
+  ⟨3*i.val+j.val, by have hi := i.isLt; have hj := j.isLt; omega⟩
+
+def majorityPull {n : Nat} (y : Assignment (3*n)) : Assignment n :=
+  fun i => majority3 (y (majorityCoord i 0))
+    (y (majorityCoord i 1)) (y (majorityCoord i 2))
+
+def majorityPair {n : Nat} (l : Literal n) (p : Fin 3) : List (Literal (3*n)) :=
+  if p = 0 then [(majorityCoord l.1 0,l.2),(majorityCoord l.1 1,l.2)]
+  else if p = 1 then [(majorityCoord l.1 0,l.2),(majorityCoord l.1 2,l.2)]
+  else [(majorityCoord l.1 1,l.2),(majorityCoord l.1 2,l.2)]
+
+def pairHit {n : Nat} (y : Assignment n) (c : List (Literal n)) : Prop :=
+  ∃ l ∈ c, y l.1 = l.2
+
+theorem majorityPair_all_iff {n : Nat} (y : Assignment (3*n)) (l : Literal n) :
+    (∀ p : Fin 3, pairHit y (majorityPair l p)) ↔ majorityPull y l.1 = l.2 := by
+  rcases l with ⟨i,b⟩
+  constructor
+  · intro h
+    have h0 := h 0
+    have h1 := h 1
+    have h2 := h 2
+    cases b <;> cases e0 : y (majorityCoord i 0) <;>
+      cases e1 : y (majorityCoord i 1) <;>
+      cases e2 : y (majorityCoord i 2) <;>
+      simp_all [pairHit,majorityPair,majorityPull,majority3]
+  · intro h p
+    fin_cases p <;> cases b <;> cases e0 : y (majorityCoord i 0) <;>
+      cases e1 : y (majorityCoord i 1) <;>
+      cases e2 : y (majorityCoord i 2) <;>
+      simp_all [pairHit,majorityPair,majorityPull,majority3]
+
+def majorityExpandedClause {n : Nat} (f : Fin 3 → Literal n)
+    (a b c : Fin 3) : List (Literal (3*n)) :=
+  majorityPair (f 0) a ++ majorityPair (f 1) b ++ majorityPair (f 2) c
+
+def majorityCNF {n m : Nat} (F : Fin m → Fin 3 → Literal n) : CNF (3*n) :=
+  (List.finRange m).flatMap fun j =>
+    (List.finRange 3).flatMap fun a =>
+      (List.finRange 3).flatMap fun b =>
+        (List.finRange 3).map fun c => majorityExpandedClause (F j) a b c
+
+theorem majorityExpandedClause_iff {n : Nat} (y : Assignment (3*n))
+    (f : Fin 3 → Literal n) :
+    (∀ a b c, pairHit y (majorityExpandedClause f a b c)) ↔
+      ∃ i, majorityPull y (f i).1 = (f i).2 := by
+  classical
+  have split (a b c : Fin 3) :
+      pairHit y (majorityExpandedClause f a b c) ↔
+        pairHit y (majorityPair (f 0) a) ∨
+        pairHit y (majorityPair (f 1) b) ∨
+        pairHit y (majorityPair (f 2) c) := by
+    simp only [pairHit,majorityExpandedClause,List.mem_append]
+    aesop
+  constructor
+  · intro h
+    by_contra no
+    push_neg at no
+    have h0 : ¬ ∀ p, pairHit y (majorityPair (f 0) p) :=
+      fun z => no 0 ((majorityPair_all_iff y (f 0)).1 z)
+    have h1 : ¬ ∀ p, pairHit y (majorityPair (f 1) p) :=
+      fun z => no 1 ((majorityPair_all_iff y (f 1)).1 z)
+    have h2 : ¬ ∀ p, pairHit y (majorityPair (f 2) p) :=
+      fun z => no 2 ((majorityPair_all_iff y (f 2)).1 z)
+    obtain ⟨a,ha⟩ := not_forall.mp h0
+    obtain ⟨b,hb⟩ := not_forall.mp h1
+    obtain ⟨c,hc⟩ := not_forall.mp h2
+    rcases (split a b c).1 (h a b c) with h | h | h
+    · exact ha h
+    · exact hb h
+    · exact hc h
+  · rintro ⟨i,hi⟩ a b c
+    apply (split a b c).2
+    fin_cases i
+    · exact Or.inl ((majorityPair_all_iff y (f 0)).2 hi a)
+    · exact Or.inr (Or.inl ((majorityPair_all_iff y (f 1)).2 hi b))
+    · exact Or.inr (Or.inr ((majorityPair_all_iff y (f 2)).2 hi c))
+
+theorem majoritySat_iff {n m : Nat} (F : Fin m → Fin 3 → Literal n)
+    (y : Assignment (3*n)) :
+    Sat (majorityCNF F) y ↔ Sat (tripleCNF F) (majorityPull y) := by
+  rw [tripleSat_iff]
+  constructor
+  · intro h j
+    apply (majorityExpandedClause_iff y (F j)).1
+    intro a b c
+    apply h
+    exact List.mem_flatMap.mpr ⟨j,by simp,List.mem_flatMap.mpr
+      ⟨a,by simp,List.mem_flatMap.mpr ⟨b,by simp,List.mem_map.mpr
+        ⟨c,by simp,rfl⟩⟩⟩⟩
+  · intro h d hd
+    obtain ⟨j,_,hd⟩ := List.mem_flatMap.mp hd
+    obtain ⟨a,_,hd⟩ := List.mem_flatMap.mp hd
+    obtain ⟨b,_,hd⟩ := List.mem_flatMap.mp hd
+    obtain ⟨c,_,rfl⟩ := List.mem_map.mp hd
+    exact (majorityExpandedClause_iff y (F j)).2 (h j) a b c
+
+def majorityLift {n : Nat} (x : Assignment n) : Assignment (3*n) :=
+  fun v => x ⟨v.val / 3,by have hv := v.isLt; omega⟩
+
+theorem majorityLift_coord {n : Nat} (x : Assignment n) (i : Fin n) (j : Fin 3) :
+    majorityLift x (majorityCoord i j) = x i := by
+  unfold majorityLift
+  have h : (majorityCoord i j).val / 3 = i.val := by
+    change (3*i.val+j.val)/3 = i.val
+    have hj := j.isLt
+    omega
+  congr 1
+  exact Fin.ext h
+
+def majorityFlip {n : Nat} (x : Assignment n) (v : Fin n) : Assignment n :=
+  fun j => if j = v then !(x j) else x j
+
+theorem majorityPull_lift {n : Nat} (x : Assignment n) :
+    majorityPull (majorityLift x) = x := by
+  funext i
+  simp only [majorityPull,majorityLift_coord]
+  cases x i <;> rfl
+
+theorem majorityPull_singleFlip {n : Nat} (x : Assignment n) (v : Fin (3*n)) :
+    majorityPull (majorityFlip (majorityLift x) v) = x := by
+  funext i
+  have distinct (a b : Fin 3) (h : a ≠ b) : majorityCoord i a ≠ majorityCoord i b := by
+    intro e
+    apply h
+    apply Fin.ext
+    have he := congrArg Fin.val e
+    change 3*i.val+a.val = 3*i.val+b.val at he
+    omega
+  have h01 := distinct 0 1 (by decide)
+  have h02 := distinct 0 2 (by decide)
+  have h12 := distinct 1 2 (by decide)
+  by_cases e0 : majorityCoord i 0 = v <;>
+    by_cases e1 : majorityCoord i 1 = v <;>
+    by_cases e2 : majorityCoord i 2 = v <;>
+    cases hx : x i <;>
+    simp_all [majorityPull,majorityFlip,majorityLift_coord,majority3]
+
+theorem majoritySourceInhabited_iff {n m : Nat} (F : Fin m → Fin 3 → Literal n) :
+    InhabitedSource ⟨n,tripleCNF F⟩ ↔ InhabitedSource ⟨3*n,majorityCNF F⟩ := by
+  constructor
+  · rintro ⟨x,h⟩
+    refine ⟨majorityLift x,(majoritySat_iff F _).2 ?_⟩
+    rwa [majorityPull_lift]
+  · rintro ⟨y,h⟩
+    exact ⟨majorityPull y,(majoritySat_iff F y).1 h⟩
+
+theorem majorityFullNeighbourhood {n m : Nat} (F : Fin m → Fin 3 → Literal n)
+    (x : Assignment n) (h : Sat (tripleCNF F) x) :
+    Sat (majorityCNF F) (majorityLift x) ∧
+      ∀ v : Fin (3*n), Sat (majorityCNF F) (majorityFlip (majorityLift x) v) := by
+  constructor
+  · apply (majoritySat_iff F _).2
+    rwa [majorityPull_lift]
+  · intro v
+    apply (majoritySat_iff F _).2
+    rwa [majorityPull_singleFlip]
+
+#print axioms majoritySourceInhabited_iff
+#print axioms majorityFullNeighbourhood
+
 namespace MCSP
 
 structure Gate where

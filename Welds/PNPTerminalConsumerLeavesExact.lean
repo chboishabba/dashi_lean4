@@ -799,6 +799,77 @@ def Failure (mu : ℝ) (M : Machine) (c n : Nat) (x : Table n) : Prop :=
   | some false => Low n (threshold mu n) x
   | some true => ¬ Low n (threshold mu n) x
 
+
+-- Exact rational threshold and clock readback from integer certificates.
+-- No approximation of the fixed real threshold. The native theorem
+-- accepts the two inequalities checked by the literal integer root search.
+theorem floorOfPowSandwich (x : ℝ) (hx : 0 ≤ x) (d k : Nat)
+    (hd : 0 < d) (lo : (k : ℝ)^d ≤ x^d)
+    (hi : x^d < ((k : ℝ)+1)^d) : Nat.floor x = k := by
+  apply (Nat.floor_eq_iff hx).2
+  exact ⟨le_of_pow_le_pow_left₀ (Nat.ne_of_gt hd) hx lo,
+    lt_of_pow_lt_pow_left₀ d (by positivity) hi⟩
+
+theorem rationalThresholdSandwich (a b n s : Nat) (hb : 0 < b)
+    (lo : s^b ≤ 2^(a*n)) (hi : 2^(a*n) < (s+1)^b) :
+    threshold ((a : ℝ)/(b : ℝ)) n = s := by
+  unfold threshold
+  let x := Real.rpow 2 (((a : ℝ)/(b : ℝ))*(n : ℝ))
+  have hx : 0 ≤ x := Real.rpow_nonneg (by norm_num) _
+  have hb' : (b : ℝ) ≠ 0 := by exact_mod_cast (Nat.ne_of_gt hb)
+  have ex : ((a : ℝ)/(b : ℝ)*(n : ℝ))*(b : ℝ) = ((a*n : Nat) : ℝ) := by
+    push_cast
+    field_simp
+  have xp : x^b = (2 : ℝ)^(a*n) := by
+    dsimp [x]
+    rw [← Real.rpow_mul_natCast (by norm_num : (0 : ℝ) ≤ 2), ex,
+        Real.rpow_natCast]
+  change Nat.floor x = s
+  apply floorOfPowSandwich x hx b s hb
+  · rw [xp]
+    exact_mod_cast lo
+  · rw [xp]
+    exact_mod_cast hi
+
+theorem nearClockSandwich (c n T : Nat)
+    (lo : T^100 ≤ c^100 * 2^(101*n))
+    (hi : c^100 * 2^(101*n) < (T+1)^100) :
+    nearClock c n = T := by
+  unfold nearClock
+  let x := (c : ℝ)*Real.rpow ((2^n : Nat) : ℝ) ((101 : ℝ)/100)
+  have hx : 0 ≤ x := by dsimp [x]; positivity
+  have xp : x^100 = (c : ℝ)^100 * (2 : ℝ)^(101*n) := by
+    dsimp [x]
+    rw [mul_pow, ← Real.rpow_mul_natCast (by positivity : (0 : ℝ) ≤ ((2^n : Nat) : ℝ))]
+    have e : ((101 : ℝ)/100)*(100 : Nat) = (101 : Nat) := by norm_num
+    rw [e, Real.rpow_natCast]
+    push_cast
+    rw [← pow_mul, Nat.mul_comm n 101]
+  change Nat.floor x = T
+  apply floorOfPowSandwich x hx 100 T (by decide)
+  · rw [xp]
+    exact_mod_cast lo
+  · rw [xp]
+    exact_mod_cast hi
+
+-- Bind the computed integers to the same actual original failure arms.
+theorem rationalFailureExact (a b n s T c : Nat) (hb : 0 < b)
+    (sl : s^b ≤ 2^(a*n)) (sh : 2^(a*n) < (s+1)^b)
+    (tl : T^100 ≤ c^100*2^(101*n))
+    (th : c^100*2^(101*n) < (T+1)^100)
+    (M : Machine) (x : Table n) :
+    Failure ((a : ℝ)/(b : ℝ)) M c n x ↔
+      (match run M T x with
+      | none => True
+      | some false => Low n s x
+      | some true => ¬ Low n s x) := by
+  unfold Failure
+  rw [rationalThresholdSandwich a b n s hb sl sh, nearClockSandwich c n T tl th]
+
+#print axioms rationalThresholdSandwich
+#print axioms nearClockSandwich
+#print axioms rationalFailureExact
+
 def CorrectTail (mu : ℝ) (M : Machine) (c L : Nat) : Prop :=
   ∀ n, L ≤ n → ∀ x : Table n, ¬ Failure mu M c n x
 

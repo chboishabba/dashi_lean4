@@ -677,6 +677,42 @@ theorem debtStrictRepair_iff {n : Nat} (F : CNF n) (seed : Assignment n) :
 #print axioms debtSat_iff
 #print axioms debtStrictRepair_iff
 
+
+-- Exact original clause-occurrence energy balance. No improvement
+-- assumption: the focused walk may intentionally increase its defect.
+def makeCount {n : Nat} (F : CNF n) (x y : Assignment n) : Nat :=
+  (F.filter (fun c => !evalClause x c && evalClause y c)).length
+
+def breakCount {n : Nat} (F : CNF n) (x y : Assignment n) : Nat :=
+  (F.filter (fun c => evalClause x c && !evalClause y c)).length
+
+theorem signedDefectBalance {n : Nat} (F : CNF n) (x y : Assignment n) :
+    defectCount F y + makeCount F x y =
+      defectCount F x + breakCount F x y := by
+  induction F with
+  | nil => simp [defectCount,makeCount,breakCount]
+  | cons c cs ih =>
+    cases hx : evalClause x c <;> cases hy : evalClause y c <;>
+      simp [defectCount,makeCount,breakCount,hx,hy] at * <;> omega
+
+def flipCoordinate {n : Nat} (x : Assignment n) (i : Fin n) : Assignment n :=
+  fun j => if j=i then !x j else x j
+
+theorem untouchedClauseFlip {n : Nat} (x : Assignment n) (i : Fin n)
+    (c : List (Literal n)) (untouched : ∀ l ∈ c, l.1 ≠ i) :
+    evalClause (flipCoordinate x i) c = evalClause x c := by
+  induction c with
+  | nil => rfl
+  | cons l cs ih =>
+    have h : l.1 ≠ i := untouched l (by simp)
+    have tail : ∀ p ∈ cs, p.1 ≠ i := fun p hp => untouched p (by simp [hp])
+    simp [evalClause,flipCoordinate,h]
+    exact ih tail
+
+#print axioms signedDefectBalance
+#print axioms untouchedClauseFlip
+
+
 namespace MCSP
 
 structure Gate where
@@ -1749,6 +1785,59 @@ theorem exhaustivePrefixRun_exact {n : Nat} (hn : 0 < n)
 /-! Section44: literal archive/replay compiler on the EXISTING MCSP
 Machine. The local update is finite control on one-sided scratch.
 Neither a SAT oracle nor a host-length query is a transition. -/
+
+-- Exact arithmetic for the small-rational-exponent transfer. If a
+-- literal ordinary implementation has total bound c*N*(n+s+1)^d
+-- (archive, scratch movement, merge and verification ALL included),
+-- choose b >= 100*d with s=floor(2^(n/b)). For n+1<=s the 100th
+-- power is bounded by the original near-linear clock sandwich.
+theorem calibratedWorkPower (n s d b c work : Nat)
+    (hs : 1 ≤ s) (hn : n+1 ≤ s) (hb : 100*d ≤ b)
+    (root : s^b ≤ 2^n)
+    (hw : work ≤ c*2^n*(n+s+1)^d) :
+    work^100 ≤ (c*2^d)^100 * 2^(101*n) := by
+  have size : n+s+1 ≤ 2*s := by omega
+  have hpow : (n+s+1)^d ≤ (2*s)^d := Nat.pow_le_pow_left size d
+  let K := c*2^d
+  let N := 2^n
+  have hwork : work ≤ K*N*s^d := calc
+    work ≤ c*2^n*(n+s+1)^d := hw
+    _ ≤ c*2^n*(2*s)^d := Nat.mul_le_mul_left _ hpow
+    _ = K*N*s^d := by dsimp [K,N]; rw [mul_pow]; ring
+  have es : b = 100*d+(b-100*d) := by omega
+  have rest : 1 ≤ s^(b-100*d) := by
+    have pos : 0 < s^(b-100*d) := pow_pos (by omega) _
+    omega
+  have hsmall : s^(100*d) ≤ 2^n := calc
+    s^(100*d) = s^(100*d)*1 := by simp
+    _ ≤ s^(100*d)*s^(b-100*d) := Nat.mul_le_mul_left _ rest
+    _ = s^b := by rw [← pow_add, ← es]
+    _ ≤ 2^n := root
+  calc
+    work^100 ≤ (K*N*s^d)^100 := Nat.pow_le_pow_left hwork 100
+    _ = K^100*N^100*s^(100*d) := by
+      rw [mul_pow,mul_pow,← pow_mul,Nat.mul_comm d 100]
+    _ ≤ K^100*N^100*N := Nat.mul_le_mul_left _ hsmall
+    _ = (c*2^d)^100*2^(101*n) := by
+      dsimp [K,N]
+      rw [mul_assoc, ← pow_succ, ← pow_mul]
+      congr 2
+      omega
+
+-- The upper comparison is a genuine integer-clock certificate, not
+-- a floating approximation or a threshold-monotonicity assumption.
+theorem powerBoundFitsClock (work c n T : Nat)
+    (h : work^100 ≤ c^100*2^(101*n))
+    (hi : c^100*2^(101*n) < (T+1)^100) : work ≤ T := by
+  by_contra bad
+  have w : T+1 ≤ work := by omega
+  have p := Nat.pow_le_pow_left w 100
+  omega
+
+#print axioms calibratedWorkPower
+#print axioms powerBoundFitsClock
+
+
 namespace ArchiveCompiler
 
 inductive ArchiveTrack where

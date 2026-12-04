@@ -706,8 +706,11 @@ theorem untouchedClauseFlip {n : Nat} (x : Assignment n) (i : Fin n)
   | cons l cs ih =>
     have h : l.1 ≠ i := untouched l (by simp)
     have tail : ∀ p ∈ cs, p.1 ≠ i := fun p hp => untouched p (by simp [hp])
-    simp [evalClause,flipCoordinate,h]
-    exact ih tail
+    have e := ih tail
+    simp only [evalClause] at e
+    simp only [evalClause,List.any_cons]
+    rw [e]
+    simp [flipCoordinate,h]
 
 #print axioms signedDefectBalance
 #print axioms untouchedClauseFlip

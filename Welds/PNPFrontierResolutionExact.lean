@@ -1144,6 +1144,40 @@ theorem allOneExit (n : Nat) :
 #print axioms message_attained
 #print axioms message_lower
 #print axioms rootedPathMixed
+
+
+-- No recursive branching is needed to compute these messages.
+-- Over integer costs and a unit clause penalty, the excess above the
+-- independent child minima is either zero or one.
+def baseMin : List (Nat × Nat) → Nat
+  | [] => 0
+  | (p,q)::as => min p q + baseMin as
+
+def canSatisfyAtBase : List (Nat × Nat) → Bool
+  | [] => false
+  | (p,q)::as => decide (q ≤ p) || canSatisfyAtBase as
+
+theorem minMessage_linear (a : List (Nat × Nat)) (s : Bool) :
+    minMessage a s = baseMin a +
+      (if s || canSatisfyAtBase a then 0 else 1) := by
+  induction a generalizing s with
+  | nil => cases s <;> rfl
+  | cons h t ih =>
+    rcases h with ⟨p,q⟩
+    have htrue := ih true
+    have hfalse := ih false
+    simp only [minMessage,baseMin,canSatisfyAtBase]
+    by_cases le : q ≤ p
+    · rw [Nat.min_eq_right le]
+      cases s <;> cases ht : canSatisfyAtBase t <;>
+        simp [htrue,hfalse,ht,le,ih,Nat.min_def] <;> omega
+    · have lt : p < q := by omega
+      rw [Nat.min_eq_left (Nat.le_of_lt lt)]
+      cases s <;> cases ht : canSatisfyAtBase t <;>
+        simp [htrue,hfalse,ht,le,ih,Nat.min_def] <;> omega
+
+#print axioms minMessage_linear
+
 end ForestCompletion
 
 

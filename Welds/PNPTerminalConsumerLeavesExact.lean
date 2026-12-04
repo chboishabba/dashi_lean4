@@ -1407,6 +1407,105 @@ theorem prefixSampleEmptyHigh {n : Nat} (s k : Nat) (x : Table n)
 #print axioms prefixFull_iff_low
 #print axioms prefixSampleEmptyHigh
 
+
+/-! Section37: compose the existing exact compact merge on the WHOLE
+original table. The merge callback must return a legal exact successor
+or prove no such successor exists. This is the semantic implementation
+of the Section36 conditional upper algorithm, not a free polynomial
+oracle or a native finite-tape compilation. No new language. -/
+
+abbrev MergeProcedure (n : Nat) :=
+  Circuit → Fin (2^n) → Bool → Option Circuit
+
+def mergeProcedureExact {n : Nat} (s : Nat)
+    (merge : MergeProcedure n) : Prop :=
+  ∀ old k b, match merge old k b with
+  | none => ¬ ∃ C, MergeFits s old k b C
+  | some C => MergeFits s old k b C
+
+def prefixRun {n : Nat} (x : Table n) (merge : MergeProcedure n) :
+    Nat → Option Circuit
+  | 0 => some ⟨[],0⟩
+  | k+1 => if h : k < 2^n then
+      (prefixRun x merge k).bind fun old => merge old ⟨k,h⟩ (x ⟨k,h⟩)
+    else none
+
+def prefixResult {n : Nat} (s k : Nat) (x : Table n)
+    (r : Option Circuit) : Prop :=
+  match r with
+  | none => ¬ ∃ C, PrefixFits s k x C
+  | some C => PrefixFits s k x C
+
+-- A rejected prefix is permanently empty. A successful prefix carries
+-- the original exact consumer, not merely agreement on sampled bits.
+theorem prefixRun_exact {n : Nat} (hn : 0 < n) (s : Nat)
+    (x : Table n) (merge : MergeProcedure n)
+    (exactMerge : mergeProcedureExact s merge) (k : Nat)
+    (hk : k ≤ 2^n) : prefixResult s k x (prefixRun x merge k) := by
+  induction k with
+  | zero =>
+    change PrefixFits s 0 x ⟨[],0⟩
+    refine ⟨?_,by simp,?_⟩
+    · simp [legalStandard,legalGates,hn]
+    · intro i hi
+      omega
+  | succ k ih =>
+    have hlt : k < 2^n := by omega
+    have prev := ih (by omega)
+    let i : Fin (2^n) := ⟨k,hlt⟩
+    cases ep : prefixRun x merge k with
+    | none =>
+      have empty : ¬ ∃ C, PrefixFits s k x C := by
+        simpa [ep,prefixResult] using prev
+      have step : prefixRun x merge (k+1) = none := by
+        simp [prefixRun,hlt,ep]
+      rw [step]
+      change ¬ ∃ C, PrefixFits s (k+1) x C
+      rintro ⟨C,legal,cap,agree⟩
+      exact empty ⟨C,legal,cap,fun j hj => agree j (by omega)⟩
+    | some old =>
+      have prior : PrefixFits s i.val x old := by
+        simpa [ep,prefixResult,i] using prev
+      have step : prefixRun x merge (k+1) = merge old i (x i) := by
+        simp [prefixRun,hlt,ep,i]
+      rw [step]
+      have em := exactMerge old i (x i)
+      cases eq : merge old i (x i) with
+      | none =>
+        have empty : ¬ ∃ C, MergeFits s old i (x i) C := by
+          simpa [eq] using em
+        change ¬ ∃ C, PrefixFits s (k+1) x C
+        rintro ⟨C,hC⟩
+        exact empty ⟨C,(mergeFits_iff_prefixFits s x i old C prior).2 hC⟩
+      | some C =>
+        have good : MergeFits s old i (x i) C := by
+          simpa [eq] using em
+        change PrefixFits s (k+1) x C
+        exact (mergeFits_iff_prefixFits s x i old C prior).1 good
+
+-- This is the full-language correctness conclusion, including the high
+-- arm. No promise on the source truth table or on its circuit complexity.
+theorem prefixRun_full_exact {n : Nat} (hn : 0 < n) (s : Nat)
+    (x : Table n) (merge : MergeProcedure n)
+    (exactMerge : mergeProcedureExact s merge) :
+    (∃ C, prefixRun x merge (2^n) = some C) ↔ Low n s x := by
+  have h := prefixRun_exact hn s x merge exactMerge (2^n) (le_refl _)
+  cases e : prefixRun x merge (2^n) with
+  | none =>
+    have empty : ¬ ∃ C, PrefixFits s (2^n) x C := by
+      simpa [e,prefixResult] using h
+    have high : ¬ Low n s x := fun low =>
+      empty ((prefixFull_iff_low s x).2 low)
+    simp [high]
+  | some C =>
+    have good : PrefixFits s (2^n) x C := by
+      simpa [e,prefixResult] using h
+    have low := (prefixFull_iff_low s x).1 ⟨C,good⟩
+    simp [low]
+
+#print axioms prefixRun_exact
+#print axioms prefixRun_full_exact
+
 end MCSP
 
 #print axioms tailDual

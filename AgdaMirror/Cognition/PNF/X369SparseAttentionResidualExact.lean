@@ -130,12 +130,11 @@ theorem creditBudget (d cap C ε : ℝ) (hd : d ≤ cap) (hC : 0 ≤ C)
 
 /-- Whole-source derivative chain error: a single reverse edge once
 operator-norm and primal transport bounds are supplied. -/
-theorem reverseErrorStep (a b e d E : ℝ)
-    (h : E ≤ a*e+b*d) (he : e ≤ 0) (hd : d ≤ 0)
-    (ha : 0 ≤ a) (hb : 0 ≤ b) : E ≤ 0 := by
-  have h₁ := mul_nonpos_of_nonneg_of_nonpos ha he
-  have h₂ := mul_nonpos_of_nonneg_of_nonpos hb hd
-  linarith
+theorem reverseErrorStep (a b e d E ecap dcap : ℝ)
+    (h : E ≤ a*e+b*d) (he : e ≤ ecap) (hd : d ≤ dcap)
+    (ha : 0 ≤ a) (hb : 0 ≤ b) : E ≤ a*ecap+b*dcap :=
+  h.trans (add_le_add (mul_le_mul_of_nonneg_left he ha)
+    (mul_le_mul_of_nonneg_left hd hb))
 
 /-- A source gradient pairing lower bound pays both credit error and
 the quadratic remainder; the actual line-search consumer remains separate. -/

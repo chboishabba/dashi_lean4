@@ -242,6 +242,68 @@ theorem originalQualifiedYearWitnessSound
     yearIntervalStatementMatches property target startYear endYear w.statement = true :=
   (qualifiedYearRowsExact entity subject property target startYear endYear w.statement).mp w.originalMatch
 
+
+/-- Exact source-relative identity/revision check. The external byte digest
+is checked independently; this predicate does not claim a live world fact. -/
+def exactEntityRevision (entity : Json) (subject : String) (revision : Nat) : Bool :=
+  let record := ((entity.getObjVal? "entities").toOption.getD Json.null)
+  let row := (record.getObjVal? subject).toOption.getD Json.null
+  jsonEntityMatchesQid subject entity &&
+    nat? row "lastrevid" == some revision && revision != 0
+
+/-- Source-relative recorded-model premise, with the original JMD witness.
+The type retains the exact importer call, not a free-standing Boolean. -/
+def RecordedItemPremise (entity : Json) (subject property target : String)
+    (revision : Nat) : Prop :=
+  exactEntityRevision entity subject revision = true ∧
+    ∃ w, originalEntityPropertyProof? entity subject property target = some w
+
+theorem recordedItemPremiseOfChecks (entity : Json) (subject property target : String)
+    (revision : Nat) (hr : exactEntityRevision entity subject revision = true)
+    (hp : (originalEntityPropertyProof? entity subject property target).isSome = true) :
+    RecordedItemPremise entity subject property target revision := by
+  refine ⟨hr, ?_⟩
+  cases h : originalEntityPropertyProof? entity subject property target with
+  | none => simp [h] at hp
+  | some w => exact ⟨w, by simp [h]⟩
+
+/-- A qualified premise requires a proof-relevant original same-statement
+witness, not independently selected start/end values. -/
+def RecordedQualifiedYearPremise (entity : Json) (subject property target : String)
+    (revision startYear endYear : Nat) : Prop :=
+  exactEntityRevision entity subject revision = true ∧
+    Nonempty (OriginalQualifiedYearWitness entity subject property target startYear endYear)
+
+theorem recordedQualifiedYearPremiseOfChecks (entity : Json)
+    (subject property target : String) (revision startYear endYear : Nat)
+    (hr : exactEntityRevision entity subject revision = true)
+    (hp : (originalQualifiedYearWitnesses entity subject property target startYear endYear).isEmpty = false) :
+    RecordedQualifiedYearPremise entity subject property target revision startYear endYear := by
+  refine ⟨hr, ?_⟩
+  cases h : originalQualifiedYearWitnesses entity subject property target startYear endYear with
+  | nil => simp [h] at hp
+  | cons w ws => exact ⟨w⟩
+
+/-- The actual positive property theorem remains the original JMD owner. -/
+theorem recordedItemPremiseSound {entity : Json} {subject property target : String}
+    {revision : Nat} (h : RecordedItemPremise entity subject property target revision) :
+    ∃ w : CheckedWorldProperty,
+      originalEntityPropertyProof? entity subject property target = some w ∧
+      ∃ p, (p, w.subject, w.object) ∈ w.pkb.stmts ∧
+        w.pkb.isSubPropertyOf p w.property = true := by
+  obtain ⟨w, hw⟩ := h.2
+  exact ⟨w, hw, checkedWorldPropertySound w⟩
+
+/-- Preserve same-row qualifier soundness and exact property proof identity. -/
+theorem recordedQualifiedYearPremiseSound {entity : Json} {subject property target : String}
+    {revision startYear endYear : Nat}
+    (h : RecordedQualifiedYearPremise entity subject property target revision startYear endYear) :
+    ∃ w : OriginalQualifiedYearWitness entity subject property target startYear endYear,
+      w.statement ∈ originalPropertyRows entity subject property ∧
+      yearIntervalStatementMatches property target startYear endYear w.statement = true := by
+  obtain ⟨w⟩ := h.2
+  exact ⟨w, originalQualifiedYearWitnessSound w⟩
+
 end GwbWorldGraph
 end Slr
 end Wikidata

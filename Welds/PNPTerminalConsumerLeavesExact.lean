@@ -561,6 +561,122 @@ theorem majorityFullNeighbourhood {n m : Nat} (F : Fin m → Fin 3 → Literal n
 #print axioms majoritySourceInhabited_iff
 #print axioms majorityFullNeighbourhood
 
+
+/-! Section38: an original-source one-defect repair reduction.
+A single switch guards every original clause, while its unit pin
+requires activation. No SAT witness is needed to construct the
+initial one-defect assignment. This is a standard selector gadget,
+not a lower bound against arbitrary recovery algorithms. -/
+
+def debtPort {n : Nat} (i : Fin n) : Fin (n+1) :=
+  ⟨i.val,by have h := i.isLt; omega⟩
+
+def debtSwitch (n : Nat) : Fin (n+1) := ⟨n,by omega⟩
+
+def debtClause {n : Nat} (c : List (Literal n)) : List (Literal (n+1)) :=
+  (debtSwitch n,false) :: c.map (fun l => (debtPort l.1,l.2))
+
+def debtCNF {n : Nat} (F : CNF n) : CNF (n+1) :=
+  [(debtSwitch n,true)] :: F.map debtClause
+
+def debtPull {n : Nat} (y : Assignment (n+1)) : Assignment n :=
+  fun i => y (debtPort i)
+
+def debtLift {n : Nat} (x : Assignment n) (b : Bool) : Assignment (n+1) :=
+  fun j => if h : j.val < n then x ⟨j.val,h⟩ else b
+
+theorem debtLift_port {n : Nat} (x : Assignment n) (b : Bool) (i : Fin n) :
+    debtLift x b (debtPort i) = x i := by
+  simp [debtLift,debtPort,i.isLt]
+
+theorem debtLift_switch {n : Nat} (x : Assignment n) (b : Bool) :
+    debtLift x b (debtSwitch n) = b := by
+  simp [debtLift,debtSwitch]
+
+theorem debtSat_iff {n : Nat} (F : CNF n) (y : Assignment (n+1)) :
+    Sat (debtCNF F) y ↔ y (debtSwitch n) = true ∧ Sat F (debtPull y) := by
+  constructor
+  · intro h
+    obtain ⟨p,hp,hv⟩ := h [(debtSwitch n,true)] (by simp [debtCNF])
+    have ep : p = (debtSwitch n,true) := by simpa using hp
+    subst p
+    refine ⟨hv,?_⟩
+    intro c hc
+    obtain ⟨p,hp,he⟩ := h (debtClause c)
+      (List.mem_cons.mpr (Or.inr (List.mem_map.mpr ⟨c,hc,rfl⟩)))
+    simp only [debtClause,List.mem_cons,List.mem_map] at hp
+    rcases hp with hp | ⟨l,hl,ep⟩
+    · subst p
+      rw [hv] at he
+      contradiction
+    · subst p
+      exact ⟨l,hl,he⟩
+  · rintro ⟨hb,h⟩ c hc
+    simp only [debtCNF,List.mem_cons,List.mem_map] at hc
+    rcases hc with rfl | ⟨d,hd,rfl⟩
+    · exact ⟨(debtSwitch n,true),by simp,hb⟩
+    · obtain ⟨l,hl,hv⟩ := h d hd
+      exact ⟨(debtPort l.1,l.2),List.mem_cons.mpr
+        (Or.inr (List.mem_map.mpr ⟨l,hl,rfl⟩)),hv⟩
+
+theorem debtInhabited_iff {n : Nat} (F : CNF n) :
+    InhabitedSource ⟨n+1,debtCNF F⟩ ↔ InhabitedSource ⟨n,F⟩ := by
+  constructor
+  · rintro ⟨y,hy⟩
+    exact ⟨debtPull y,((debtSat_iff F y).1 hy).2⟩
+  · rintro ⟨x,hx⟩
+    refine ⟨debtLift x true,(debtSat_iff F _).2 ⟨debtLift_switch x true,?_⟩⟩
+    have he : debtPull (debtLift x true) = x := by
+      funext i
+      exact debtLift_port x true i
+    rw [he]
+    exact hx
+
+-- Count original clause OCCURRENCES, including repeated clauses.
+def defectCount {n : Nat} (F : CNF n) (x : Assignment n) : Nat :=
+  (F.filter (fun c => !(evalClause x c))).length
+
+theorem defectCount_zero_iff {n : Nat} (F : CNF n) (x : Assignment n) :
+    defectCount F x = 0 ↔ Sat F x := by
+  induction F with
+  | nil => simp [defectCount,Sat]
+  | cons c F ih =>
+    cases hc : evalClause x c <;>
+      simp_all [defectCount,Sat,evalClause,List.any_eq_true]
+
+theorem debtSeed_one {n : Nat} (F : CNF n) (x : Assignment n) :
+    defectCount (debtCNF F) (debtLift x false) = 1 := by
+  have hg : ∀ c : List (Literal n),
+      evalClause (debtLift x false) (debtClause c) = true := by
+    intro c
+    simp [evalClause,debtClause,debtLift_switch]
+  have htail : ((F.map debtClause).filter
+      (fun c => !(evalClause (debtLift x false) c))) = [] := by
+    induction F with
+    | nil => rfl
+    | cons c F ih => simp [hg,ih]
+  simp [defectCount,debtCNF,evalClause,debtLift_switch,htail]
+
+-- Even a move of arbitrary radius with strictly smaller integral
+-- defect must recover an original satisfying witness. The initial
+-- one-defect promise is not a shortcut around arbitrary SAT.
+theorem debtStrictRepair_iff {n : Nat} (F : CNF n) (seed : Assignment n) :
+    (∃ y : Assignment (n+1),
+      defectCount (debtCNF F) y <
+        defectCount (debtCNF F) (debtLift seed false)) ↔
+      InhabitedSource ⟨n,F⟩ := by
+  rw [debtSeed_one]
+  constructor
+  · rintro ⟨y,hy⟩
+    have hz : defectCount (debtCNF F) y = 0 := by omega
+    exact (debtInhabited_iff F).1 ⟨y,(defectCount_zero_iff _ _).1 hz⟩
+  · intro h
+    obtain ⟨y,hy⟩ := (debtInhabited_iff F).2 h
+    exact ⟨y,by rw [(defectCount_zero_iff _ _).2 hy]; decide⟩
+
+#print axioms debtSat_iff
+#print axioms debtStrictRepair_iff
+
 namespace MCSP
 
 structure Gate where

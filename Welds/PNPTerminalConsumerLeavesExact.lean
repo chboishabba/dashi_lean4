@@ -2217,6 +2217,67 @@ theorem archiveInitClock_closed (N n : Nat) :
 #print axioms repeatHalve_power
 #print axioms archiveInitClock_closed
 
+
+
+-- §49: replay actual local pass transitions across the archived
+-- segment. The list is the consecutive cells seen by a rightward
+-- pass; each accepted step moves right and consumes no input.
+def markCells {a : Nat} (k : Nat) : List (Cell a) → List (Cell a)
+  | [] => []
+  | w::ws =>
+      {w with live := w.live && decide (k%2=1)} ::
+        markCells (k+(if w.live then 1 else 0)) ws
+
+def replayPassCells {q a : Nat} (P : LocalProgram q a) (input : Fin 3) :
+    Phase q a → List (Cell a) → Option (Phase q a × List (Cell a))
+  | p,[] => some (p,[])
+  | p,w::ws =>
+      match localStep P p w input with
+      | (Sum.inr z,b,.right,false) =>
+        (replayPassCells P input z ws).map (fun (t,bs) => (t,b::bs))
+      | _ => none
+
+theorem replayPassCells_exact {q a : Nat} (P : LocalProgram q a)
+    (input : Fin 3) (k : Nat) (ws : List (Cell a))
+    (interior : ∀ w ∈ ws, w.archive ≠ .endMark) :
+    replayPassCells P input (passState q a k) ws =
+      some (passState q a (k+markCount (ws.map Cell.live)),markCells k ws) := by
+  induction ws generalizing k with
+  | nil => simp [replayPassCells,markCells,markCount]
+  | cons w ws ih =>
+    have hw := interior w (by simp)
+    have rest : ∀ v ∈ ws, v.archive ≠ .endMark :=
+      fun v hv => interior v (List.mem_cons_of_mem _ hv)
+    simp only [replayPassCells,livePassStep P k w input hw]
+    rw [ih _ rest]
+    simp [markCells,markCount,Nat.add_assoc]
+
+theorem markCells_archive {a : Nat} (k : Nat) (ws : List (Cell a)) :
+    (markCells k ws).map Cell.archive = ws.map Cell.archive := by
+  induction ws generalizing k with
+  | nil => rfl
+  | cons w ws ih => simp [markCells,ih]
+
+theorem markCells_scratch {a : Nat} (k : Nat) (ws : List (Cell a)) :
+    (markCells k ws).map Cell.scratch = ws.map Cell.scratch := by
+  induction ws generalizing k with
+  | nil => rfl
+  | cons w ws ih => simp [markCells,ih]
+
+theorem markCells_live {a : Nat} (k : Nat) (ws : List (Cell a)) :
+    (markCells k ws).map Cell.live = halveMarks k (ws.map Cell.live) := by
+  induction ws generalizing k with
+  | nil => rfl
+  | cons w ws ih => simp [markCells,halveMarks,ih]
+
+#print axioms replayPassCells_exact
+#print axioms markCells_archive
+#print axioms markCells_live
+
+-- Full numeric configuration run still requires linking consecutive
+-- list cells to head positions and actual tape writes, then end-marker
+-- and return transitions. This is not yet the complete phase receipt.
+
 end ArchiveCompiler
 
 

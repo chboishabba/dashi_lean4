@@ -196,7 +196,7 @@ theorem pivotInsertSat_iff {n : Nat} (x : Assignment n) (v : Fin n)
 
 def pivotSource {n : Nat} (v : Fin n) (R P Q : List (Clause n)) :
     List (Clause n) :=
-  R ++ P.map (insert (v,true)) ++ Q.map (insert (v,false))
+  (R ++ P.map (insert (v,true))) ++ Q.map (insert (v,false))
 
 def pivotProject {n : Nat} (R P Q : List (Clause n)) :
     List (Clause n) :=

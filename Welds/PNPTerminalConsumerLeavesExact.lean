@@ -1506,6 +1506,58 @@ theorem prefixRun_full_exact {n : Nat} (hn : 0 < n) (s : Nat)
 #print axioms prefixRun_exact
 #print axioms prefixRun_full_exact
 
+
+-- A literal executable instantiation on the existing finite circuit
+-- inventory. This is a reference for exactness, NOT the conditional
+-- polynomial implementation: both the inventory and address scan
+-- can be exponentially large.
+def mergeCheck {n : Nat} (s : Nat) (old : Circuit)
+    (k : Fin (2^n)) (b : Bool) (C : Circuit) : Bool :=
+  legalStandard n C && decide (C.gates.length ≤ s) &&
+    (List.finRange (2^n)).all (fun i =>
+      decide (i.val < k.val → evalStandard n C i.val = evalStandard n old i.val)) &&
+    decide (evalStandard n C k.val = b)
+
+theorem mergeCheck_exact {n : Nat} (s : Nat) (old : Circuit)
+    (k : Fin (2^n)) (b : Bool) (C : Circuit) :
+    mergeCheck s old k b C = true ↔ MergeFits s old k b C := by
+  simp only [mergeCheck,Bool.and_eq_true,decide_eq_true_eq,
+    List.all_eq_true,MergeFits,and_assoc]
+  constructor
+  · rintro ⟨legal,cap,agree,bit⟩
+    exact ⟨legal,cap,fun i => agree i (by simp),bit⟩
+  · rintro ⟨legal,cap,agree,bit⟩
+    exact ⟨legal,cap,fun i _ => agree i,bit⟩
+
+def exhaustiveMerge (n s : Nat) : MergeProcedure n :=
+  fun old k b => (circuitInventory n s).find? (mergeCheck s old k b)
+
+theorem exhaustiveMerge_exact (n s : Nat) :
+    mergeProcedureExact s (exhaustiveMerge n s) := by
+  intro old k b
+  cases eq : exhaustiveMerge n s old k b with
+  | none =>
+    change ¬ ∃ C, MergeFits s old k b C
+    rintro ⟨C,good⟩
+    have mem := inventory_complete n s C good.1 good.2.1
+    have pass := (mergeCheck_exact s old k b C).2 good
+    unfold exhaustiveMerge at eq
+    have no := List.find?_eq_none.mp eq C mem
+    simp [pass] at no
+  | some C =>
+    change MergeFits s old k b C
+    apply (mergeCheck_exact s old k b C).1
+    unfold exhaustiveMerge at eq
+    exact List.find?_some eq
+
+theorem exhaustivePrefixRun_exact {n : Nat} (hn : 0 < n)
+    (s : Nat) (x : Table n) :
+    (∃ C, prefixRun x (exhaustiveMerge n s) (2^n) = some C) ↔ Low n s x :=
+  prefixRun_full_exact hn s x (exhaustiveMerge n s) (exhaustiveMerge_exact n s)
+
+#print axioms exhaustiveMerge_exact
+#print axioms exhaustivePrefixRun_exact
+
 end MCSP
 
 #print axioms tailDual

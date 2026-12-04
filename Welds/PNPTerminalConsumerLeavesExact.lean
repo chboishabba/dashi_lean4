@@ -2030,6 +2030,86 @@ theorem blankCode {a : Nat} : cellCode (blankCell a) = ⟨2,by omega⟩ := by
 #print axioms compiledLocalExact
 #print axioms initialCode
 #print axioms blankCode
+
+
+-- §47: transport the entire actual run, not just the local table.
+structure SymbolicConfig (q a : Nat) where
+  state : Sum Bool (Phase q a)
+  head : Int
+  cursor : Nat
+  tape : Int → Cell a
+
+def symbolicInitial (q a : Nat) : SymbolicConfig q a :=
+  ⟨.inr .start,0,0,fun _ => blankCell a⟩
+
+noncomputable def encodeConfig {q a : Nat} (P : LocalProgram q a)
+    (c : SymbolicConfig q a) : Config (compile P) :=
+  ⟨c.state.map id stateCode,c.head,c.cursor,fun i => cellCode (c.tape i)⟩
+
+def symbolicAdvance {q a n : Nat} (P : LocalProgram q a) (x : Table n)
+    (c : SymbolicConfig q a) (p : Phase q a) : SymbolicConfig q a :=
+  let (state,write,move,consume) := localStep P p (c.tape c.head) (inputAt x c.cursor)
+  let head := match move with
+    | .left => c.head - 1
+    | .stay => c.head
+    | .right => c.head + 1
+  ⟨state,head,
+    if consume && decide (c.cursor < 2^n) then c.cursor+1 else c.cursor,
+    fun i => if i = c.head then write else c.tape i⟩
+
+theorem encodeInitial {q a : Nat} (P : LocalProgram q a) :
+    encodeConfig P (symbolicInitial q a) = initial (compile P) := by
+  simp [encodeConfig,symbolicInitial,initial,initialCode,blankCode]
+
+theorem encodeAdvance {q a n : Nat} (P : LocalProgram q a) (x : Table n)
+    (c : SymbolicConfig q a) (p : Phase q a) :
+    encodeConfig P (symbolicAdvance P x c p) =
+      advance (compile P) x (encodeConfig P c) (stateCode p) := by
+  unfold symbolicAdvance advance encodeConfig
+  simp only [compiledLocalExact]
+  obtain ⟨state,write,move,consume⟩ := localStep P p (c.tape c.head) (inputAt x c.cursor)
+  cases move <;> simp [encodeStep,encodeConfig]
+  all_goals
+    congr 1
+    funext i
+    split <;> rfl
+
+def symbolicRunFrom {q a n : Nat} (P : LocalProgram q a) (x : Table n) :
+    Nat → SymbolicConfig q a → Option Bool
+  | 0,c => match c.state with
+    | .inl b => some b
+    | .inr _ => none
+  | t+1,c => match c.state with
+    | .inl b => some b
+    | .inr p => symbolicRunFrom P x t (symbolicAdvance P x c p)
+
+theorem encodeRunFrom {q a n : Nat} (P : LocalProgram q a) (x : Table n)
+    (t : Nat) (c : SymbolicConfig q a) :
+    runFrom (compile P) x t (encodeConfig P c) = symbolicRunFrom P x t c := by
+  induction t generalizing c with
+  | zero =>
+    cases h : c.state <;> simp [runFrom,symbolicRunFrom,encodeConfig,h]
+  | succ t ih =>
+    cases h : c.state with
+    | inl b => simp [runFrom,symbolicRunFrom,encodeConfig,h]
+    | inr p =>
+      have henc : (encodeConfig P c).state = .inr (stateCode p) := by
+        simp [encodeConfig,h]
+      simp only [runFrom,symbolicRunFrom,h,henc]
+      rw [← encodeAdvance]
+      exact ih _
+
+theorem encodeRun {q a n : Nat} (P : LocalProgram q a) (x : Table n)
+    (t : Nat) :
+    run (compile P) t x = symbolicRunFrom P x t (symbolicInitial q a) := by
+  unfold run
+  rw [← encodeInitial]
+  exact encodeRunFrom P x t _
+
+#print axioms encodeAdvance
+#print axioms encodeRun
+
+
 end ArchiveCompiler
 
 

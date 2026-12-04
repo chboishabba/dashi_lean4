@@ -1,3 +1,4 @@
+import Welds.PNPFixedSourceGainExact
 import Welds.PNPPuncturedSupportGainBisectionExact
 
 namespace PNPFrontierResolution
@@ -863,6 +864,121 @@ theorem exactFlatCoverLower {X : Type*} [DecidableEq X]
 #print axioms quadraticAnchorBit
 #print axioms quadraticDifferenceUnique
 #print axioms exactFlatCoverLower
+
+
+
+
+/-! §47 exact minimized original defect. Each active tail demands one
+Boolean pivot value. Min-sum/bucket elimination is classical (Dechter
+1999); the independent-block signed demand integration is DASHI.
+The minimum is attained by a literal Boolean assignment, not a relaxed
+energy bound. -/
+namespace DemandCompletion
+
+def cost (positive negative : Nat) (b : Bool) : Nat :=
+  if b then negative else positive
+
+def choose (positive negative : Nat) : Bool := decide (negative < positive)
+
+theorem choose_exact (p q : Nat) :
+    cost p q (choose p q) = min p q := by
+  by_cases h : q < p
+  · simp [choose,cost,h,Nat.min_eq_right (Nat.le_of_lt h)]
+  · have e : p ≤ q := by omega
+    simp [choose,cost,h,Nat.min_eq_left e]
+
+theorem min_le_cost (p q : Nat) (b : Bool) :
+    min p q ≤ cost p q b := by
+  cases b
+  · exact min_le_left _ _
+  · exact min_le_right _ _
+
+def demands (a : List (Bool × Bool)) (b : Bool) : Nat :=
+  (a.filter (fun z => z.1 && (z.2 == b))).length
+
+def occurrenceCost (a : List (Bool × Bool)) (b : Bool) : Nat :=
+  (a.filter (fun z => z.1 && (z.2 != b))).length
+
+theorem occurrenceCost_exact (a : List (Bool × Bool)) (b : Bool) :
+    occurrenceCost a b = cost (demands a true) (demands a false) b := by
+  cases b <;> induction a with
+  | nil => rfl
+  | cons z zs ih =>
+    rcases z with ⟨active,sign⟩
+    cases active <;> cases sign <;>
+      simp [occurrenceCost,demands,cost] at * <;> omega
+
+def blockCost {n : Nat} (outside : Nat) (a : Fin n → List (Bool × Bool))
+    (b : Assignment n) : Nat :=
+  outside + ∑ i, occurrenceCost (a i) (b i)
+
+def blockMinimum {n : Nat} (outside : Nat) (a : Fin n → List (Bool × Bool)) : Nat :=
+  outside + ∑ i, min (demands (a i) true) (demands (a i) false)
+
+def reopen {n : Nat} (a : Fin n → List (Bool × Bool)) : Assignment n :=
+  fun i => choose (demands (a i) true) (demands (a i) false)
+
+theorem blockMinimum_attained {n : Nat} (outside : Nat)
+    (a : Fin n → List (Bool × Bool)) :
+    blockCost outside a (reopen a) = blockMinimum outside a := by
+  simp [blockCost,blockMinimum,reopen,occurrenceCost_exact,choose_exact]
+
+theorem blockMinimum_lower {n : Nat} (outside : Nat)
+    (a : Fin n → List (Bool × Bool)) (b : Assignment n) :
+    blockMinimum outside a ≤ blockCost outside a b := by
+  unfold blockCost blockMinimum
+  apply Nat.add_le_add_left
+  apply Finset.sum_le_sum
+  intro i _
+  rw [occurrenceCost_exact]
+  exact min_le_cost _ _ _
+
+-- The original clause (pivot or tail) is false exactly when the tail
+-- is false and the pivot is not the demanded value.
+theorem clauseDemand_exact {n : Nat} (x : PNPFixedSourceGain.Assignment n)
+    (v : Fin n) (sign : Bool) (tail : List (PNPFixedSourceGain.Literal n)) :
+    !PNPFixedSourceGain.evalClause x ((v,sign)::tail) =
+      (!PNPFixedSourceGain.evalClause x tail && (x v != sign)) := by
+  cases hv : x v <;> cases sign <;>
+    cases ht : PNPFixedSourceGain.evalClause x tail <;>
+    simp [PNPFixedSourceGain.evalClause,hv] at ht ⊢ <;> simp_all
+
+-- Concrete consumer exit for the whole grouped original. An exact
+-- source partition must establish the given occurrence-count identity.
+-- Reopening is pointwise and does not require materialized resolvents.
+theorem originalMinimum_exact {n : Nat} {X : Type*}
+    (original : X → Assignment n → Nat)
+    (outside : X → Nat) (ports : X → Fin n → List (Bool × Bool))
+    (split : ∀ x b, original x b = blockCost (outside x) (ports x) b)
+    (x : X) :
+    (original x (reopen (ports x)) = blockMinimum (outside x) (ports x)) ∧
+      ∀ b, blockMinimum (outside x) (ports x) ≤ original x b := by
+  constructor
+  · rw [split]
+    exact blockMinimum_attained _ _
+  · intro b
+    rw [split]
+    exact blockMinimum_lower _ _ _
+
+theorem originalZero_iff {n : Nat} {X : Type*}
+    (original : X → Assignment n → Nat)
+    (outside : X → Nat) (ports : X → Fin n → List (Bool × Bool))
+    (split : ∀ x b, original x b = blockCost (outside x) (ports x) b)
+    (x : X) :
+    blockMinimum (outside x) (ports x) = 0 ↔
+      ∃ b, original x b = 0 := by
+  obtain ⟨hit,lower⟩ := originalMinimum_exact original outside ports split x
+  constructor
+  · intro h
+    exact ⟨reopen (ports x),hit.trans h⟩
+  · rintro ⟨b,h⟩
+    have e := lower b
+    omega
+
+#print axioms choose_exact
+#print axioms blockMinimum_attained
+#print axioms originalZero_iff
+end DemandCompletion
 
 
 end PNPFrontierResolution

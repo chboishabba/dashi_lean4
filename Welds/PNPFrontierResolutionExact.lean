@@ -435,4 +435,126 @@ theorem chargedStagesHarmonic (P : ℚ) (hp : 0 ≤ P)
 #print axioms functionalAuxProjection
 #print axioms chargedStagesHarmonic
 
+
+/-! Section42: no-growth and bounded active-scope acquisition on the
+same original resolution carrier. The representation bound is uniform
+for admitted stages; existence of a complete admission order is not
+claimed for arbitrary SAT. -/
+
+def Tautological {n : Nat} (c : Clause n) : Prop :=
+  ∃ l ∈ c, flip l ∈ c
+
+theorem tautologicalSat {n : Nat} (x : Assignment n) (c : Clause n)
+    (h : Tautological c) : SatClause x c := by
+  obtain ⟨l,hl,hf⟩ := h
+  by_cases e : x l.1 = l.2
+  · exact ⟨l,hl,e⟩
+  · refine ⟨flip l,hf,?_⟩
+    cases hb : l.2 <;> cases hx : x l.1 <;> simp_all [flip]
+
+-- The retained set, after deduplication, is literally a subset of the
+-- original tails. No cardinality bound on the raw cross product needed.
+theorem noGrowthUnionSubset {n : Nat} (P Q D : Finset (Clause n))
+    (origin : ∀ d ∈ D, ∃ p ∈ P, ∃ q ∈ Q, d = p ∪ q)
+    (admitted : ∀ p ∈ P, ∀ q ∈ Q,
+      ¬ Tautological (p ∪ q) → p ⊆ q ∨ q ⊆ p)
+    (clean : ∀ d ∈ D, ¬ Tautological d) :
+    D ⊆ P ∪ Q := by
+  intro d hd
+  obtain ⟨p,hp,q,hq,rfl⟩ := origin d hd
+  rcases admitted p hp q hq (clean _ hd) with h | h
+  · rw [Finset.union_eq_right.mpr h]
+    exact Finset.mem_union.mpr (Or.inr hq)
+  · rw [Finset.union_eq_left.mpr h]
+    exact Finset.mem_union.mpr (Or.inl hp)
+
+theorem noGrowthUnionCard {n : Nat} (P Q D : Finset (Clause n))
+    (origin : ∀ d ∈ D, ∃ p ∈ P, ∃ q ∈ Q, d = p ∪ q)
+    (admitted : ∀ p ∈ P, ∀ q ∈ Q,
+      ¬ Tautological (p ∪ q) → p ⊆ q ∨ q ⊆ p)
+    (clean : ∀ d ∈ D, ¬ Tautological d) :
+    D.card ≤ (P ∪ Q).card :=
+  Finset.card_le_card (noGrowthUnionSubset P Q D origin admitted clean)
+
+-- Each forbidden local assignment excludes precisely its own row on
+-- the original coordinate map, not every extension of a different row.
+def localBlock {n k : Nat} (coord : Fin k → Fin n)
+    (row : Fin k → Bool) : Clause n :=
+  Finset.univ.image (fun j => (coord j,!row j))
+
+theorem localBlock_exact {n k : Nat} (coord : Fin k → Fin n)
+    (row : Fin k → Bool) (x : Assignment n) :
+    SatClause x (localBlock coord row) ↔
+      (fun j => x (coord j)) ≠ row := by
+  classical
+  constructor
+  · rintro ⟨l,hl,hs⟩ e
+    obtain ⟨j,_,rfl⟩ := Finset.mem_image.mp hl
+    have same := congrFun e j
+    cases h : row j <;> simp_all
+  · intro ne
+    have diff : ∃ j, x (coord j) ≠ row j := by
+      by_contra hh
+      push_neg at hh
+      exact ne (funext hh)
+    obtain ⟨j,hj⟩ := diff
+    refine ⟨(coord j,!row j),Finset.mem_image.mpr ⟨j,Finset.mem_univ _,rfl⟩,?_⟩
+    cases h : row j <;> cases hx : x (coord j) <;> simp_all
+
+theorem localForbiddenRows_exact {n k : Nat} (coord : Fin k → Fin n)
+    (allowed : (Fin k → Bool) → Prop) (rows : List (Fin k → Bool))
+    (exactRows : ∀ r, r ∈ rows ↔ ¬ allowed r) (x : Assignment n) :
+    SatAll x (rows.map (localBlock coord)) ↔
+      allowed (fun j => x (coord j)) := by
+  classical
+  constructor
+  · intro h
+    by_contra bad
+    let r : Fin k → Bool := fun j => x (coord j)
+    have rm : r ∈ rows := (exactRows r).2 bad
+    have sat := h _ (List.mem_map.mpr ⟨r,rm,rfl⟩)
+    exact (localBlock_exact coord r x).1 sat rfl
+  · intro good c cm
+    obtain ⟨r,rm,rfl⟩ := List.mem_map.mp cm
+    apply (localBlock_exact coord r x).2
+    intro e
+    exact (exactRows r).1 rm (e ▸ good)
+
+-- The actual support cap makes every admitted local table bounded
+-- by its original grade. Sum growth, rather than repeatedly taking a
+-- new logarithm of an already enlarged formula.
+def VolumeStages (inc : Nat) : Nat → List Nat → Prop
+  | _, [] => True
+  | v, w::ws => w ≤ v+inc ∧ VolumeStages inc w ws
+
+theorem volumeStagesBound (inc v : Nat) (ws : List Nat)
+    (h : VolumeStages inc v ws) :
+    ∀ w ∈ ws, w ≤ v + ws.length*inc := by
+  induction ws generalizing v with
+  | nil => simp
+  | cons z zs ih =>
+    obtain ⟨hz,tail⟩ := h
+    intro w wm
+    rcases List.mem_cons.mp wm with e|e
+    · subst w
+      simp only [List.length_cons,Nat.succ_mul]
+      omega
+    · have bound := ih z tail w e
+      simp only [List.length_cons,Nat.succ_mul]
+      omega
+
+theorem admittedUnitDropCharge (w W W' Q U : Nat)
+    (hw : w ≤ Q) (hW : W ≤ U) (drop : W' < W) :
+    w*W ≤ (Q*U)*(W-W') := by
+  have positive : 1 ≤ W-W' := by omega
+  calc
+    w*W ≤ Q*U := Nat.mul_le_mul hw hW
+    _ = (Q*U)*1 := by simp
+    _ ≤ (Q*U)*(W-W') := Nat.mul_le_mul_left _ positive
+
+#print axioms noGrowthUnionSubset
+#print axioms localForbiddenRows_exact
+#print axioms volumeStagesBound
+#print axioms admittedUnitDropCharge
+
 end PNPFrontierResolution

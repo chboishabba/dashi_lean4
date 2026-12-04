@@ -809,6 +809,148 @@ theorem acceptsHigh_failure (mu : ℝ) (M : Machine) (c n : Nat)
 #print axioms online_splice_accept
 #print axioms acceptsHigh_failure
 
+
+/-! Section29: input-midpoint configuration collision on the literal
+online Machine. Equal arrival times are unnecessary: splice the
+earlier prefix to the later donor's suffix. This is a space /
+one-way communication lower-bound receiver, not a time lower bound. -/
+
+theorem inputAt_agreeBelow {n : Nat} (X Z : Table n) (k p : Nat)
+    (agree : ∀ i : Fin (2^n), i.val < k → Z i = X i)
+    (hp : p < k) : inputAt Z p = inputAt X p := by
+  by_cases h : p < 2^n
+  · simp only [inputAt,dif_pos h,agree ⟨p,h⟩ hp]
+  · simp [inputAt,h]
+
+theorem inputAt_agreeAbove {n : Nat} (Y Z : Table n) (k p : Nat)
+    (agree : ∀ i : Fin (2^n), k ≤ i.val → Z i = Y i)
+    (hp : k ≤ p) : inputAt Z p = inputAt Y p := by
+  by_cases h : p < 2^n
+  · simp only [inputAt,dif_pos h,agree ⟨p,h⟩ hp]
+  · simp [inputAt,h]
+
+theorem tick_input_eq {n : Nat} (M : Machine) (X Z : Table n)
+    (c : Config M) (h : inputAt Z c.cursor = inputAt X c.cursor) :
+    tick M Z c = tick M X c := by
+  cases hs : c.state with
+  | inl v => simp [tick,hs]
+  | inr q => simp [tick,hs,advance,h]
+
+theorem tick_cursor_ge {n : Nat} (M : Machine) (X : Table n)
+    (c : Config M) : c.cursor ≤ (tick M X c).cursor := by
+  cases hs : c.state with
+  | inl v => simp [tick,hs]
+  | inr q =>
+    simp only [tick,hs]
+    unfold advance
+    rcases hd : M.delta q (c.tape c.head) (inputAt X c.cursor) with ⟨st,w,mv,k⟩
+    simp only [hd]
+    split <;> omega
+
+theorem replay_prefix_agree {n : Nat} (M : Machine) (X Z : Table n)
+    (k t : Nat) (c : Config M)
+    (agree : ∀ i : Fin (2^n), i.val < k → Z i = X i)
+    (before : ∀ j, j < t → (replay M X j c).cursor < k) :
+    replay M Z t c = replay M X t c := by
+  induction t with
+  | zero => rfl
+  | succ t ih =>
+    have he := ih (fun j hj => before j (by omega))
+    change tick M Z (replay M Z t c) = tick M X (replay M X t c)
+    rw [he]
+    exact tick_input_eq M X Z _ (inputAt_agreeBelow X Z k _ agree
+      (before t (by omega)))
+
+theorem runFrom_suffix_agree {n : Nat} (M : Machine) (Y Z : Table n)
+    (k t : Nat) (c : Config M)
+    (agree : ∀ i : Fin (2^n), k ≤ i.val → Z i = Y i)
+    (after : k ≤ c.cursor) :
+    runFrom M Z t c = runFrom M Y t c := by
+  induction t generalizing c with
+  | zero => rfl
+  | succ t ih =>
+    simp only [runFrom_tick]
+    rw [tick_input_eq M Y Z c (inputAt_agreeAbove Y Z k _ agree after)]
+    exact ih _ (after.trans (tick_cursor_ge M Y c))
+
+theorem runFrom_add {n : Nat} (M : Machine) (X : Table n)
+    (a b : Nat) (c : Config M) :
+    runFrom M X (a+b) c = runFrom M X b (replay M X a c) := by
+  induction a generalizing c with
+  | zero => simp [replay]
+  | succ a ih =>
+    rw [Nat.succ_add,runFrom_tick,ih,← replay_succ_start]
+
+theorem runFrom_extend {n : Nat} (M : Machine) (X : Table n)
+    (a b : Nat) (c : Config M) (v : Bool)
+    (h : runFrom M X a c = some v) :
+    runFrom M X (a+b) c = some v := by
+  rw [runFrom_add]
+  have ho : outcome (replay M X a c) = some v := by
+    rwa [runFrom_replay] at h
+  cases hs : (replay M X a c).state with
+  | inl w =>
+    have hw : w = v := by simpa [outcome,hs] using ho
+    subst w
+    cases b <;> simp [runFrom,hs]
+  | inr q => simp [outcome,hs] at ho
+
+theorem early_prefix_accept {n : Nat} (M : Machine) (X Z : Table n)
+    (k T : Nat)
+    (agree : ∀ i : Fin (2^n), i.val < k → Z i = X i)
+    (before : ∀ j, j < T → (traceAt M X j).cursor < k)
+    (hx : run M T X = some true) : run M T Z = some true := by
+  have he : traceAt M Z T = traceAt M X T :=
+    replay_prefix_agree M X Z k T (initial M) agree before
+  rw [run,runFrom_replay] at hx ⊢
+  change outcome (traceAt M Z T) = some true
+  rw [he]
+  exact hx
+
+theorem midpoint_collision_accept {n : Nat} (M : Machine)
+    (X Y Z : Table n) (k a b T : Nat)
+    (ha : a ≤ b) (hb : b ≤ T)
+    (left : ∀ i : Fin (2^n), i.val < k → Z i = X i)
+    (right : ∀ i : Fin (2^n), k ≤ i.val → Z i = Y i)
+    (before : ∀ j, j < a → (traceAt M X j).cursor < k)
+    (after : k ≤ (traceAt M Y b).cursor)
+    (collision : traceAt M X a = traceAt M Y b)
+    (hy : run M T Y = some true) : run M T Z = some true := by
+  have hp : traceAt M Z a = traceAt M X a :=
+    replay_prefix_agree M X Z k a (initial M) left before
+  have hs : runFrom M Y (T-b) (traceAt M Y b) = some true := by
+    have h := runFrom_add M Y b (T-b) (initial M)
+    rw [Nat.add_sub_of_le hb] at h
+    exact h.symm.trans hy
+  have hz : run M (a+(T-b)) Z = some true := by
+    unfold run
+    rw [runFrom_add]
+    change runFrom M Z (T-b) (traceAt M Z a) = some true
+    rw [hp,collision,runFrom_suffix_agree M Y Z k (T-b) _ right after]
+    exact hs
+  have hle : a+(T-b) ≤ T := by omega
+  have he := runFrom_extend M Z (a+(T-b)) (T-(a+(T-b)))
+    (initial M) true hz
+  simpa [run,Nat.add_sub_of_le hle] using he
+
+theorem midpoint_collision_failure {n : Nat} (mu : ℝ)
+    (M : Machine) (X Y Z : Table n) (c k a b : Nat)
+    (ha : a ≤ b) (hb : b ≤ nearClock c n)
+    (left : ∀ i : Fin (2^n), i.val < k → Z i = X i)
+    (right : ∀ i : Fin (2^n), k ≤ i.val → Z i = Y i)
+    (before : ∀ j, j < a → (traceAt M X j).cursor < k)
+    (after : k ≤ (traceAt M Y b).cursor)
+    (collision : traceAt M X a = traceAt M Y b)
+    (hy : run M (nearClock c n) Y = some true)
+    (high : ¬ Low n (threshold mu n) Z) : Failure mu M c n Z :=
+  acceptsHigh_failure mu M c n Z
+    (midpoint_collision_accept M X Y Z k a b (nearClock c n)
+      ha hb left right before after collision hy) high
+
+#print axioms early_prefix_accept
+#print axioms midpoint_collision_accept
+#print axioms midpoint_collision_failure
+
 end MCSP
 
 #print axioms tailDual

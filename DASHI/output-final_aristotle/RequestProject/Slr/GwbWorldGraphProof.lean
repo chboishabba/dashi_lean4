@@ -204,9 +204,9 @@ theorem qualifiedYearRowsExact (entity : Json) (subject property target : String
 
 /-- Construct the JMD property proof directly from the independently
     reopened original EntityData, not from an SLR candidate triple. -/
-def importedEntityPropertyProof? (matches : Bool) (kb : PKB)
+def importedEntityPropertyProof? (qidMatches : Bool) (kb : PKB)
     (subject property target : String) : Option CheckedWorldProperty := do
-  if !matches then none else
+  if !qidMatches then none else
     let p := Pid.wd property
     let s := Qid.wd subject
     let o := Qid.wd target
@@ -321,13 +321,13 @@ theorem recordedQualifiedYearPremiseSound {entity : Json} {subject property targ
 proof witness rather than trusting a cached Boolean or caller KB. -/
 theorem recordedItemPremiseOfSharedChecks (entity : Json)
     (subject property target : String) (revision : Nat)
-    (matches : Bool) (kb : PKB)
-    (hm : matches = jsonEntityMatchesQid subject entity)
+    (qidMatches : Bool) (kb : PKB)
+    (hm : qidMatches = jsonEntityMatchesQid subject entity)
     (hk : kb = pkbFromImportedEntities (Cli.entitiesOfJson entity))
     (hr : exactEntityRevision entity subject revision = true)
-    (hp : (importedEntityPropertyProof? matches kb subject property target).isSome = true) :
+    (hp : (importedEntityPropertyProof? qidMatches kb subject property target).isSome = true) :
     RecordedItemPremise entity subject property target revision := by
-  subst matches
+  subst qidMatches
   subst kb
   exact recordedItemPremiseOfChecks entity subject property target revision hr hp
 
@@ -335,15 +335,15 @@ theorem recordedItemPremiseOfSharedChecks (entity : Json)
 are independent requirements. No cross-row start/end join is permitted. -/
 theorem recordedQualifiedYearPremiseOfSharedChecks (entity : Json)
     (subject property target : String) (revision startYear endYear : Nat)
-    (matches : Bool) (kb : PKB)
-    (hm : matches = jsonEntityMatchesQid subject entity)
+    (qidMatches : Bool) (kb : PKB)
+    (hm : qidMatches = jsonEntityMatchesQid subject entity)
     (hk : kb = pkbFromImportedEntities (Cli.entitiesOfJson entity))
     (hr : exactEntityRevision entity subject revision = true)
-    (hp : (importedEntityPropertyProof? matches kb subject property target).isSome = true)
+    (hp : (importedEntityPropertyProof? qidMatches kb subject property target).isSome = true)
     (hy : (qualifiedYearRows entity subject property target startYear endYear).isEmpty = false) :
     RecordedQualifiedYearPremise entity subject property target revision startYear endYear := by
   have item := recordedItemPremiseOfSharedChecks entity subject property target revision
-    matches kb hm hk hr hp
+    qidMatches kb hm hk hr hp
   obtain ⟨w, hw⟩ := item.2
   refine ⟨hr, ?_⟩
   cases hrows : qualifiedYearRows entity subject property target startYear endYear with

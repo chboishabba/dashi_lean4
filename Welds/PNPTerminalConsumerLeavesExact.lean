@@ -4435,6 +4435,126 @@ end NestedDecision
 #print axioms nestedSelectorExact
 #print axioms nestedBoundedExact
 
+
+/-! §61: signed physical folding and the size-only local call envelope.
+This proves the carrier/read-write algebra, not the entire finite
+control induction for the physical encoder, odometer and simulator. -/
+namespace FoldedStandard
+
+structure Tape (A : Type) where
+  home : A
+  pair : Nat → A × A
+
+def fold {A : Type} (t : Int → A) : Tape A :=
+  ⟨t 0,fun i => (t (Int.ofNat (i+1)),t (Int.negSucc i))⟩
+
+def read {A : Type} (t : Tape A) : Int → A
+  | .ofNat 0 => t.home
+  | .ofNat (i+1) => (t.pair i).1
+  | .negSucc i => (t.pair i).2
+
+theorem read_fold {A : Type} (t : Int → A) (i : Int) :
+    read (fold t) i=t i := by
+  cases i with
+  | ofNat n => cases n <;> rfl
+  | negSucc n => rfl
+
+theorem fold_read {A : Type} (t : Tape A) :
+    fold (read t)=t := by
+  cases t
+  rfl
+
+def write {A : Type} (t : Tape A) (i : Int) (v : A) : Tape A :=
+  match i with
+  | .ofNat 0 => {t with home:=v}
+  | .ofNat (j+1) => {t with pair:=fun k =>
+      if k=j then (v,(t.pair k).2) else t.pair k}
+  | .negSucc j => {t with pair:=fun k =>
+      if k=j then ((t.pair k).1,v) else t.pair k}
+
+theorem read_write {A : Type} (t : Tape A) (i j : Int) (v : A) :
+    read (write t i v) j=if j=i then v else read t j := by
+  cases i with
+  | ofNat i =>
+    cases i with
+    | zero =>
+      cases j with
+      | ofNat j => cases j <;> simp [read,write]
+      | negSucc j => simp [read,write]
+    | succ i =>
+      cases j with
+      | ofNat j =>
+        cases j with
+        | zero => simp [read,write]
+        | succ j => by_cases e : j=i <;> simp [read,write,e]
+      | negSucc j => by_cases e : j=i <;> simp [read,write,e]
+  | negSucc i =>
+    cases j with
+    | ofNat j =>
+      cases j with
+      | zero => simp [read,write]
+      | succ j => by_cases e : j=i <;> simp [read,write,e]
+    | negSucc j => by_cases e : j=i <;> simp [read,write,e]
+
+theorem write_fold {A : Type} (t : Int → A) (i : Int) (v : A) :
+    read (write (fold t) i v) = fun j => if j=i then v else t j := by
+  funext j
+  rw [read_write,read_fold]
+
+-- Paired tape cells are a bounded factor in physical alphabet size:
+-- origin (a symbols × head bit), away (two a symbols × three head
+-- markers × three clock markers), and one implicit blank.
+def scratchAlphabet (a : Nat) : Nat := 2*a+9*a*a+1
+
+def callClock (c d L : Nat) : Nat := c*(L+1)^d
+
+theorem callSpanBound (c d L : Nat) :
+    L+callClock c d L+1 ≤ (c+1)*(L+1)^(d+1) := by
+  let b:=L+1
+  let p:=b^d
+  have hb : 1≤b := by dsimp [b]; omega
+  have hp : 1≤p := by
+    dsimp [p,b]
+    positivity
+  have h₁ : b≤b*p := by
+    simpa using Nat.mul_le_mul_left b hp
+  have h₂ : p≤b*p := by
+    simpa using Nat.mul_le_mul_right p hb
+  have h₃ := Nat.mul_le_mul_left c h₂
+  change L+c*p+1 ≤ (c+1)*b^(d+1)
+  rw [pow_succ]
+  change L+c*p+1 ≤ (c+1)*(p*b)
+  calc
+    L+c*p+1 = b+c*p := by dsimp [b]; omega
+    _ ≤ b*p+c*(b*p) := Nat.add_le_add h₁ h₃
+    _ = (c+1)*(p*b) := by ring
+
+-- The implementation has a quadratic envelope in prepared frame
+-- size plus the exact clock. This algebra absorbs that envelope
+-- into a polynomial of the original serialized input length.
+theorem quadraticCallEnvelope (c d L K W : Nat)
+    (fits : W≤K*(L+callClock c d L+1)^2) :
+    W≤(K*(c+1)^2)*(L+1)^(2*(d+1)) := by
+  let a:=L+callClock c d L+1
+  let b:=(c+1)*(L+1)^(d+1)
+  have h : a≤b := callSpanBound c d L
+  have sq : a^2≤b^2 := by
+    simpa [pow_two] using Nat.mul_le_mul h h
+  calc
+    W≤K*a^2 := fits
+    _≤K*b^2 := Nat.mul_le_mul_left K sq
+    _=(K*(c+1)^2)*(L+1)^(2*(d+1)) := by
+      dsimp [b]
+      rw [mul_pow,← pow_mul]
+      rw [Nat.mul_comm (d+1) 2]
+      ring
+
+end FoldedStandard
+
+#print axioms FoldedStandard.read_write
+#print axioms FoldedStandard.callSpanBound
+#print axioms FoldedStandard.quadraticCallEnvelope
+
 end MCSP
 
 #print axioms tailDual

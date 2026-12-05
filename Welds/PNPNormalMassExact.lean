@@ -233,4 +233,65 @@ end DensityWidth
 #print axioms residualNormals_rank_drop
 #print axioms residualNormal_difference
 
+
+/-! §57: deficient-core reopening from the checked independent
+normal extension. The original core observation is fixed, not
+replaced by a representative with merely the same Boolean answer. -/
+section DeficientCore
+variable {M A B : Type*}
+  [AddCommGroup M] [Module F M]
+  [AddCommGroup A] [Module F A]
+  [AddCommGroup B] [Module F B]
+
+theorem reopenCoreObservations (L : M →ₗ[F] A) (R : M →ₗ[F] B)
+    (x : M) (target : B)
+    (onto : Function.Surjective (R.comp L.ker.subtype)) :
+    ∃ y : M, L y=L x ∧ R y=target := by
+  obtain ⟨z,hz⟩ := onto (target-R x)
+  have hk : L (z : M)=0 := LinearMap.mem_ker.mp z.property
+  change R (z : M)=target-R x at hz
+  refine ⟨x+(z : M),?_,?_⟩
+  · rw [map_add,hk,add_zero]
+  · rw [map_add,hz]; abel
+
+-- The checked independent outside rows give full range on the core
+-- kernel. This is the exact receiver for the Gaussian rank certificate;
+-- it does not establish existence of a small deficient core.
+theorem reopenCoreRank [FiniteDimensional F M] [FiniteDimensional F B]
+    (L : M →ₗ[F] A) (R : M →ₗ[F] B)
+    (x : M) (target : B)
+    (rank : Module.finrank F (R.comp L.ker.subtype).range =
+      Module.finrank F B) :
+    ∃ y : M, L y=L x ∧ R y=target := by
+  apply reopenCoreObservations L R x target
+  apply LinearMap.range_eq_top.mp
+  exact Submodule.eq_top_of_finrank_eq rank
+
+-- Original core validity factors through all its normals; each
+-- outside forbidden flat contains its selected representative row.
+-- Hence complementing those row values reopens an original witness.
+theorem reopenCoreAvoids [FiniteDimensional F M]
+    {k : Nat} (L : M →ₗ[F] A) (R : M →ₗ[F] (Fin k → F))
+    (coreValid : A → Prop) (bad : Fin k → F)
+    (outside : Fin k → M → Prop)
+    (necessary : ∀ i y, outside i y → R y i=bad i)
+    (x : M) (valid : coreValid (L x))
+    (rank : Module.finrank F (R.comp L.ker.subtype).range =
+      Module.finrank F (Fin k → F)) :
+    ∃ y : M, L y=L x ∧ coreValid (L y) ∧ ∀ i, ¬ outside i y := by
+  obtain ⟨y,hy,hr⟩ := reopenCoreRank L R x (fun i => bad i+1) rank
+  refine ⟨y,hy,hy.symm ▸ valid,?_⟩
+  intro i h
+  have eq : bad i+1=bad i := (congrFun hr i).symm.trans (necessary i y h)
+  have one : (1 : F)=0 := by
+    calc
+      1 = (bad i+1)-bad i := by abel
+      _ = 0 := by rw [eq,sub_self]
+  exact one_ne_zero one
+
+end DeficientCore
+
+#print axioms reopenCoreRank
+#print axioms reopenCoreAvoids
+
 end PNPNormalMass

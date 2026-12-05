@@ -2622,6 +2622,122 @@ theorem initEndBlankAdvance {q a n : Nat} (P : LocalProgram q a)
 #print axioms initEndBlankAdvance
 
 
+
+/-! §51 composition: actual unary scan followed by its terminating
+write/turn, with exact continuation clock and unchanged cursor. -/
+theorem symbolicAppendUnaryRun {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (k fuel : Nat)
+    (state : c.state=.inr .appendUnary)
+    (unary : ∀ j : Nat, j<k →
+      (c.tape (c.head+(j : Int))).scratch=.value .unary)
+    (blank : (c.tape (c.head+(k : Int))).scratch=.value .blank) :
+    symbolicRunFrom P x (k+1+fuel) c =
+      symbolicRunFrom P x fuel
+        (scratchTurn (markerMove c .appendUnary (k : Int))
+          (.backTo .pass) (.value .unary)) := by
+  rw [show k+1+fuel=k+(fuel+1) by omega,
+    symbolicUnaryScan P x c .appendUnary k (fuel+1) (Or.inl rfl) state unary]
+  have h : ((markerMove c .appendUnary (k : Int)).tape
+      (markerMove c .appendUnary (k : Int)).head).scratch=.value .blank := blank
+  simp only [symbolicRunFrom,markerMove,
+    appendUnaryBlankAdvance P x (markerMove c .appendUnary (k : Int)) h]
+
+theorem symbolicInitEndRun {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (k fuel : Nat)
+    (state : c.state=.inr .initEnd)
+    (unary : ∀ j : Nat, j<k →
+      (c.tape (c.head+(j : Int))).scratch=.value .unary)
+    (blank : (c.tape (c.head+(k : Int))).scratch=.value .blank) :
+    symbolicRunFrom P x (k+1+fuel) c =
+      symbolicRunFrom P x fuel
+        (scratchTurn (markerMove c .initEnd (k : Int))
+          (.seekL true) .rightMark) := by
+  rw [show k+1+fuel=k+(fuel+1) by omega,
+    symbolicUnaryScan P x c .initEnd k (fuel+1) (Or.inr rfl) state unary]
+  have h : ((markerMove c .initEnd (k : Int)).tape
+      (markerMove c .initEnd (k : Int)).head).scratch=.value .blank := blank
+  simp only [symbolicRunFrom,markerMove,
+    initEndBlankAdvance P x (markerMove c .initEnd (k : Int)) h]
+
+-- Physical archive is invariant at EVERY address, including both
+-- markers, not merely in the transformed list at the end of a pass.
+theorem passSegmentArchiveAt {q a : Nat} (c : SymbolicConfig q a)
+    (k : Nat) (ws : List (Cell a)) (i : Int)
+    (reads : ReadsSegment c.tape c.head ws) :
+    ((passSegmentEnd k ws c).tape i).archive=(c.tape i).archive := by
+  induction ws generalizing c k with
+  | nil => rfl
+  | cons w ws ih =>
+      have rdTail := passWrite_readsTail k w ws c reads
+      simp only [passSegmentEnd]
+      rw [ih (passWrite k w c) (k+(if w.live then 1 else 0)) rdTail]
+      have readHead : c.tape c.head=w := reads.1
+      by_cases e : i=c.head
+      · subst i
+        simp [passWrite,readHead]
+      · simp [passWrite,e]
+
+-- Compose the actual even pass, the right-marker turn, the full
+-- physical return, and the left-marker turn. The hypotheses on
+-- addresses concern only the original tape, not an assumed result.
+theorem symbolicEvenPassReturn {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (ws : List (Cell a)) (fuel : Nat)
+    (state : c.state=.inr (passState q a 0))
+    (reads : ReadsSegment c.tape c.head ws)
+    (interior : ∀ w ∈ ws, w.archive≠.endMark)
+    (right : (c.tape (c.head+(ws.length : Int))).archive=.endMark)
+    (left : (c.tape (c.head-1)).archive=.leftMark)
+    (noLeft : ∀ j : Nat, j<ws.length →
+      (c.tape (c.head+(j : Int))).archive≠.leftMark)
+    (positive : 2≤markCount (ws.map Cell.live))
+    (even : markCount (ws.map Cell.live)%2=0) :
+    symbolicRunFrom P x (2*ws.length+2+fuel) c =
+      symbolicRunFrom P x fuel
+        (markerMove
+          (returnShift
+            (markerMove (passSegmentEnd 0 ws c) (.backTo .appendUnary) (-1))
+            ws.length) .appendUnary 1) := by
+  let z := passSegmentEnd 0 ws c
+  let d := markerMove z (.backTo .appendUnary) (-1)
+  obtain ⟨hs,hh,hcursor⟩ := passSegment_geometry c 0 ws state
+  have zs : z.state=.inr (passState q a (markCount (ws.map Cell.live))) := by
+    simpa [z] using hs
+  have zh : z.head=c.head+(ws.length : Int) := hh
+  have zm : (z.tape z.head).archive=.endMark := by
+    rw [show (z.tape z.head).archive=(c.tape z.head).archive from
+      passSegmentArchiveAt c 0 ws z.head reads,zh]
+    exact right
+  have turn := evenMarkerAdvance P x z (markCount (ws.map Cell.live)) zm positive even
+  have dh : d.head=c.head+(ws.length : Int)-1 := by simp [d,markerMove,zh]; omega
+  have di : ∀ j : Nat, j<ws.length →
+      (d.tape (d.head-(j : Int))).archive≠.leftMark := by
+    intro j hj
+    let t := ws.length-1-j
+    have ht : t<ws.length := by dsimp [t]; omega
+    have addr : d.head-(j : Int)=c.head+(t : Int) := by dsimp [t]; omega
+    rw [addr]
+    change (z.tape (c.head+(t : Int))).archive≠.leftMark
+    rw [show (z.tape (c.head+(t : Int))).archive=
+      (c.tape (c.head+(t : Int))).archive from passSegmentArchiveAt c 0 ws _ reads]
+    exact noLeft t ht
+  have dm : (d.tape (d.head-(ws.length : Int))).archive=.leftMark := by
+    have addr : d.head-(ws.length : Int)=c.head-1 := by omega
+    rw [addr]
+    change (z.tape (c.head-1)).archive=.leftMark
+    rw [show (z.tape (c.head-1)).archive=(c.tape (c.head-1)).archive from
+      passSegmentArchiveAt c 0 ws _ reads]
+    exact left
+  rw [show 2*ws.length+2+fuel=ws.length+(ws.length+1+fuel+1) by omega,
+    symbolicPassSegmentRun P x c 0 ws (ws.length+1+fuel+1) state reads interior]
+  change symbolicRunFrom P x (ws.length+1+fuel+1) z = _
+  simp only [symbolicRunFrom,zs,turn]
+  exact symbolicReturnThroughMarker P x d .appendUnary ws.length fuel rfl di dm
+
+#print axioms symbolicAppendUnaryRun
+#print axioms symbolicInitEndRun
+#print axioms passSegmentArchiveAt
+#print axioms symbolicEvenPassReturn
+
 end ArchiveCompiler
 
 

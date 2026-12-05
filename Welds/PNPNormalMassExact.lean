@@ -181,4 +181,56 @@ theorem kernel_basis_card {M N : Type*} [AddCommGroup M] [Module F M]
   rw [fibre_card L x,Fintype.card_congr basis]
   simp [F,Fintype.card_fun]
 
+
+/-! §56: affine density-width descent on the existing normal-space
+geometry. A rejected direct-sum block has a nonzero overlap with the
+selected normal span. Restriction to a fixed selected-normal value
+therefore strictly reduces the remaining normal rank. -/
+section DensityWidth
+
+variable {M : Type*} [AddCommGroup M] [Module F M]
+  [FiniteDimensional F M]
+
+def residualNormals (U V : Submodule F M) : U →ₗ[F] M ⧸ V :=
+  V.mkQ.comp U.subtype
+
+theorem residualNormals_kills_overlap (U V : Submodule F M)
+    (x : U) (hx : (x : M) ∈ V) : residualNormals U V x=0 := by
+  change V.mkQ (x : M)=0
+  exact Submodule.Quotient.eq_zero_iff_mem.mpr hx
+
+theorem residualNormals_rank_drop (U V : Submodule F M)
+    (x : U) (hx : x≠0) (hv : (x : M) ∈ V) :
+    Module.finrank F (residualNormals U V).range < Module.finrank F U := by
+  have hk : x ∈ (residualNormals U V).ker :=
+    LinearMap.mem_ker.mpr (residualNormals_kills_overlap U V x hv)
+  have hne : (residualNormals U V).ker ≠ ⊥ := by
+    intro e
+    rw [e,Submodule.mem_bot] at hk
+    exact hx hk
+  have hp : 0 < Module.finrank F (residualNormals U V).ker := by
+    by_contra h
+    have hz : Module.finrank F (residualNormals U V).ker=0 := by omega
+    exact hne (Submodule.finrank_eq_zero.mp hz)
+  have hr := (residualNormals U V).finrank_range_add_finrank_ker
+  omega
+
+-- At a fixed value of the selected observation, equivalent residual
+-- normal directions cannot distinguish two remaining points.
+theorem residualNormal_difference (U V : Submodule F M)
+    (l r : M →ₗ[F] F) (agree : ∀ v∈V,l v=r v)
+    (u w : U) (same : residualNormals U V u=residualNormals U V w) :
+    l u-r u=l w-r w := by
+  have h : residualNormals U V (u-w)=0 := by rw [map_sub,same,sub_self]
+  have hv : (u : M)-(w : M)∈V :=
+    Submodule.Quotient.eq_zero_iff_mem.mp h
+  have e := agree _ hv
+  rw [map_sub,map_sub] at e
+  linear_combination e
+
+end DensityWidth
+
+#print axioms residualNormals_rank_drop
+#print axioms residualNormal_difference
+
 end PNPNormalMass

@@ -2895,6 +2895,98 @@ theorem symbolicShiftLeftRun {q a n : Nat} (P : LocalProgram q a)
 #print axioms shiftInteriorGeometry
 #print axioms symbolicShiftLeftRun
 
+
+/-! §54: right-to-left relocation fold. Hypotheses refer to the
+original physical scratch interval; unread cells stay unchanged. -/
+def shiftInteriorFold {q a : Nat} : Nat → SymbolicConfig q a → SymbolicConfig q a
+  | 0,c => c
+  | k+1,c => shiftInteriorFold k (shiftInteriorEnd c)
+
+theorem shiftInteriorUnread {q a : Nat} (c : SymbolicConfig q a) (i : Int)
+    (h : i≤c.head) : (shiftInteriorEnd c).tape i=c.tape i := by
+  have ne : i≠c.head+1 := by omega
+  simp [shiftInteriorEnd,markerMove,scratchWriteMove,ne]
+
+theorem symbolicShiftFoldRun {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (k fuel : Nat)
+    (state : c.state=.inr .shiftRead)
+    (interior : ∀ j : Nat, j<k →
+      (c.tape (c.head-(j : Int))).scratch≠.leftMark) :
+    symbolicRunFrom P x (3*k+fuel) c =
+      symbolicRunFrom P x fuel (shiftInteriorFold k c) := by
+  induction k generalizing c with
+  | zero => simp [shiftInteriorFold]
+  | succ k ih =>
+      have first : (c.tape c.head).scratch≠.leftMark := by
+        simpa using interior 0 (by omega)
+      have head := (shiftInteriorGeometry c).1
+      have rest : ∀ j : Nat, j<k →
+          ((shiftInteriorEnd c).tape ((shiftInteriorEnd c).head-(j : Int))).scratch≠.leftMark := by
+        intro j hj
+        rw [head,shiftInteriorUnread c _ (by omega)]
+        have addr : c.head-1-(j : Int)=c.head-((j+1 : Nat) : Int) := by omega
+        rw [addr]
+        exact interior (j+1) (by omega)
+      rw [show 3*(k+1)+fuel=3+(3*k+fuel) by omega,
+        symbolicShiftInteriorRun P x c (3*k+fuel) state first]
+      exact ih (shiftInteriorEnd c) rfl rest
+
+theorem shiftFoldGeometry {q a : Nat} (c : SymbolicConfig q a) (k : Nat) :
+    (shiftInteriorFold k c).head=c.head-(k : Int) ∧
+    (shiftInteriorFold k c).cursor=c.cursor ∧
+    (∀ i, ((shiftInteriorFold k c).tape i).archive=(c.tape i).archive) ∧
+    (∀ i, i≤c.head-(k : Int) → (shiftInteriorFold k c).tape i=c.tape i) := by
+  induction k generalizing c with
+  | zero => simp [shiftInteriorFold]
+  | succ k ih =>
+      obtain ⟨head,cursor,copy,archive⟩ := shiftInteriorGeometry c
+      obtain ⟨hh,hc,ha,hu⟩ := ih (shiftInteriorEnd c)
+      simp only [shiftInteriorFold]
+      refine ⟨?_,hc.trans cursor,?_,?_⟩
+      · rw [hh,head]; omega
+      · intro i; exact (ha i).trans (archive i)
+      · intro i hi
+        rw [hu i (by rw [head]; omega),shiftInteriorUnread c i (by omega)]
+
+theorem shiftFoldState {q a : Nat} (c : SymbolicConfig q a) (k : Nat)
+    (state : c.state=.inr .shiftRead) :
+    (shiftInteriorFold k c).state=.inr .shiftRead := by
+  induction k generalizing c with
+  | zero => exact state
+  | succ k ih => exact ih (shiftInteriorEnd c) rfl
+
+theorem symbolicShiftThroughLeft {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (k fuel : Nat)
+    (state : c.state=.inr .shiftRead)
+    (interior : ∀ j : Nat, j<k →
+      (c.tape (c.head-(j : Int))).scratch≠.leftMark)
+    (left : (c.tape (c.head-(k : Int))).scratch=.leftMark) :
+    symbolicRunFrom P x (3*k+4+fuel) c =
+      symbolicRunFrom P x fuel (shiftLeftEnd (shiftInteriorFold k c)) := by
+  have geom := shiftFoldGeometry c k
+  have last : ((shiftInteriorFold k c).tape (shiftInteriorFold k c).head).scratch=.leftMark := by
+    rw [geom.1,geom.2.2.2 _ (by omega)]
+    exact left
+  rw [show 3*k+4+fuel=3*k+(4+fuel) by omega,
+    symbolicShiftFoldRun P x c k (4+fuel) state interior]
+  exact symbolicShiftLeftRun P x (shiftInteriorFold k c) fuel
+    (shiftFoldState c k state) last
+
+theorem numericShiftThroughLeft {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (k fuel : Nat)
+    (state : c.state=.inr .shiftRead)
+    (interior : ∀ j : Nat, j<k →
+      (c.tape (c.head-(j : Int))).scratch≠.leftMark)
+    (left : (c.tape (c.head-(k : Int))).scratch=.leftMark) :
+    runFrom (compile P) x (3*k+4+fuel) (encodeConfig P c) =
+      runFrom (compile P) x fuel (encodeConfig P (shiftLeftEnd (shiftInteriorFold k c))) := by
+  simp only [encodeRunFrom]
+  exact symbolicShiftThroughLeft P x c k fuel state interior left
+
+#print axioms symbolicShiftFoldRun
+#print axioms shiftFoldGeometry
+#print axioms numericShiftThroughLeft
+
 end ArchiveCompiler
 
 

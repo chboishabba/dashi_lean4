@@ -2795,6 +2795,106 @@ theorem symbolicSingletonPassReturn {q a n : Nat} (P : LocalProgram q a)
 
 #print axioms symbolicSingletonPassReturn
 
+
+/-! §53: actual scratch relocation microcycle on the existing machine.
+The input cursor is unchanged and every archive coordinate survives.
+The full right-to-left fold and initial findR/shiftR schedule remain
+separate. -/
+def scratchWriteMove {q a : Nat} (c : SymbolicConfig q a)
+    (p : Phase q a) (v : Scratch a) (d : Int) : SymbolicConfig q a :=
+  ⟨.inr p,c.head+d,c.cursor,
+    fun i => if i=c.head then {c.tape i with scratch := v} else c.tape i⟩
+
+theorem scratchWriteArchive {q a : Nat} (c : SymbolicConfig q a)
+    (p : Phase q a) (v : Scratch a) (d i : Int) :
+    ((scratchWriteMove c p v d).tape i).archive=(c.tape i).archive := by
+  by_cases h : i=c.head <;> simp [scratchWriteMove,h]
+
+theorem shiftReadAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) :
+    symbolicAdvance P x c .shiftRead =
+      markerMove c (.shiftWrite (c.tape c.head).scratch) 1 := by
+  simp [symbolicAdvance,localStep,markerMove,unchangedWrite]
+
+theorem shiftWriteAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (v : Scratch a) :
+    symbolicAdvance P x c (.shiftWrite v) =
+      scratchWriteMove c (if v=.leftMark then .clearOldL else .shiftBack) v (-1) := by
+  simp [symbolicAdvance,localStep,scratchWriteMove,sub_eq_add_neg]
+  congr 1
+  funext i
+  by_cases e : i=c.head <;> simp [e]
+
+theorem shiftBackAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) :
+    symbolicAdvance P x c .shiftBack = markerMove c .shiftRead (-1) := by
+  simp [symbolicAdvance,localStep,markerMove,unchangedWrite,sub_eq_add_neg]
+
+theorem clearOldAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) :
+    symbolicAdvance P x c .clearOldL =
+      scratchWriteMove c .afterL (.value .blank) 1 := by
+  simp [symbolicAdvance,localStep,scratchWriteMove]
+  congr 1
+  funext i
+  by_cases e : i=c.head <;> simp [e]
+
+theorem afterLeftAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) :
+    symbolicAdvance P x c .afterL = markerMove c .read 1 := by
+  simp [symbolicAdvance,localStep,markerMove,unchangedWrite]
+
+def shiftInteriorEnd {q a : Nat} (c : SymbolicConfig q a) : SymbolicConfig q a :=
+  let v := (c.tape c.head).scratch
+  markerMove (scratchWriteMove (markerMove c (.shiftWrite v) 1)
+    .shiftBack v (-1)) .shiftRead (-1)
+
+theorem symbolicShiftInteriorRun {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (fuel : Nat)
+    (state : c.state=.inr .shiftRead)
+    (notLeft : (c.tape c.head).scratch≠.leftMark) :
+    symbolicRunFrom P x (3+fuel) c =
+      symbolicRunFrom P x fuel (shiftInteriorEnd c) := by
+  rw [show 3+fuel=fuel+1+1+1 by omega]
+  simp only [symbolicRunFrom,state,shiftReadAdvance,markerMove,
+    shiftWriteAdvance,notLeft,if_false,scratchWriteMove,shiftBackAdvance,
+    shiftInteriorEnd]
+
+theorem shiftInteriorGeometry {q a : Nat} (c : SymbolicConfig q a) :
+    (shiftInteriorEnd c).head=c.head-1 ∧
+    (shiftInteriorEnd c).cursor=c.cursor ∧
+    ((shiftInteriorEnd c).tape (c.head+1)).scratch=(c.tape c.head).scratch ∧
+    (∀ i, ((shiftInteriorEnd c).tape i).archive=(c.tape i).archive) := by
+  constructor
+  · simp [shiftInteriorEnd,markerMove,scratchWriteMove]; omega
+  constructor
+  · rfl
+  constructor
+  · simp [shiftInteriorEnd,markerMove,scratchWriteMove]
+  · intro i
+    exact scratchWriteArchive (markerMove c (.shiftWrite (c.tape c.head).scratch) 1)
+      .shiftBack (c.tape c.head).scratch (-1) i
+
+def shiftLeftEnd {q a : Nat} (c : SymbolicConfig q a) : SymbolicConfig q a :=
+  markerMove (scratchWriteMove
+    (scratchWriteMove (markerMove c (.shiftWrite .leftMark) 1)
+      .clearOldL .leftMark (-1)) .afterL (.value .blank) 1) .read 1
+
+theorem symbolicShiftLeftRun {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (fuel : Nat)
+    (state : c.state=.inr .shiftRead)
+    (left : (c.tape c.head).scratch=.leftMark) :
+    symbolicRunFrom P x (4+fuel) c =
+      symbolicRunFrom P x fuel (shiftLeftEnd c) := by
+  rw [show 4+fuel=fuel+1+1+1+1 by omega]
+  simp only [symbolicRunFrom,state,shiftReadAdvance,left,markerMove,
+    shiftWriteAdvance,if_pos rfl,scratchWriteMove,clearOldAdvance,
+    afterLeftAdvance,shiftLeftEnd]
+
+#print axioms symbolicShiftInteriorRun
+#print axioms shiftInteriorGeometry
+#print axioms symbolicShiftLeftRun
+
 end ArchiveCompiler
 
 

@@ -2738,6 +2738,63 @@ theorem symbolicEvenPassReturn {q a n : Nat} (P : LocalProgram q a)
 #print axioms passSegmentArchiveAt
 #print axioms symbolicEvenPassReturn
 
+-- §53 final singleton pass uses the same physical address and marker geometry.
+theorem symbolicSingletonPassReturn {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (ws : List (Cell a)) (fuel : Nat)
+    (state : c.state=.inr (passState q a 0))
+    (reads : ReadsSegment c.tape c.head ws)
+    (interior : ∀ w ∈ ws, w.archive≠.endMark)
+    (right : (c.tape (c.head+(ws.length : Int))).archive=.endMark)
+    (left : (c.tape (c.head-1)).archive=.leftMark)
+    (noLeft : ∀ j : Nat, j<ws.length →
+      (c.tape (c.head+(j : Int))).archive≠.leftMark)
+    (singleton : markCount (ws.map Cell.live)=1) :
+    symbolicRunFrom P x (2*ws.length+2+fuel) c =
+      symbolicRunFrom P x fuel
+        (markerMove
+          (returnShift
+            (markerMove (passSegmentEnd 0 ws c) (.backTo .initEnd) (-1))
+            ws.length) .initEnd 1) := by
+  let z := passSegmentEnd 0 ws c
+  let d := markerMove z (.backTo .initEnd) (-1)
+  obtain ⟨hs,hh,hcursor⟩ := passSegment_geometry c 0 ws state
+  have zs : z.state=.inr (passState q a (markCount (ws.map Cell.live))) := by
+    simpa [z] using hs
+  have zh : z.head=c.head+(ws.length : Int) := hh
+  have zm : (z.tape z.head).archive=.endMark := by
+    rw [show (z.tape z.head).archive=(c.tape z.head).archive from
+      passSegmentArchiveAt c 0 ws z.head reads,zh]
+    exact right
+  have turn : symbolicAdvance P x z (passState q a (markCount (ws.map Cell.live))) = d := by
+    rw [singleton]
+    exact singletonMarkerAdvance P x z zm
+  have dh : d.head=c.head+(ws.length : Int)-1 := by simp [d,markerMove,zh]; omega
+  have di : ∀ j : Nat, j<ws.length →
+      (d.tape (d.head-(j : Int))).archive≠.leftMark := by
+    intro j hj
+    let t := ws.length-1-j
+    have ht : t<ws.length := by dsimp [t]; omega
+    have addr : d.head-(j : Int)=c.head+(t : Int) := by dsimp [t]; omega
+    rw [addr]
+    change (z.tape (c.head+(t : Int))).archive≠.leftMark
+    rw [show (z.tape (c.head+(t : Int))).archive=
+      (c.tape (c.head+(t : Int))).archive from passSegmentArchiveAt c 0 ws _ reads]
+    exact noLeft t ht
+  have dm : (d.tape (d.head-(ws.length : Int))).archive=.leftMark := by
+    have addr : d.head-(ws.length : Int)=c.head-1 := by omega
+    rw [addr]
+    change (z.tape (c.head-1)).archive=.leftMark
+    rw [show (z.tape (c.head-1)).archive=(c.tape (c.head-1)).archive from
+      passSegmentArchiveAt c 0 ws _ reads]
+    exact left
+  rw [show 2*ws.length+2+fuel=ws.length+(ws.length+1+fuel+1) by omega,
+    symbolicPassSegmentRun P x c 0 ws (ws.length+1+fuel+1) state reads interior]
+  change symbolicRunFrom P x (ws.length+1+fuel+1) z = _
+  simp only [symbolicRunFrom,zs,turn]
+  exact symbolicReturnThroughMarker P x d .initEnd ws.length fuel rfl di dm
+
+#print axioms symbolicSingletonPassReturn
+
 end ArchiveCompiler
 
 

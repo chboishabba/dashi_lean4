@@ -2041,4 +2041,87 @@ end CollectiveCorridor
 #print axioms CollectiveCorridor.oneDefectProjection
 #print axioms CollectiveCorridor.gateSplitExact
 
+
+/-! §60: exact productive relation on ordered original occurrences.
+No profile selection and no enumeration of collective move masks.
+The query retains satisfied clauses and appends one repair clause. -/
+namespace ExactProductive
+open PNPFixedSourceGain
+
+def satisfiedPart {n : Nat} (F : CNF n) (x : Assignment n) : CNF n :=
+  F.filter (evalClause x)
+
+def falsePart {n : Nat} (F : CNF n) (x : Assignment n) : CNF n :=
+  F.filter (fun c => !evalClause x c)
+
+def repairClause {n : Nat} (F : CNF n) (x : Assignment n) :
+    List (PNPFixedSourceGain.Literal n) :=
+  (falsePart F x).flatten
+
+def productiveSource {n : Nat} (F : CNF n) (x : Assignment n) : CNF n :=
+  satisfiedPart F x ++ [repairClause F x]
+
+theorem repairClause_exact {n : Nat} (F : CNF n) (x y : Assignment n) :
+    evalClause y (repairClause F x)=true ↔
+      ∃ c∈F, evalClause x c=false ∧ evalClause y c=true := by
+  constructor
+  · intro h
+    obtain ⟨p,hp,hy⟩ := List.any_eq_true.mp h
+    obtain ⟨c,hc,hpc⟩ := List.mem_flatten.mp hp
+    have hm := List.mem_filter.mp hc
+    exact ⟨c,hm.1,by simpa using hm.2,List.any_eq_true.mpr ⟨p,hpc,hy⟩⟩
+  · rintro ⟨c,hc,hx,hy⟩
+    obtain ⟨p,hp,he⟩ := List.any_eq_true.mp hy
+    apply List.any_eq_true.mpr
+    refine ⟨p,List.mem_flatten.mpr ⟨c,?_,hp⟩,he⟩
+    exact List.mem_filter.mpr ⟨hc,by simp [hx]⟩
+
+theorem productiveSource_exact {n : Nat} (F : CNF n) (x y : Assignment n) :
+    eval (productiveSource F x) y=true ↔
+      (∀ c∈F, evalClause x c=true → evalClause y c=true) ∧
+      (∃ c∈F, evalClause x c=false ∧ evalClause y c=true) := by
+  simp only [productiveSource,eval,List.all_append,List.all_cons,List.all_nil,
+    Bool.and_true,Bool.and_eq_true,repairClause_exact]
+  constructor
+  · rintro ⟨h,r⟩
+    exact ⟨fun c hc hx => List.all_eq_true.mp h c
+      (List.mem_filter.mpr ⟨hc,hx⟩),r⟩
+  · rintro ⟨h,r⟩
+    refine ⟨List.all_eq_true.mpr ?_,r⟩
+    intro c hc
+    exact h c (List.mem_filter.mp hc).1 (List.mem_filter.mp hc).2
+
+theorem inhabitedProductive {n : Nat} (F : CNF n) (x y : Assignment n)
+    (sat : eval F y=true) (defect : ∃ c∈F,evalClause x c=false) :
+    eval (productiveSource F x) y=true := by
+  apply (productiveSource_exact F x y).mpr
+  obtain ⟨c,hc,hd⟩ := defect
+  exact ⟨fun d hm _ => List.all_eq_true.mp sat d hm,
+    ⟨c,hc,hd,List.all_eq_true.mp sat c hc⟩⟩
+
+-- Reverse endpoint: if the source has a single false occurrence in
+-- the sense that all false clauses are equal to c, any productive
+-- model is a complete original witness.
+theorem singleDefectCompletes {n : Nat} (F : CNF n) (x y : Assignment n)
+    (c : List (PNPFixedSourceGain.Literal n))
+    (only : ∀ d∈F, evalClause x d=false → d=c)
+    (hit : eval (productiveSource F x) y=true) :
+    eval F y=true := by
+  obtain ⟨preserve,d,hd,hfalse,htrue⟩ := (productiveSource_exact F x y).mp hit
+  have ec := only d hd hfalse
+  apply List.all_eq_true.mpr
+  intro e he
+  cases h : evalClause x e with
+  | true => exact preserve e he h
+  | false =>
+    have ee := only e he h
+    rw [ee,← ec]
+    exact htrue
+
+end ExactProductive
+
+#print axioms ExactProductive.productiveSource_exact
+#print axioms ExactProductive.inhabitedProductive
+#print axioms ExactProductive.singleDefectCompletes
+
 end PNPFrontierResolution

@@ -4229,6 +4229,113 @@ theorem calibratedLocalUpper {q a : Nat} (P : LocalProgram q a)
 end ArchiveCompiler
 
 
+
+/-! §59: selector-bit recovery on the retained compact quantified
+merge. The decision receiver is an explicit premise, not a free
+physical oracle. The output is a circuit for the ORIGINAL MergeFits. -/
+section QuantifiedSelectorMerge
+
+def selectorExtendible (P : List Bool → Prop) (p : List Bool) (r : Nat) : Prop :=
+  ∃ tail : List Bool, tail.length=r ∧ P (p++tail)
+
+def selectSuffix (query : List Bool → Nat → Bool) (p : List Bool) :
+    Nat → List Bool
+  | 0 => p
+  | r+1 =>
+    let b := !(query (p++[false]) r)
+    selectSuffix query (p++[b]) r
+
+theorem selectSuffix_length (query : List Bool → Nat → Bool)
+    (p : List Bool) (r : Nat) :
+    (selectSuffix query p r).length=p.length+r := by
+  induction r generalizing p with
+  | zero => simp [selectSuffix]
+  | succ r ih =>
+    simp only [selectSuffix]
+    rw [ih]
+    simp
+    omega
+
+theorem selectSuffix_exact (P : List Bool → Prop)
+    (query : List Bool → Nat → Bool)
+    (exactQuery : ∀ p r, query p r=true ↔ selectorExtendible P p r)
+    (p : List Bool) (r : Nat) (inh : selectorExtendible P p r) :
+    P (selectSuffix query p r) := by
+  induction r generalizing p with
+  | zero =>
+    obtain ⟨tail,hlen,ht⟩ := inh
+    have e : tail=[] := List.length_eq_zero.mp hlen
+    simpa [e,selectSuffix] using ht
+  | succ r ih =>
+    by_cases yes : query (p++[false]) r=true
+    · simpa [selectSuffix,yes] using
+        ih (p++[false]) ((exactQuery _ _).mp yes)
+    · have no : ¬ selectorExtendible P (p++[false]) r :=
+        fun h => yes ((exactQuery _ _).mpr h)
+      obtain ⟨tail,hlen,hP⟩ := inh
+      cases tail with
+      | nil => simp at hlen
+      | cons b bs =>
+        have len : bs.length=r := by simpa using hlen
+        cases b with
+        | false =>
+          exact False.elim (no ⟨bs,len,by simpa [List.append_assoc] using hP⟩)
+        | true =>
+          have h : selectorExtendible P (p++[true]) r :=
+            ⟨bs,len,by simpa [List.append_assoc] using hP⟩
+          have q : query (p++[false]) r=false := by
+            cases e : query (p++[false]) r <;> simp_all
+          simpa [selectSuffix,q] using ih (p++[true]) h
+
+-- One initial existence decision, followed by one per selector bit.
+-- This is a call count, NOT a bound on the decision computation.
+def selectorDecisionCalls : Nat → Nat
+  | 0 => 0
+  | r+1 => 1+selectorDecisionCalls r
+
+theorem selectorDecisionCalls_exact (r : Nat) :
+    selectorDecisionCalls r=r := by
+  induction r with
+  | zero => rfl
+  | succ r ih => simp [selectorDecisionCalls,ih,Nat.add_comm]
+
+def mergeBySelectors {n : Nat} (s : Nat)
+    (width : Nat) (decode : List Bool → Circuit)
+    (query : Circuit → Fin (2^n) → Bool → List Bool → Nat → Bool) :
+    MergeProcedure n :=
+  fun old k b =>
+    if query old k b [] width then
+      some (decode (selectSuffix (query old k b) [] width))
+    else none
+
+theorem mergeBySelectors_exact {n : Nat} (s width : Nat)
+    (decode : List Bool → Circuit)
+    (coverage : ∀ C : Circuit, legalStandard n C=true → C.gates.length≤s →
+      ∃ bits : List Bool, bits.length=width ∧ decode bits=C)
+    (query : Circuit → Fin (2^n) → Bool → List Bool → Nat → Bool)
+    (exactQuery : ∀ old k b p r,
+      query old k b p r=true ↔
+        selectorExtendible (fun bits => MergeFits s old k b (decode bits)) p r) :
+    mergeProcedureExact s (mergeBySelectors s width decode query) := by
+  intro old k b
+  by_cases h : query old k b [] width=true
+  · simp only [mergeBySelectors,h,if_true]
+    exact selectSuffix_exact _ (query old k b) (exactQuery old k b)
+      [] width ((exactQuery old k b [] width).mp h)
+  · have q : query old k b [] width=false := by
+      cases e : query old k b [] width <;> simp_all
+    simp only [mergeBySelectors,q,Bool.false_eq_true,if_false]
+    rintro ⟨C,hC⟩
+    obtain ⟨bits,len,eq⟩ := coverage C hC.1 hC.2.1
+    apply h
+    apply (exactQuery old k b [] width).mpr
+    exact ⟨bits,len,by simpa [eq] using hC⟩
+
+end QuantifiedSelectorMerge
+
+#print axioms selectSuffix_exact
+#print axioms mergeBySelectors_exact
+
 end MCSP
 
 #print axioms tailDual

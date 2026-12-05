@@ -1322,6 +1322,94 @@ theorem boundaryClause_width {n : Nat} (C : Clause n)
 
 #print axioms boundaryClause_width
 
+
+/-! §50: guarded implication composition. A factored proof retains
+source-clause indices at leaves and a shared boundary at each join.
+The tree here is the semantic interpretation of a topologically
+ordered DAG. Native executable index-checker correspondence remains
+a distinct obligation; no proof-search or physical cost claim. -/
+inductive FactoredPath {n : Nat} (F : List (Clause n)) :
+    Literal n → Literal n → Clause n → Prop where
+  | leaf {u v C d} (j : Nat) (h : lookup F j = some d)
+      (sub : d ⊆ insert (flip u) (insert v C)) :
+      FactoredPath F u v C
+  | join {u v w C D} (p : FactoredPath F u v C)
+      (q : FactoredPath F v w D) : FactoredPath F u w (C ∪ D)
+
+theorem factoredPath_sound {n : Nat} {F : List (Clause n)}
+    {u v : Literal n} {C : Clause n} (p : FactoredPath F u v C)
+    (x : Assignment n) (hF : SatAll x F) :
+    ¬ SatClause x C → LitTrue x u → LitTrue x v := by
+  induction p with
+  | @leaf u v C d j h sub =>
+      intro hC hu
+      have ok : PathOK F C u v [⟨v,j⟩] :=
+        ⟨⟨d,h,sub⟩,rfl⟩
+      exact path_sound F C x hF hC u v _ ok hu
+  | @join u v w C D p q ihp ihq =>
+      intro hCD hu
+      have hC : ¬ SatClause x C := by
+        rintro ⟨a,ha,ht⟩
+        exact hCD ⟨a,Finset.mem_union.mpr (Or.inl ha),ht⟩
+      have hD : ¬ SatClause x D := by
+        rintro ⟨a,ha,ht⟩
+        exact hCD ⟨a,Finset.mem_union.mpr (Or.inr ha),ht⟩
+      exact ihq hD (ihp hC hu)
+
+theorem factoredShortcut_entail {n : Nat} {F : List (Clause n)}
+    {u v : Literal n} {C : Clause n} (p : FactoredPath F u v C)
+    (x : Assignment n) (hF : SatAll x F) :
+    SatClause x (insert (flip u) (insert v C)) := by
+  classical
+  by_contra no
+  have hC : ¬ SatClause x C := by
+    rintro ⟨a,ha,ht⟩
+    exact no ⟨a,by simp [ha],ht⟩
+  rcases one_polarity x u with hu|hu
+  · have hv := factoredPath_sound p x hF hC hu
+    exact no ⟨v,by simp,hv⟩
+  · exact no ⟨flip u,by simp,hu⟩
+
+theorem factoredOpposing_entail {n : Nat} {F : List (Clause n)}
+    {u : Literal n} {C D : Clause n}
+    (p : FactoredPath F u (flip u) C)
+    (q : FactoredPath F (flip u) u D)
+    (x : Assignment n) (hF : SatAll x F) : SatClause x (C ∪ D) := by
+  classical
+  by_contra no
+  have hC : ¬ SatClause x C := by
+    rintro ⟨a,ha,ht⟩
+    exact no ⟨a,Finset.mem_union.mpr (Or.inl ha),ht⟩
+  have hD : ¬ SatClause x D := by
+    rintro ⟨a,ha,ht⟩
+    exact no ⟨a,Finset.mem_union.mpr (Or.inr ha),ht⟩
+  rcases one_polarity x u with hu|hu
+  · exact flip_not_true x u hu (factoredPath_sound p x hF hC hu)
+  · exact flip_not_true x u (factoredPath_sound q x hF hD hu) hu
+
+-- Replay against the immutable original prefix, extending only by
+-- checked consequences of the already admitted prefix. This permits
+-- later proofs to refer to previously checked views without circularity.
+inductive ConsequenceLedger {n : Nat} (F : List (Clause n)) :
+    List (Clause n) → Prop where
+  | base : ConsequenceLedger F F
+  | extend {G : List (Clause n)} (h : ConsequenceLedger F G)
+      (C : Clause n) (sound : ∀ x, SatAll x G → SatClause x C) :
+      ConsequenceLedger F (G ++ [C])
+
+theorem consequenceLedger_exact {n : Nat} {F G : List (Clause n)}
+    (h : ConsequenceLedger F G) (x : Assignment n) :
+    SatAll x G ↔ SatAll x F := by
+  induction h with
+  | base => rfl
+  | @extend G h C sound ih =>
+      exact (append_consequence_exact G C sound x).trans ih
+
+#print axioms factoredPath_sound
+#print axioms factoredShortcut_entail
+#print axioms factoredOpposing_entail
+#print axioms consequenceLedger_exact
+
 end SwitchingCompletion
 
 end PNPFrontierResolution

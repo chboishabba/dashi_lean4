@@ -4311,7 +4311,9 @@ def mergeBySelectors {n : Nat} (s : Nat)
 theorem mergeBySelectors_exact {n : Nat} (s width : Nat)
     (decode : List Bool → Circuit)
     (coverage : ∀ C : Circuit, legalStandard n C=true → C.gates.length≤s →
-      ∃ bits : List Bool, bits.length=width ∧ decode bits=C)
+      ∃ bits : List Bool, bits.length=width ∧
+        legalStandard n (decode bits)=true ∧ (decode bits).gates.length≤s ∧
+        ∀ i : Fin (2^n), evalStandard n (decode bits) i.val=evalStandard n C i.val)
     (query : Circuit → Fin (2^n) → Bool → List Bool → Nat → Bool)
     (exactQuery : ∀ old k b p r,
       query old k b p r=true ↔
@@ -4326,10 +4328,13 @@ theorem mergeBySelectors_exact {n : Nat} (s width : Nat)
       cases e : query old k b [] width <;> simp_all
     simp only [mergeBySelectors,q,Bool.false_eq_true,if_false]
     rintro ⟨C,hC⟩
-    obtain ⟨bits,len,eq⟩ := coverage C hC.1 hC.2.1
+    obtain ⟨bits,len,legal,cap,eq⟩ := coverage C hC.1 hC.2.1
     apply h
     apply (exactQuery old k b [] width).mpr
-    exact ⟨bits,len,by simpa [eq] using hC⟩
+    refine ⟨bits,len,?_⟩
+    simp only [List.nil_append]
+    exact ⟨legal,cap,fun i hi => (eq i).trans (hC.2.2.1 i hi),
+      (eq k).trans hC.2.2.2⟩
 
 end QuantifiedSelectorMerge
 

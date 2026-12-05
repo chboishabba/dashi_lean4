@@ -1715,6 +1715,70 @@ theorem paidPositiveTrace_bounds {scale d z cost steps : Nat}
 #print axioms paidDebtTrace_telescopes
 #print axioms paidPositiveTrace_bounds
 
+
+/-! §54: exact disjoint first-true original-coordinate refinement.
+A checked entailed clause removes the all-false cylinder, not only a
+failed assignment. No assumption that volume is polynomial. -/
+def guardBranches {n : Nat} : List (Literal n) → List (List (Literal n))
+  | [] => []
+  | p::ps => [p] :: (guardBranches ps).map (fun t => flip p::t)
+
+def pinTruth {n : Nat} (x : Assignment n) (p : Literal n) : Bool :=
+  decide (x p.1=p.2)
+
+def pinsTruth {n : Nat} (x : Assignment n) : List (Literal n) → Bool
+  | [] => true
+  | p::ps => pinTruth x p && pinsTruth x ps
+
+def branchHits {n : Nat} (x : Assignment n) : List (List (Literal n)) → Nat
+  | [] => 0
+  | p::ps => (if pinsTruth x p then 1 else 0)+branchHits x ps
+
+theorem pinTruth_flip {n : Nat} (x : Assignment n) (p : Literal n) :
+    pinTruth x (flip p)=!(pinTruth x p) := by
+  rcases p with ⟨i,b⟩
+  cases b <;> cases h : x i <;> simp [pinTruth,flip,h]
+
+theorem branchHits_prepend {n : Nat} (x : Assignment n) (p : Literal n)
+    (bs : List (List (Literal n))) :
+    branchHits x (bs.map (fun t => p::t)) =
+      if pinTruth x p then branchHits x bs else 0 := by
+  induction bs with
+  | nil => simp [branchHits]
+  | cons b bs ih =>
+      cases h : pinTruth x p <;> simp [branchHits,pinsTruth,h,ih]
+
+theorem guardBranches_exact {n : Nat} (x : Assignment n)
+    (ps : List (Literal n)) :
+    branchHits x (guardBranches ps) =
+      if ps.any (pinTruth x) then 1 else 0 := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih =>
+      simp only [guardBranches,branchHits,branchHits_prepend,pinsTruth,
+        pinTruth_flip,List.any_cons]
+      cases h : pinTruth x p <;> simp [h,ih]
+
+theorem guardBranches_model {n : Nat} (F : List (Clause n))
+    (ps : List (Literal n)) (x : Assignment n)
+    (hF : SatAll x F)
+    (entails : ∀ y, SatAll y F → SatClause y ps.toFinset) :
+    branchHits x (guardBranches ps)=1 := by
+  obtain ⟨p,mem,truth⟩ := entails x hF
+  have h : ps.any (pinTruth x)=true := by
+    apply List.any_eq_true.mpr
+    exact ⟨p,by simpa using mem,by simp [pinTruth,truth]⟩
+  simp [guardBranches_exact,h]
+
+-- If a cylinder refinement removes at least a fixed inverse-
+-- polynomial fraction, the existing paid descent can potentially
+-- charge it. Mere positive integer volume loss cannot imply that.
+theorem cylinderSinglePointFraction (n : Nat) :
+    (1 : Nat)≤2^n := by positivity
+
+#print axioms guardBranches_exact
+#print axioms guardBranches_model
+
 end SwitchingCompletion
 
 end PNPFrontierResolution

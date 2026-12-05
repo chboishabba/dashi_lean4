@@ -1952,4 +1952,93 @@ end SignedBreak
 #print axioms SignedBreak.originalZeroBreakStrict
 #print axioms SignedBreak.strictCorridorLength
 
+
+/-! §59: collective zero-break acquisition, forward and reverse.
+The binary slice is a sufficient strengthening of currently true
+clauses. Its refusal does not imply original impossibility.
+A single-defect gated source can encode arbitrary SAT. -/
+namespace CollectiveCorridor
+
+theorem slicePreserves {n : Nat} (F : List (Clause n)) (x y : Assignment n)
+    (H : Clause n → Clause n)
+    (sub : ∀ c∈F, H c⊆c)
+    (slice : ∀ c∈F, SatClause x c → SatClause y (H c)) :
+    ∀ c∈F, SatClause x c → SatClause y c := by
+  intro c hc hx
+  obtain ⟨p,hp,hy⟩ := slice c hc hx
+  exact ⟨p,sub c hc hp,hy⟩
+
+-- Existence of a sufficient width-two profile is easy GIVEN a witness;
+-- finding the profile without that witness is the unpaid acquisition.
+theorem twoAnchorExists {n : Nat} (x y : Assignment n) (c : Clause n)
+    (hx : SatClause x c) (hy : SatClause y c) :
+    ∃ h : Clause n, h⊆c ∧ h.card≤2 ∧ SatClause x h ∧ SatClause y h := by
+  obtain ⟨p,hp,px⟩ := hx
+  obtain ⟨q,hq,qy⟩ := hy
+  refine ⟨{p,q},?_,?_,⟨p,by simp,px⟩,⟨q,by simp,qy⟩⟩
+  · intro z hz
+    simp only [Finset.mem_insert,Finset.mem_singleton] at hz
+    rcases hz with e|e <;> subst z <;> assumption
+  · by_cases h : p=q
+    · simp [h]
+    · simp [h]
+
+open PNPFixedSourceGain in
+def gateLiteral {n : Nat} (p : Literal n) : PNPFixedSourceGain.Literal (n+1) :=
+  (p.1.succ,p.2)
+
+def gatedClause {n : Nat} (c : List (PNPFixedSourceGain.Literal n)) :
+    List (PNPFixedSourceGain.Literal (n+1)) :=
+  (0,false)::c.map gateLiteral
+
+def oneDefectSource {n : Nat} (F : PNPFixedSourceGain.CNF n) :
+    PNPFixedSourceGain.CNF (n+1) :=
+  [(0,true)]::F.map gatedClause
+
+def gatedAssignment {n : Nat} (b : Bool) (x : PNPFixedSourceGain.Assignment n) :
+    PNPFixedSourceGain.Assignment (n+1) := Fin.cases b x
+
+theorem gatedClauseExact {n : Nat} (b : Bool)
+    (x : PNPFixedSourceGain.Assignment n) (c : List (PNPFixedSourceGain.Literal n)) :
+    PNPFixedSourceGain.evalClause (gatedAssignment b x) (gatedClause c) =
+      (!b || PNPFixedSourceGain.evalClause x c) := by
+  simp [gatedClause,PNPFixedSourceGain.evalClause,gatedAssignment,gateLiteral,
+    List.any_map,Function.comp_def]
+  cases b <;> simp
+
+theorem oneDefectInitially {n : Nat} (F : PNPFixedSourceGain.CNF n)
+    (x : PNPFixedSourceGain.Assignment n) :
+    PNPFixedSourceGain.evalClause (gatedAssignment false x) [(0,true)]=false ∧
+    ∀ c∈F.map gatedClause,
+      PNPFixedSourceGain.evalClause (gatedAssignment false x) c=true := by
+  refine ⟨rfl,?_⟩
+  intro c hc
+  obtain ⟨d,hd,rfl⟩ := List.mem_map.mp hc
+  simp [gatedClauseExact]
+
+theorem oneDefectProjection {n : Nat} (F : PNPFixedSourceGain.CNF n)
+    (x : PNPFixedSourceGain.Assignment n) :
+    PNPFixedSourceGain.eval (oneDefectSource F) (gatedAssignment true x)=true ↔
+      PNPFixedSourceGain.eval F x=true := by
+  simp [oneDefectSource,PNPFixedSourceGain.eval,List.all_map,Function.comp_def,
+    gatedClauseExact,PNPFixedSourceGain.evalClause,gatedAssignment]
+
+-- Width-four-to-three local split. An inactive guard and inactive
+-- auxiliary satisfy both clauses, irrespective of a,b,c.
+theorem gateSplitExact (g a b c : Bool) :
+    (∃ t : Bool, ((!g || a || t) && (!t || b || c))=true) ↔
+    (!g || a || b || c)=true := by
+  cases g <;> cases a <;> cases b <;> cases c <;> decide
+
+theorem gateSplitInitially (a b c : Bool) :
+    ((!false || a || false) && (!false || b || c))=true := by
+  simp
+
+end CollectiveCorridor
+
+#print axioms CollectiveCorridor.slicePreserves
+#print axioms CollectiveCorridor.twoAnchorExists
+#print axioms CollectiveCorridor.oneDefectProjection
+#print axioms CollectiveCorridor.gateSplitExact
+
 end PNPFrontierResolution

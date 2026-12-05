@@ -3253,6 +3253,140 @@ theorem fullRelocationReadout {q a : Nat} (c : SymbolicConfig q a)
 
 #print axioms fullRelocationReadout
 
+
+/-! §56: close the actual unary-return and initialization seek-left
+phases on the original marker geometry. -/
+theorem scratchTurnArchive {q a : Nat} (c : SymbolicConfig q a)
+    (p : Phase q a) (s : Scratch a) (i : Int) :
+    ((scratchTurn c p s).tape i).archive=(c.tape i).archive := by
+  by_cases h : i=c.head <;> simp [scratchTurn,h]
+
+theorem scratchTurnOutside {q a : Nat} (c : SymbolicConfig q a)
+    (p : Phase q a) (s : Scratch a) (i : Int) (ne : i≠c.head) :
+    (scratchTurn c p s).tape i=c.tape i := by
+  simp [scratchTurn,ne]
+
+theorem symbolicAppendUnaryReturn {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (k fuel : Nat)
+    (state : c.state=.inr .appendUnary)
+    (unary : ∀ j : Nat, j<k →
+      (c.tape (c.head+(j : Int))).scratch=.value .unary)
+    (blank : (c.tape (c.head+(k : Int))).scratch=.value .blank)
+    (archiveLeft : (c.tape (c.head-1)).archive=.leftMark)
+    (archiveInterior : ∀ j : Nat, j<k →
+      (c.tape (c.head+(j : Int))).archive≠.leftMark) :
+    symbolicRunFrom P x (2*k+2+fuel) c =
+      symbolicRunFrom P x fuel
+        (markerMove
+          (returnShift
+            (scratchTurn (markerMove c .appendUnary (k : Int))
+              (.backTo .pass) (.value .unary)) k)
+          (returnPhase .pass) 1) := by
+  let z := markerMove c .appendUnary (k : Int)
+  let d := scratchTurn z (.backTo .pass) (.value .unary)
+  have dh : d.head=c.head+(k : Int)-1 := rfl
+  have di : ∀ j : Nat, j<k →
+      (d.tape (d.head-(j : Int))).archive≠.leftMark := by
+    intro j hj
+    rw [show (d.tape (d.head-(j : Int))).archive=
+      (c.tape (d.head-(j : Int))).archive from scratchTurnArchive z _ _ _]
+    have e : d.head-(j : Int)=c.head+((k-1-j : Nat) : Int) := by
+      rw [dh]; omega
+    rw [e]
+    exact archiveInterior (k-1-j) (by omega)
+  have dl : (d.tape (d.head-(k : Int))).archive=.leftMark := by
+    rw [show (d.tape (d.head-(k : Int))).archive=
+      (c.tape (d.head-(k : Int))).archive from scratchTurnArchive z _ _ _]
+    have e : d.head-(k : Int)=c.head-1 := by rw [dh]; omega
+    rw [e]; exact archiveLeft
+  rw [show 2*k+2+fuel=k+1+(k+1+fuel) by omega,
+    symbolicAppendUnaryRun P x c k (k+1+fuel) state unary blank]
+  exact symbolicReturnThroughMarker P x d .pass k fuel rfl di dl
+
+theorem seekLAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (init : Bool)
+    (interior : (c.tape c.head).scratch≠.leftMark) :
+    symbolicAdvance P x c (.seekL init)=markerMove c (.seekL init) (-1) := by
+  simp [symbolicAdvance,localStep,interior,markerMove,unchangedWrite,sub_eq_add_neg]
+
+theorem seekLMarkerAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (init : Bool)
+    (marker : (c.tape c.head).scratch=.leftMark) :
+    symbolicAdvance P x c (.seekL init)=markerMove c (if init then .init else .read) 1 := by
+  simp [symbolicAdvance,localStep,marker,markerMove,unchangedWrite]
+
+theorem symbolicSeekLThrough {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (init : Bool) (k fuel : Nat)
+    (state : c.state=.inr (.seekL init))
+    (interior : ∀ j : Nat, j<k →
+      (c.tape (c.head-(j : Int))).scratch≠.leftMark)
+    (left : (c.tape (c.head-(k : Int))).scratch=.leftMark) :
+    symbolicRunFrom P x (k+1+fuel) c =
+      symbolicRunFrom P x fuel
+        (markerMove (markerMove c (.seekL init) (-(k : Int)))
+          (if init then .init else .read) 1) := by
+  induction k generalizing c with
+  | zero =>
+      have h : (c.tape c.head).scratch=.leftMark := by simpa using left
+      have same : markerMove c (.seekL init) 0=c := by cases c; simp_all [markerMove]
+      simpa [symbolicRunFrom,state,seekLMarkerAdvance P x c init h,same]
+  | succ k ih =>
+      have h : (c.tape c.head).scratch≠.leftMark := by
+        simpa using interior 0 (by omega)
+      let d := markerMove c (.seekL init) (-1)
+      have dh : d.head=c.head-1 := by simp [d,markerMove,sub_eq_add_neg]
+      have di : ∀ j : Nat, j<k →
+          (d.tape (d.head-(j : Int))).scratch≠.leftMark := by
+        intro j hj
+        have e : d.head-(j : Int)=c.head-((j+1 : Nat) : Int) := by rw [dh]; omega
+        rw [e]; exact interior (j+1) (by omega)
+      have dl : (d.tape (d.head-(k : Int))).scratch=.leftMark := by
+        have e : d.head-(k : Int)=c.head-((k+1 : Nat) : Int) := by rw [dh]; omega
+        rw [e]; exact left
+      rw [show k+1+1+fuel=(k+1+fuel)+1 by omega]
+      simp only [symbolicRunFrom,state,seekLAdvance P x c init h]
+      rw [ih d rfl di dl,markerMove_samePhase_add]
+      have addr : (-1 : Int) + -(k : Int)= -((k+1 : Nat) : Int) := by omega
+      rw [addr]
+
+theorem symbolicInitEndSeek {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (k fuel : Nat)
+    (state : c.state=.inr .initEnd)
+    (unary : ∀ j : Nat, j<k →
+      (c.tape (c.head+(j : Int))).scratch=.value .unary)
+    (blank : (c.tape (c.head+(k : Int))).scratch=.value .blank)
+    (left : (c.tape (c.head-1)).scratch=.leftMark) :
+    symbolicRunFrom P x (2*k+2+fuel) c =
+      symbolicRunFrom P x fuel
+        (markerMove
+          (markerMove (scratchTurn (markerMove c .initEnd (k : Int))
+            (.seekL true) .rightMark) (.seekL true) (-(k : Int))) .init 1) := by
+  let z := markerMove c .initEnd (k : Int)
+  let d := scratchTurn z (.seekL true) .rightMark
+  have dh : d.head=c.head+(k : Int)-1 := rfl
+  have di : ∀ j : Nat, j<k →
+      (d.tape (d.head-(j : Int))).scratch≠.leftMark := by
+    intro j hj
+    have ne : d.head-(j : Int)≠z.head := by rw [dh]; change _ ≠ c.head+(k : Int); omega
+    rw [show d.tape (d.head-(j : Int))=c.tape (d.head-(j : Int)) from
+      scratchTurnOutside z _ _ _ ne]
+    have e : d.head-(j : Int)=c.head+((k-1-j : Nat) : Int) := by rw [dh]; omega
+    rw [e,unary (k-1-j) (by omega)]
+    simp
+  have dl : (d.tape (d.head-(k : Int))).scratch=.leftMark := by
+    have ne : d.head-(k : Int)≠z.head := by rw [dh]; change _ ≠ c.head+(k : Int); omega
+    rw [show d.tape (d.head-(k : Int))=c.tape (d.head-(k : Int)) from
+      scratchTurnOutside z _ _ _ ne]
+    have e : d.head-(k : Int)=c.head-1 := by rw [dh]; omega
+    rw [e]; exact left
+  rw [show 2*k+2+fuel=k+1+(k+1+fuel) by omega,
+    symbolicInitEndRun P x c k (k+1+fuel) state unary blank]
+  exact symbolicSeekLThrough P x d true k fuel rfl di dl
+
+#print axioms symbolicAppendUnaryReturn
+#print axioms symbolicSeekLThrough
+#print axioms symbolicInitEndSeek
+
 end ArchiveCompiler
 
 

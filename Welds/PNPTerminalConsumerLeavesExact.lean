@@ -3387,6 +3387,165 @@ theorem symbolicInitEndSeek {q a n : Nat} (P : LocalProgram q a)
 #print axioms symbolicSeekLThrough
 #print axioms symbolicInitEndSeek
 
+
+/-! §56: literal input archive ingestion. No prebuilt archive or
+oracle is supplied to the original machine. -/
+def archiveStartEnd {q a : Nat} (c : SymbolicConfig q a) : SymbolicConfig q a :=
+  ⟨.inr .archive,c.head+1,c.cursor,
+    fun i => if i=c.head then ⟨.leftMark,false,.leftMark⟩ else c.tape i⟩
+
+def archiveBitEnd {q a n : Nat} (x : Table n)
+    (c : SymbolicConfig q a) : SymbolicConfig q a :=
+  ⟨.inr .archive,c.head+1,c.cursor+1,
+    fun i => if i=c.head then
+      ⟨if (inputAt x c.cursor).val=0 then .zero else .one,true,.value .blank⟩
+      else c.tape i⟩
+
+def archiveDelimiterEnd {q a : Nat} (c : SymbolicConfig q a) : SymbolicConfig q a :=
+  ⟨.inr (.backTo .pass),c.head-1,c.cursor,
+    fun i => if i=c.head then ⟨.endMark,false,.value .blank⟩ else c.tape i⟩
+
+theorem archiveStartAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) :
+    symbolicAdvance P x c .start=archiveStartEnd c := by
+  simp [symbolicAdvance,localStep,archiveStartEnd]
+
+theorem archiveBitAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (fits : c.cursor<2^n) :
+    symbolicAdvance P x c .archive=archiveBitEnd x c := by
+  have ne : (inputAt x c.cursor).val≠2 := by
+    simp only [inputAt,dif_pos fits]
+    split <;> decide
+  simp [symbolicAdvance,localStep,archiveBitEnd,ne,fits]
+
+theorem archiveDelimiterAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (endInput : 2^n≤c.cursor) :
+    symbolicAdvance P x c .archive=archiveDelimiterEnd c := by
+  have h : ¬ c.cursor<2^n := by omega
+  simp [symbolicAdvance,localStep,archiveDelimiterEnd,inputAt,h]
+
+def archiveIngest {q a n : Nat} (x : Table n) :
+    Nat → SymbolicConfig q a → SymbolicConfig q a
+  | 0,c => c
+  | k+1,c => archiveIngest x k (archiveBitEnd x c)
+
+theorem symbolicArchiveIngest {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (k fuel : Nat)
+    (state : c.state=.inr .archive) (fits : c.cursor+k≤2^n) :
+    symbolicRunFrom P x (k+fuel) c =
+      symbolicRunFrom P x fuel (archiveIngest x k c) := by
+  induction k generalizing c with
+  | zero => simp [archiveIngest]
+  | succ k ih =>
+      have h : c.cursor<2^n := by omega
+      simp only [Nat.succ_add,symbolicRunFrom,state,archiveBitAdvance P x c h]
+      exact ih (archiveBitEnd x c) rfl (by change c.cursor+1+k≤2^n; omega)
+
+theorem archiveIngestGeometry {q a n : Nat} (x : Table n)
+    (c : SymbolicConfig q a) (k : Nat) :
+    (archiveIngest x k c).head=c.head+(k : Int) ∧
+    (archiveIngest x k c).cursor=c.cursor+k ∧
+    (∀ i, i<c.head ∨ c.head+(k : Int)≤i →
+      (archiveIngest x k c).tape i=c.tape i) := by
+  induction k generalizing c with
+  | zero => simp [archiveIngest]
+  | succ k ih =>
+      let d := archiveBitEnd x c
+      obtain ⟨hh,hc,ho⟩ := ih d
+      simp only [archiveIngest]
+      refine ⟨?_,?_,?_⟩
+      · rw [hh]; change c.head+1+(k : Int)=_; omega
+      · rw [hc]; change c.cursor+1+k=_; omega
+      · intro i outside
+        have h : i<d.head ∨ d.head+(k : Int)≤i := by
+          change i<c.head+1 ∨ c.head+1+(k : Int)≤i
+          rcases outside with h|h
+          · left; omega
+          · right; omega
+        rw [ho i h]
+        have ne : i≠c.head := by rcases outside with h|h <;> omega
+        simp [d,archiveBitEnd,ne]
+
+theorem archiveIngestState {q a n : Nat} (x : Table n)
+    (c : SymbolicConfig q a) (k : Nat) (state : c.state=.inr .archive) :
+    (archiveIngest x k c).state=.inr .archive := by
+  induction k generalizing c with
+  | zero => exact state
+  | succ k ih => exact ih (archiveBitEnd x c) rfl
+
+theorem archiveIngestReadout {q a n : Nat} (x : Table n)
+    (c : SymbolicConfig q a) (k j : Nat) (hj : j<k) :
+    (archiveIngest x k c).tape (c.head+(j : Int)) =
+      ⟨if (inputAt x (c.cursor+j)).val=0 then .zero else .one,
+        true,.value .blank⟩ := by
+  induction k generalizing c j with
+  | zero => omega
+  | succ k ih =>
+      let d := archiveBitEnd x c
+      simp only [archiveIngest]
+      cases j with
+      | zero =>
+          simp only [Nat.cast_zero,add_zero]
+          rw [(archiveIngestGeometry x d k).2.2 _ (Or.inl (by change c.head<c.head+1; omega))]
+          simp [d,archiveBitEnd]
+      | succ j =>
+          have e : c.head+((j+1 : Nat) : Int)=d.head+(j : Int) := by
+            change _=c.head+1+(j : Int); omega
+          rw [e,ih d j (by omega)]
+          have ec : d.cursor+j=c.cursor+(j+1) := by change c.cursor+1+j=_; omega
+          rw [ec]
+
+-- Complete literal archive start, all input symbols, delimiter, and
+-- return to the first data cell. Input is consumed exactly once.
+def archiveLoaded {q a n : Nat} (x : Table n) : SymbolicConfig q a :=
+  archiveIngest x (2^n) (archiveStartEnd (symbolicInitial q a))
+
+def archiveReady {q a n : Nat} (x : Table n) : SymbolicConfig q a :=
+  markerMove (returnShift (archiveDelimiterEnd (archiveLoaded x)) (2^n))
+    (returnPhase .pass) 1
+
+theorem symbolicInitialArchive {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (fuel : Nat) :
+    symbolicRunFrom P x (2*2^n+3+fuel) (symbolicInitial q a) =
+      symbolicRunFrom P x fuel (archiveReady x) := by
+  let c := archiveStartEnd (symbolicInitial q a)
+  let z := archiveLoaded (q:=q) (a:=a) x
+  let d := archiveDelimiterEnd z
+  have geom := archiveIngestGeometry x c (2^n)
+  have zh : z.head=1+(2^n : Nat) := by exact geom.1
+  have zc : z.cursor=2^n := by exact geom.2.1
+  have zs : z.state=.inr .archive := archiveIngestState x c (2^n) rfl
+  have dh : d.head=(2^n : Nat) := by change z.head-1=_; omega
+  have interior : ∀ j : Nat, j<2^n →
+      (d.tape (d.head-(j : Int))).archive≠.leftMark := by
+    intro j hj
+    have addr : d.head-(j : Int)=1+((2^n-1-j : Nat) : Int) := by rw [dh]; omega
+    have ne : d.head-(j : Int)≠z.head := by rw [dh,zh]; omega
+    rw [show d.tape (d.head-(j : Int))=z.tape (d.head-(j : Int)) from by simp [d,archiveDelimiterEnd,ne],addr]
+    have h := archiveIngestReadout x c (2^n) (2^n-1-j) (by omega)
+    change z.tape (1+((2^n-1-j : Nat) : Int))=_ at h
+    rw [h]
+    split <;> simp
+  have marker : (d.tape (d.head-(2^n : Nat))).archive=.leftMark := by
+    have addr : d.head-(2^n : Nat)=0 := by rw [dh]; omega
+    rw [addr]
+    have ne : (0 : Int)≠z.head := by rw [zh]; omega
+    change (if (0 : Int)=z.head then _ else z.tape 0).archive=_
+    rw [if_neg ne,geom.2.2 0 (Or.inl (by decide))]
+    rfl
+  rw [show 2*2^n+3+fuel=(2^n+(1+(2^n+1+fuel)))+1 by omega]
+  simp only [symbolicRunFrom,symbolicInitial,archiveStartAdvance]
+  change symbolicRunFrom P x (2^n+(1+(2^n+1+fuel))) c=_
+  rw [symbolicArchiveIngest P x c (2^n) (1+(2^n+1+fuel)) rfl (by simp [c,archiveStartEnd,symbolicInitial])]
+  change symbolicRunFrom P x (1+(2^n+1+fuel)) z=_
+  rw [show 1+(2^n+1+fuel)=(2^n+1+fuel)+1 by omega]
+  simp only [symbolicRunFrom,zs,archiveDelimiterAdvance P x z (by omega)]
+  exact symbolicReturnThroughMarker P x d .pass (2^n) fuel rfl interior marker
+
+#print axioms symbolicArchiveIngest
+#print axioms archiveIngestReadout
+#print axioms symbolicInitialArchive
+
 end ArchiveCompiler
 
 

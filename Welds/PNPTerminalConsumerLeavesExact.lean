@@ -4096,6 +4096,136 @@ theorem growEndGeometry {q a : Nat} (c : SymbolicConfig q a)
 #print axioms symbolicGrowRetry
 #print axioms growEndGeometry
 
+
+-- Full actual archive initialization readout: no caller supplies the
+-- unary parameter word. The following joins the phase clock to its ABI.
+theorem remainingRoundsHead {q a : Nat} (c : SymbolicConfig q a)
+    (N j m : Nat) (inv : InitPassInvariant c N j m) :
+    (remainingRounds N j m c).head=c.head := by
+  induction m generalizing c j with
+  | zero => rfl
+  | succ m ih =>
+    exact (ih (evenRoundEnd c N j) (j+1)
+      (evenRoundInvariant c N j m inv)).trans (evenRoundHead c N j inv.state)
+
+theorem remainingRoundsArchive {q a : Nat} (c : SymbolicConfig q a)
+    (N j m : Nat) (i : Int) :
+    ((remainingRounds N j m c).tape i).archive=(c.tape i).archive := by
+  induction m generalizing c j with
+  | zero => rfl
+  | succ m ih =>
+    exact (ih (evenRoundEnd c N j) (j+1)).trans (evenRoundArchive c N j i)
+
+theorem initFinishHead {q a : Nat} (c : SymbolicConfig q a)
+    (N j : Nat) (inv : InitPassInvariant c N j 0) :
+    (initFinishEnd c N j).head=c.head := by
+  simp [initFinishEnd,markerMove,scratchTurn,passReturnHead c N .initEnd inv.state]
+  omega
+
+theorem initFinishScratch {q a : Nat} (c : SymbolicConfig q a)
+    (N j : Nat) (inv : InitPassInvariant c N j 0) (i : Int) :
+    ((initFinishEnd c N j).tape i).scratch=
+      if i=c.head+(j : Int) then .rightMark else (c.tape i).scratch := by
+  have h := passReturnHead c N .initEnd inv.state
+  by_cases e : i=c.head+(j : Int)
+  · simp [initFinishEnd,markerMove,scratchTurn,h,e]
+  · simp [initFinishEnd,markerMove,scratchTurn,h,e]
+    exact passReturnScratch c N .initEnd i
+
+theorem initFinishArchive {q a : Nat} (c : SymbolicConfig q a)
+    (N j : Nat) (i : Int) :
+    ((initFinishEnd c N j).tape i).archive=(c.tape i).archive :=
+  (scratchTurnArchive (markerMove (passReturnEnd c N .initEnd)
+    .initEnd (j : Int)) (.seekL true) .rightMark i).trans
+    (passReturnArchive c N .initEnd i)
+
+theorem archiveInitializedABI {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) :
+    let c := archiveInitialized (q:=q) (a:=a) x
+    c.state=.inr .init ∧ c.head=1 ∧
+    (c.tape 0).scratch=.leftMark ∧
+    (∀ i : Nat,i<n → (c.tape (1+(i : Int))).scratch=.value .unary) ∧
+    (c.tape (1+(n : Int))).scratch=.rightMark ∧
+    (∀ i : Nat,n<i → (c.tape (1+(i : Int))).scratch=.value .blank) ∧
+    (∀ i : Int,(c.tape i).archive=((archiveReady (q:=q) (a:=a) x).tape i).archive) := by
+  let d := archiveReady (q:=q) (a:=a) x
+  let z := remainingRounds (2^n) 0 n d
+  let c := initFinishEnd z (2^n) n
+  have inv := archiveReadyInvariant (q:=q) (a:=a) x
+  have final : InitPassInvariant z (2^n) n 0 := by
+    simpa using (symbolicRemainingRounds P x d (2^n) 0 n 0 inv).2
+  have head : z.head=1 :=
+    (remainingRoundsHead d (2^n) 0 n inv).trans
+      (archiveReadyReadout (q:=q) (a:=a) x).1
+  refine ⟨rfl,(initFinishHead z (2^n) n final).trans head,?_,?_,?_,?_,?_⟩
+  · rw [initFinishScratch z (2^n) n final,if_neg (by rw [head]; omega)]
+    simpa [head] using final.leftScratch
+  · intro i hi
+    rw [initFinishScratch z (2^n) n final,if_neg (by rw [head]; omega)]
+    simpa [head] using final.unary i hi
+  · rw [initFinishScratch z (2^n) n final,head,if_pos rfl]
+  · intro i hi
+    rw [initFinishScratch z (2^n) n final,if_neg (by rw [head]; omega)]
+    simpa [head] using final.blank i (by omega)
+  · intro i
+    exact (initFinishArchive z (2^n) n i).trans
+      (remainingRoundsArchive d (2^n) 0 n i)
+
+-- A halted physical result remains the same at any larger clock.
+theorem machineRunWidenFrom {n : Nat} (M : Machine) (x : Table n)
+    (c : Config M) (k l : Nat) (b : Bool)
+    (fits : k≤l) (done : runFrom M x k c=some b) :
+    runFrom M x l c=some b := by
+  induction k generalizing c l with
+  | zero =>
+    cases hs : c.state with
+    | inl z =>
+      cases l <;> simpa [runFrom,hs] using done
+    | inr q => simp [runFrom,hs] at done
+  | succ k ih =>
+    cases l with
+    | zero => omega
+    | succ l =>
+      cases hs : c.state with
+      | inl z => simpa [runFrom,hs] using done
+      | inr q =>
+        simp only [runFrom,hs] at done ⊢
+        exact ih (advance M x c q) l (by omega) done
+
+-- Actual fixed-program upper receipt, with all work charged, supplies
+-- the original calibrated CorrectTail. There is no abstract call
+-- to the high-level merge oracle at the final physical clock.
+theorem calibratedLocalUpper {q a : Nat} (P : LocalProgram q a)
+    (b d c L : Nat) (hb : 0<b) (hc : 0<c) (small : 100*d≤b)
+    (upper : ∀ n, L≤n → ∀ x : Table n,
+      ∃ (s T work : Nat) (answer : Bool),
+        n+1≤s ∧ s^b≤2^n ∧ 2^n<(s+1)^b ∧
+        T^100≤(c*2^d)^100*2^(101*n) ∧
+        (c*2^d)^100*2^(101*n)<(T+1)^100 ∧
+        work≤c*2^n*(n+s+1)^d ∧
+        run (compile P) work x=some answer ∧
+        (answer=true ↔ Low n s x)) :
+    CorrectTail ((1 : ℝ)/(b : ℝ)) (compile P) (c*2^d) L := by
+  intro n hn x fail
+  obtain ⟨s,T,work,answer,hs,sl,sh,tl,th,w,done,correct⟩ := upper n hn x
+  have pow := calibratedWorkPower n s d b c work (by omega) hs small sl w
+  have fits := powerBoundFitsClock work (c*2^d) n T pow th
+  have result : run (compile P) T x=some answer :=
+    machineRunWidenFrom (compile P) x (initial (compile P)) work T answer fits done
+  have ff := (rationalFailureExact 1 b n s T (c*2^d) hb
+    (by simpa using sl) (by simpa using sh) tl th (compile P) x).mp
+      (by simpa using fail)
+  rw [result] at ff
+  cases answer with
+  | false =>
+    have contradiction := correct.mpr ff
+    contradiction
+  | true => exact ff (correct.mp rfl)
+
+#print axioms archiveInitializedABI
+#print axioms machineRunWidenFrom
+#print axioms calibratedLocalUpper
+
 end ArchiveCompiler
 
 

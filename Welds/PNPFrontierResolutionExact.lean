@@ -1012,6 +1012,65 @@ theorem arbitrarySplitSum_lower {n : Nat} (A B y : Fin n → Bool) :
 #print axioms arbitrarySplitSum_exact
 #print axioms arbitrarySplitSum_lower
 
+
+/-! §52: exact signed butterfly in the literal Boolean chart.
+The C3 cube donor uses a different character group; its separable
+axis/inversion discipline is reused, not its order-three phases. -/
+def demandButterfly (a b : Int) : Int × Int := (a+b,a-b)
+
+theorem demandButterfly_twice (a b : Int) :
+    demandButterfly (demandButterfly a b).1 (demandButterfly a b).2 =
+      (2*a,2*b) := by
+  unfold demandButterfly
+  congr 1 <;> omega
+
+-- The local minimum must be evaluated after recovering both signed
+-- demand channels. This is the same actual literal block minimum.
+theorem spectralDemand_attained {n : Nat} (outside : Nat)
+    (a : Fin n → List (Bool × Bool))
+    (p q : Fin n → Nat)
+    (hp : ∀ i, p i=demands (a i) true)
+    (hq : ∀ i, q i=demands (a i) false) :
+    blockCost outside a (reopen a) = outside + ∑ i, min (p i) (q i) := by
+  rw [blockMinimum_attained]
+  simp [blockMinimum,hp,hq]
+
+-- Two translated unit sources have identical Fourier powers and
+-- opposite true zero locations. Parseval energy is not a decision
+-- statistic, even for an easy original literal source.
+theorem demandPhaseBlindReverse :
+    (demandButterfly 1 0).1^2=(demandButterfly 0 1).1^2 ∧
+    (demandButterfly 1 0).2^2=(demandButterfly 0 1).2^2 ∧
+    (1 : Int)≠0 := by decide
+
+-- The scaled Walsh coefficient of the indicator of a single point:
+-- tensor the one-coordinate coefficient ±1. Every coefficient is
+-- nonzero, regardless of the sparsity of the original unit defect.
+def pointCoefficient : List Bool → List Bool → Int
+  | b::bs, a::as => (if a && b then -1 else 1)*pointCoefficient bs as
+  | _,_ => 1
+
+theorem pointCoefficient_square (bs as : List Bool) :
+    pointCoefficient bs as ^ 2 = 1 := by
+  induction bs generalizing as with
+  | nil => simp [pointCoefficient]
+  | cons b bs ih =>
+      cases as with
+      | nil => simp [pointCoefficient]
+      | cons a as =>
+          cases a <;> cases b <;> simp [pointCoefficient,mul_pow,ih]
+
+theorem pointCoefficient_nonzero (bs as : List Bool) :
+    pointCoefficient bs as ≠ 0 := by
+  intro h
+  have e := pointCoefficient_square bs as
+  simp [h] at e
+
+#print axioms demandButterfly_twice
+#print axioms spectralDemand_attained
+#print axioms demandPhaseBlindReverse
+#print axioms pointCoefficient_nonzero
+
 end DemandCompletion
 
 

@@ -3095,6 +3095,114 @@ theorem symbolicFullRelocation {q a n : Nat} (P : LocalProgram q a)
 #print axioms symbolicFindRScan
 #print axioms symbolicFullRelocation
 
+
+/-! §55: pointwise shifted scratch readout, not merely the relocation
+clock. All formulas use the original physical tape addresses. -/
+theorem shiftInteriorOutside {q a : Nat} (c : SymbolicConfig q a) (i : Int)
+    (ne : i≠c.head+1) :
+    (shiftInteriorEnd c).tape i=c.tape i := by
+  simp [shiftInteriorEnd,markerMove,scratchWriteMove,ne]
+
+theorem shiftFoldAbove {q a : Nat} (c : SymbolicConfig q a)
+    (k : Nat) (i : Int) (above : c.head+1<i) :
+    (shiftInteriorFold k c).tape i=c.tape i := by
+  induction k generalizing c with
+  | zero => rfl
+  | succ k ih =>
+      have hh := (shiftInteriorGeometry c).1
+      simp only [shiftInteriorFold]
+      rw [ih (shiftInteriorEnd c) (by rw [hh]; omega)]
+      exact shiftInteriorOutside c i (by omega)
+
+theorem shiftFoldCopied {q a : Nat} (c : SymbolicConfig q a)
+    (k j : Nat) (hj : j<k) :
+    ((shiftInteriorFold k c).tape (c.head-(j : Int)+1)).scratch =
+      (c.tape (c.head-(j : Int))).scratch := by
+  induction k generalizing c j with
+  | zero => omega
+  | succ k ih =>
+      have hh := (shiftInteriorGeometry c).1
+      simp only [shiftInteriorFold]
+      cases j with
+      | zero =>
+          simp only [Nat.cast_zero,sub_zero]
+          rw [shiftFoldAbove (shiftInteriorEnd c) k _ (by rw [hh]; omega)]
+          exact (shiftInteriorGeometry c).2.2.1
+      | succ j =>
+          have e : c.head-((j+1 : Nat) : Int)=(shiftInteriorEnd c).head-(j : Int) := by
+            rw [hh]; omega
+          rw [e,ih (shiftInteriorEnd c) j (by omega)]
+          rw [shiftInteriorUnread c _ (by rw [hh]; omega)]
+
+theorem shiftLeftReadout {q a : Nat} (c : SymbolicConfig q a) (i : Int) :
+    ((shiftLeftEnd c).tape i).scratch =
+      if i=c.head then .value .blank
+      else if i=c.head+1 then .leftMark else (c.tape i).scratch := by
+  have ne : c.head≠c.head+1 := by omega
+  have addr : c.head+1-1=c.head := by omega
+  simp [shiftLeftEnd,markerMove,scratchWriteMove,addr]
+
+theorem shiftLeftArchive {q a : Nat} (c : SymbolicConfig q a) (i : Int) :
+    ((shiftLeftEnd c).tape i).archive=(c.tape i).archive := by
+  simp [shiftLeftEnd,markerMove,scratchWriteMove]
+  split <;> simp
+
+theorem shiftLeftGeometry {q a : Nat} (c : SymbolicConfig q a) :
+    (shiftLeftEnd c).head=c.head+2 ∧
+    (shiftLeftEnd c).cursor=c.cursor ∧
+    (shiftLeftEnd c).state=.inr .read := by
+  simp [shiftLeftEnd,markerMove,scratchWriteMove]
+  omega
+
+-- After traversing the interior, the terminating left-marker operation
+-- clears the previous left marker and places the new one one cell right.
+theorem shiftThroughLeftReadout {q a : Nat} (c : SymbolicConfig q a)
+    (k : Nat) (left : (c.tape (c.head-(k : Int))).scratch=.leftMark) :
+    let d := shiftLeftEnd (shiftInteriorFold k c)
+    (d.head=c.head-(k : Int)+2) ∧ d.cursor=c.cursor ∧ d.state=.inr .read ∧
+    ((d.tape (c.head-(k : Int))).scratch=.value .blank) ∧
+    (∀ j : Nat, j≤k →
+      (d.tape (c.head-(j : Int)+1)).scratch=(c.tape (c.head-(j : Int))).scratch) ∧
+    (∀ i, (d.tape i).archive=(c.tape i).archive) := by
+  let z := shiftInteriorFold k c
+  have h := shiftFoldGeometry c k
+  have g := shiftLeftGeometry z
+  refine ⟨?_,g.2.1.trans h.2.1,g.2.2,?_,?_,?_⟩
+  · rw [g.1,h.1]
+  · rw [shiftLeftReadout,h.1]
+    simp
+  · intro j hj
+    by_cases e : j=k
+    · subst j
+      rw [shiftLeftReadout,h.1,left]
+      have ne : c.head-(k : Int)+1≠c.head-(k : Int) := by omega
+      simp [ne]
+    · have lt : j<k := by omega
+      rw [shiftLeftReadout,h.1]
+      have ne1 : c.head-(j : Int)+1≠c.head-(k : Int) := by omega
+      have ne2 : c.head-(j : Int)+1≠c.head-(k : Int)+1 := by omega
+      simp only [ne1,ne2,if_false]
+      exact shiftFoldCopied c k j lt
+  · intro i
+    exact (shiftLeftArchive z i).trans (h.2.2.1 i)
+
+-- The right-marker acquisition preserves every cell at or to the left
+-- of the old right marker and places the new right marker at R+1.
+theorem shiftStartReadout {q a : Nat} (c : SymbolicConfig q a) :
+    ((shiftStart c).tape (c.head+1)).scratch=.rightMark ∧
+    (shiftStart c).head=c.head-1 ∧
+    (shiftStart c).cursor=c.cursor ∧
+    (∀ i, ((shiftStart c).tape i).archive=(c.tape i).archive) := by
+  refine ⟨?_,?_,rfl,?_⟩
+  · simp [shiftStart,markerMove,scratchWriteMove]
+  · simp [shiftStart,markerMove,scratchWriteMove]; omega
+  · intro i
+    exact scratchWriteArchive (markerMove c .shiftR 1) .shiftOld .rightMark (-1) i
+
+#print axioms shiftFoldCopied
+#print axioms shiftThroughLeftReadout
+#print axioms shiftStartReadout
+
 end ArchiveCompiler
 
 

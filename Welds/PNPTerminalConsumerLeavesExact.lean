@@ -4341,6 +4341,100 @@ end QuantifiedSelectorMerge
 #print axioms selectSuffix_exact
 #print axioms mergeBySelectors_exact
 
+
+/-! §60: the exact inner negative is equivalent to the required
+universal prefix agreement. An ordinary bounded rejecting run,
+not timeout, is the receiver. This is the semantic seam of the
+actual selector-pinned Cook input and outer tableau. -/
+section NestedDecision
+
+def PrefixMismatch {n : Nat} (old candidate : Circuit) (k : Fin (2^n)) : Prop :=
+  ∃ i : Fin (2^n), i.val<k.val ∧
+    evalStandard n candidate i.val ≠ evalStandard n old i.val
+
+theorem noMismatch_iff_agree {n : Nat} (old candidate : Circuit)
+    (k : Fin (2^n)) :
+    ¬ PrefixMismatch old candidate k ↔
+    ∀ i : Fin (2^n), i.val<k.val →
+      evalStandard n candidate i.val=evalStandard n old i.val := by
+  classical
+  constructor
+  · intro no i hi
+    by_contra ne
+    exact no ⟨i,hi,ne⟩
+  · rintro agree ⟨i,hi,ne⟩
+    exact ne (agree i hi)
+
+theorem mergeFits_innerNegative {n : Nat} (s : Nat)
+    (old candidate : Circuit) (k : Fin (2^n)) (b : Bool)
+    (inner : Bool)
+    (exactInner : inner=true ↔ PrefixMismatch old candidate k) :
+    MergeFits s old k b candidate ↔
+    legalStandard n candidate=true ∧ candidate.gates.length≤s ∧
+      evalStandard n candidate k.val=b ∧ inner=false := by
+  have neg : inner=false ↔ ¬ PrefixMismatch old candidate k := by
+    cases inner <;> simp_all
+  rw [neg,noMismatch_iff_agree]
+  simp only [MergeFits]
+  tauto
+
+theorem nestedSelectorExact {n : Nat} (s : Nat) (decode : List Bool → Circuit)
+    (old : Circuit) (k : Fin (2^n)) (b : Bool)
+    (inner : List Bool → Bool)
+    (innerExact : ∀ u, inner u=true ↔ PrefixMismatch old (decode u) k)
+    (p : List Bool) (r : Nat) :
+    selectorExtendible (fun u => MergeFits s old k b (decode u)) p r ↔
+      ∃ tail : List Bool, tail.length=r ∧
+        legalStandard n (decode (p++tail))=true ∧
+        (decode (p++tail)).gates.length≤s ∧
+        evalStandard n (decode (p++tail)) k.val=b ∧ inner (p++tail)=false := by
+  constructor
+  · rintro ⟨tail,len,h⟩
+    exact ⟨tail,len,(mergeFits_innerNegative s old (decode (p++tail)) k b
+      (inner (p++tail)) (innerExact _)).mp h⟩
+  · rintro ⟨tail,len,h⟩
+    exact ⟨tail,len,(mergeFits_innerNegative s old (decode (p++tail)) k b
+      (inner (p++tail)) (innerExact _)).mpr h⟩
+
+-- A compiler for bounded actual execution supplies this equality.
+-- If it only proves sound rejection, a negative outer result is
+-- insufficient. Inner totality at the SAME clock is essential.
+theorem nestedBoundedExact {n : Nat} (s : Nat) (decode : List Bool → Circuit)
+    (old : Circuit) (k : Fin (2^n)) (b : Bool)
+    (execute : List Bool → Option Bool)
+    (total : ∀ u, ∃ v : Bool, execute u=some v)
+    (sound : ∀ u v, execute u=some v →
+      (v=true ↔ PrefixMismatch old (decode u) k))
+    (p : List Bool) (r : Nat) :
+    selectorExtendible (fun u => MergeFits s old k b (decode u)) p r ↔
+      ∃ tail : List Bool, tail.length=r ∧
+        legalStandard n (decode (p++tail))=true ∧
+        (decode (p++tail)).gates.length≤s ∧
+        evalStandard n (decode (p++tail)) k.val=b ∧
+        execute (p++tail)=some false := by
+  constructor
+  · rintro ⟨tail,len,legal,cap,agree,bit⟩
+    obtain ⟨v,hv⟩ := total (p++tail)
+    have no : ¬ PrefixMismatch old (decode (p++tail)) k :=
+      (noMismatch_iff_agree _ _ _).mpr agree
+    have vf : v=false := by
+      cases v with
+      | false => rfl
+      | true => exact False.elim (no ((sound _ _ hv).mp rfl))
+    exact ⟨tail,len,legal,cap,bit,vf ▸ hv⟩
+  · rintro ⟨tail,len,legal,cap,bit,hr⟩
+    have no : ¬ PrefixMismatch old (decode (p++tail)) k := by
+      intro bad
+      have impossible := (sound _ _ hr).mpr bad
+      contradiction
+    exact ⟨tail,len,legal,cap,(noMismatch_iff_agree _ _ _).mp no,bit⟩
+
+end NestedDecision
+
+#print axioms noMismatch_iff_agree
+#print axioms nestedSelectorExact
+#print axioms nestedBoundedExact
+
 end MCSP
 
 #print axioms tailDual

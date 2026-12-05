@@ -1539,6 +1539,82 @@ theorem liftedGuardProjection {k : Nat} (x : PairAssignment k) :
 #print axioms guardEdge_exact
 #print axioms liftedGuardProjection
 
+
+/-! §51: the signed mask representation used by the independent compact
+ledger receiver. Its union is exact even for a tautological guard:
+both polarities of the same coordinate must be retained. This is
+semantic correspondence, not yet a machine-bit-cost theorem. -/
+structure GuardPlanes (n : Nat) where
+  positive : Finset (Fin n)
+  negative : Finset (Fin n)
+
+def GuardPlanes.decode {n : Nat} (a : GuardPlanes n) : Clause n :=
+  a.positive.image (fun i => (i,true)) ∪
+  a.negative.image (fun i => (i,false))
+
+def GuardPlanes.join {n : Nat} (a b : GuardPlanes n) : GuardPlanes n :=
+  ⟨a.positive ∪ b.positive,a.negative ∪ b.negative⟩
+
+theorem guardPlanes_join_exact {n : Nat} (a b : GuardPlanes n) :
+    (a.join b).decode = a.decode ∪ b.decode := by
+  ext p
+  rcases p with ⟨i,v⟩
+  cases v <;>
+    simp [GuardPlanes.join,GuardPlanes.decode,or_assoc,or_left_comm,or_comm]
+
+theorem guardedPlaneJoin_sound {n : Nat} {F : List (Clause n)}
+    {u v w : Literal n} (a b : GuardPlanes n)
+    (p : FactoredPath F u v a.decode) (q : FactoredPath F v w b.decode) :
+    FactoredPath F u w (a.join b).decode := by
+  rw [guardPlanes_join_exact]
+  exact FactoredPath.join p q
+
+-- A common additive charge certificate for a finite cooperative
+-- trajectory. All discover/replay/retain/reopen work must be included
+-- in each step's actual cost. Debt is NOT asserted to exist for SAT.
+-- No assumption that a new clause implies a decrease.
+inductive PaidDebtTrace (scale : Nat) : Nat → Nat → Nat → Prop where
+  | done (d : Nat) : PaidDebtTrace scale d d 0
+  | step {d e z cost tail : Nat}
+      (paid : cost + scale*e ≤ scale*d)
+      (rest : PaidDebtTrace scale e z tail) :
+      PaidDebtTrace scale d z (cost+tail)
+
+theorem paidDebtTrace_telescopes {scale d z cost : Nat}
+    (h : PaidDebtTrace scale d z cost) :
+    cost + scale*z ≤ scale*d := by
+  induction h with
+  | done d => simp
+  | @step d e z cost tail paid rest ih => omega
+
+theorem paidDebtTrace_total {scale d z cost : Nat}
+    (h : PaidDebtTrace scale d z cost) : cost≤scale*d := by
+  have p := paidDebtTrace_telescopes h
+  omega
+
+-- Positive work prevents an infinite paid path under the same initial
+-- finite debt, but this says nothing about an UNKNOWN/stuck endpoint.
+inductive PaidPositiveTrace (scale : Nat) : Nat → Nat → Nat → Nat → Prop where
+  | done (d : Nat) : PaidPositiveTrace scale d d 0 0
+  | step {d e z cost tail steps : Nat}
+      (positive : 1≤cost) (paid : cost+scale*e≤scale*d)
+      (rest : PaidPositiveTrace scale e z tail steps) :
+      PaidPositiveTrace scale d z (cost+tail) (steps+1)
+
+theorem paidPositiveTrace_bounds {scale d z cost steps : Nat}
+    (h : PaidPositiveTrace scale d z cost steps) :
+    steps≤cost ∧ cost+scale*z≤scale*d := by
+  induction h with
+  | done d => simp
+  | @step d e z cost tail steps positive paid rest ih =>
+    obtain ⟨a,b⟩ := ih
+    constructor <;> omega
+
+#print axioms guardPlanes_join_exact
+#print axioms guardedPlaneJoin_sound
+#print axioms paidDebtTrace_telescopes
+#print axioms paidPositiveTrace_bounds
+
 end SwitchingCompletion
 
 end PNPFrontierResolution

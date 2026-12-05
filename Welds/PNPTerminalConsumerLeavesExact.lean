@@ -3203,6 +3203,56 @@ theorem shiftStartReadout {q a : Nat} (c : SymbolicConfig q a) :
 #print axioms shiftThroughLeftReadout
 #print axioms shiftStartReadout
 
+
+-- Same endpoint as symbolicFullRelocation, now with the entire
+-- physical shifted scratch readout and original archive track.
+def fullRelocationEnd {q a : Nat} (c : SymbolicConfig q a) (s k : Nat) :
+    SymbolicConfig q a :=
+  shiftLeftEnd (shiftInteriorFold k (shiftStart (markerMove c .findR (s : Int))))
+
+theorem fullRelocationReadout {q a : Nat} (c : SymbolicConfig q a)
+    (s k : Nat)
+    (right : (c.tape (c.head+(s : Int))).scratch=.rightMark)
+    (left : (c.tape (c.head+(s : Int)-1-(k : Int))).scratch=.leftMark) :
+    let R := c.head+(s : Int)
+    let L := R-1-(k : Int)
+    let d := fullRelocationEnd c s k
+    d.head=L+2 ∧ d.cursor=c.cursor ∧ d.state=.inr .read ∧
+    (d.tape L).scratch=.value .blank ∧
+    (d.tape (R+1)).scratch=(c.tape R).scratch ∧
+    (∀ j : Nat, j≤k →
+      (d.tape (R-1-(j : Int)+1)).scratch=(c.tape (R-1-(j : Int))).scratch) ∧
+    (∀ i, (d.tape i).archive=(c.tape i).archive) := by
+  let z := markerMove c .findR (s : Int)
+  let a := shiftStart z
+  let b := shiftInteriorFold k a
+  let d := shiftLeftEnd b
+  have hz : z.head=c.head+(s : Int) := rfl
+  obtain ⟨newRight,ha,hcursor,harchive⟩ := shiftStartReadout z
+  have oldLeft : (a.tape (a.head-(k : Int))).scratch=.leftMark := by
+    rw [ha,shiftStartUnread z _ (by omega)]
+    exact left
+  have h := shiftThroughLeftReadout a k oldLeft
+  have hb := (shiftFoldGeometry a k).1
+  refine ⟨?_,?_,h.2.2.1,?_,?_,?_,?_⟩
+  · rw [h.1,ha,hz]
+  · exact h.2.1.trans hcursor
+  · rw [← hz,← ha]
+    exact h.2.2.2.1
+  · rw [← hz,shiftLeftReadout,hb,ha]
+    have ne1 : z.head+1≠z.head-1-(k : Int) := by omega
+    have ne2 : z.head+1≠z.head-1-(k : Int)+1 := by omega
+    simp only [ne1,ne2,if_false]
+    rw [shiftFoldAbove a k _ (by rw [ha]; omega),newRight,right]
+  · intro j hj
+    rw [← hz,← ha,h.2.2.2.2.1 j hj,ha,
+      shiftStartUnread z _ (by omega)]
+    rfl
+  · intro i
+    exact (h.2.2.2.2.2 i).trans (harchive i)
+
+#print axioms fullRelocationReadout
+
 end ArchiveCompiler
 
 

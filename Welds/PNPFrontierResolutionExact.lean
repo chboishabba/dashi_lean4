@@ -1781,4 +1781,101 @@ theorem cylinderSinglePointFraction (n : Nat) :
 
 end SwitchingCompletion
 
+
+/-! §55: density-or-width receiver. Classical disjoint-clause packing
+and conditional density averaging; the new owner consumes the actual
+original literal support and checked cover. -/
+namespace DensityCompletion
+
+def support {n : Nat} (c : Clause n) : Finset (Fin n) :=
+  c.image Prod.fst
+
+def residualClause {n : Nat} (U : Finset (Fin n)) (c : Clause n) : Clause n :=
+  c.filter (fun p => p.1∉U)
+
+def coveredTrue {n : Nat} (U : Finset (Fin n)) (x : Assignment n)
+    (c : Clause n) : Prop :=
+  ∃ p∈c, p.1∈U ∧ x p.1=p.2
+
+theorem residualClause_exact {n : Nat} (U : Finset (Fin n))
+    (x : Assignment n) (c : Clause n) :
+    SatClause x c ↔ coveredTrue U x c ∨ SatClause x (residualClause U c) := by
+  constructor
+  · rintro ⟨p,hp,hs⟩
+    by_cases h : p.1∈U
+    · exact Or.inl ⟨p,hp,h,hs⟩
+    · exact Or.inr ⟨p,Finset.mem_filter.mpr ⟨hp,h⟩,hs⟩
+  · rintro (⟨p,hp,_,hs⟩ | ⟨p,hp,hs⟩)
+    · exact ⟨p,hp,hs⟩
+    · exact ⟨p,(Finset.mem_filter.mp hp).1,hs⟩
+
+theorem residualClause_width {n : Nat} (U : Finset (Fin n))
+    (c : Clause n) (hit : ∃ p∈c, p.1∈U) :
+    (residualClause U c).card<c.card := by
+  obtain ⟨p,hp,hU⟩ := hit
+  apply Finset.card_lt_card
+  apply Finset.ssubset_iff_subset_ne.mpr
+  refine ⟨Finset.filter_subset _ _,?_⟩
+  intro eq
+  have h : p∈residualClause U c := eq.symm ▸ hp
+  exact (Finset.mem_filter.mp h).2 hU
+
+-- A maximal disjoint family of source clauses has a support cover.
+-- The maximality premise is checkable against the original inventory,
+-- not an assumed optimum packing.
+theorem maximalPacking_hits {n : Nat} (F : List (Clause n))
+    (P : List (Clause n)) (U : Finset (Fin n))
+    (contained : ∀ c∈P, support c ⊆ U)
+    (maximal : ∀ c∈F, c∈P ∨ ¬ Disjoint (support c) U)
+    (nonempty : ∀ c∈F, c.Nonempty) :
+    ∀ c∈F, ∃ p∈c, p.1∈U := by
+  intro c hc
+  rcases maximal c hc with h | h
+  · obtain ⟨p,hp⟩ := nonempty c hc
+    exact ⟨p,hp,contained c h (Finset.mem_image.mpr ⟨p,hp,rfl⟩)⟩
+  · by_contra no
+    apply h
+    rw [Finset.disjoint_left]
+    intro i hi hu
+    obtain ⟨p,hp,rfl⟩ := Finset.mem_image.mp hi
+    exact no ⟨p,hp,hu⟩
+
+-- Exact count transport on equally sized conditional fibres.
+-- A parent satisfying the rational density threshold has some child
+-- satisfying the same threshold; no oracle for locating it is used.
+theorem densityChild {m : Nat} (counts : Fin m → Nat)
+    (D V : Nat) (nonempty : 0<m)
+    (parent : m*V≤D*(∑ i,counts i)) :
+    ∃ i, V≤D*counts i := by
+  by_contra h
+  push_neg at h
+  have strict : (∑ i : Fin m,D*counts i)<∑ _i : Fin m,V := by
+    apply Finset.sum_lt_sum
+    · intro i _; exact Nat.le_of_lt (h i)
+    · exact ⟨⟨0,nonempty⟩,Finset.mem_univ _,h ⟨0,nonempty⟩⟩
+  simp only [← Finset.mul_sum,Finset.sum_const,Finset.card_univ,Fintype.card_fin,nsmul_eq_mul] at strict
+  omega
+
+-- The rare-defect obstruction applies to any deletion preserving all
+-- valid points, irrespective of the cylinder representation.
+theorem rareDefect_bound {A : Type*} [DecidableEq A]
+    (live removed : Finset A) (bad : A)
+    (sub : removed⊆live)
+    (preserve : ∀ x∈live, x≠bad → x∉removed) :
+    removed.card≤1 := by
+  have h : removed⊆{bad} := by
+    intro x hx
+    apply Finset.mem_singleton.mpr
+    by_contra ne
+    exact preserve x (sub hx) ne hx
+  simpa using Finset.card_le_card h
+
+#print axioms residualClause_exact
+#print axioms residualClause_width
+#print axioms maximalPacking_hits
+#print axioms densityChild
+#print axioms rareDefect_bound
+
+end DensityCompletion
+
 end PNPFrontierResolution

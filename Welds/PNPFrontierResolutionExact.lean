@@ -2124,4 +2124,164 @@ end ExactProductive
 #print axioms ExactProductive.inhabitedProductive
 #print axioms ExactProductive.singleDefectCompletes
 
+
+/-! §61: exact source-size conservation and finite-fuel recovery.
+A productive query does not duplicate the original literal inventory.
+The entire strict corridor costs at most one query per false
+occurrence, but the cost of the query is NOT bounded by its size. -/
+namespace ExactProductive
+open PNPFixedSourceGain
+
+def literalCount {n : Nat} : CNF n → Nat
+  | [] => 0
+  | c::cs => c.length+literalCount cs
+
+def sourceGrade {n : Nat} (F : CNF n) : Nat :=
+  n+literalCount F+F.length
+
+theorem partLiteralCount {n : Nat} (F : CNF n) (x : Assignment n) :
+    literalCount (satisfiedPart F x)+literalCount (falsePart F x)=
+      literalCount F := by
+  induction F with
+  | nil => rfl
+  | cons c cs ih =>
+    cases h : evalClause x c <;>
+      simp [satisfiedPart,falsePart,List.filter_cons,h,literalCount] at * <;>
+      omega
+
+theorem literalCount_flatten {n : Nat} (F : CNF n) :
+    F.flatten.length=literalCount F := by
+  induction F with
+  | nil => rfl
+  | cons c cs ih => simp [literalCount,ih]
+
+theorem literalCount_append {n : Nat} (F G : CNF n) :
+    literalCount (F++G)=literalCount F+literalCount G := by
+  induction F with
+  | nil => rfl
+  | cons c cs ih => simp [literalCount,ih,Nat.add_assoc]
+
+theorem productiveLiteralCount {n : Nat} (F : CNF n) (x : Assignment n) :
+    literalCount (productiveSource F x)=literalCount F := by
+  rw [productiveSource,literalCount_append]
+  change literalCount (satisfiedPart F x)+((falsePart F x).flatten.length+0)=_
+  rw [Nat.add_zero,literalCount_flatten,partLiteralCount]
+
+theorem productiveGradeBound {n : Nat} (F : CNF n) (x : Assignment n) :
+    sourceGrade (productiveSource F x)≤sourceGrade F+1 := by
+  have h : (satisfiedPart F x).length≤F.length := List.length_filter_le _ _
+  unfold sourceGrade
+  rw [productiveLiteralCount]
+  simp only [productiveSource,List.length_append,List.length_cons,List.length_nil]
+  omega
+
+def defectCount {n : Nat} (F : CNF n) (x : Assignment n) : Nat :=
+  (falsePart F x).length
+
+theorem defectCount_zero {n : Nat} (F : CNF n) (x : Assignment n) :
+    defectCount F x=0 ↔ eval F x=true := by
+  induction F with
+  | nil => rfl
+  | cons c cs ih =>
+    cases h : evalClause x c <;>
+      simp [defectCount,falsePart,eval,h] at * <;> assumption
+
+theorem productiveStrict {n : Nat} (F : CNF n) (x y : Assignment n)
+    (hit : eval (productiveSource F x) y=true) :
+    defectCount F y<defectCount F x := by
+  obtain ⟨preserve,c,hc,hfalse,htrue⟩ := (productiveSource_exact F x y).mp hit
+  have sub : ∀ d∈F,evalClause y d=false → evalClause x d=false := by
+    intro d hd hy
+    cases hx : evalClause x d
+    · rfl
+    · rw [preserve d hd hx] at hy
+      contradiction
+  have leCount : ∀ G : CNF n,
+      (∀ d∈G,evalClause y d=false → evalClause x d=false) →
+      defectCount G y≤defectCount G x := by
+    intro G
+    induction G with
+    | nil => simp [defectCount,falsePart]
+    | cons d ds ih =>
+      intro h
+      have tail := ih (fun e he => h e (List.mem_cons_of_mem _ he))
+      cases hx : evalClause x d <;> cases hy : evalClause y d
+      · simpa [defectCount,falsePart,hx,hy] using Nat.succ_le_succ tail
+      · simp [defectCount,falsePart,hx,hy] at *; omega
+      · have impossible := h d (by simp) hy
+        simp [hx] at impossible
+      · simpa [defectCount,falsePart,hx,hy] using tail
+  have strict : ∀ G : CNF n, c∈G →
+      (∀ d∈G,evalClause y d=false → evalClause x d=false) →
+      defectCount G y<defectCount G x := by
+    intro G
+    induction G with
+    | nil => simp
+    | cons d ds ih =>
+      intro hm hs
+      have ht : ∀ e∈ds,evalClause y e=false → evalClause x e=false :=
+        fun e he => hs e (List.mem_cons_of_mem _ he)
+      rcases List.mem_cons.mp hm with eq|rest
+      · subst d
+        have le := leCount ds ht
+        simp [defectCount,falsePart,hfalse,htrue] at *
+        omega
+      · have lt := ih rest ht
+        cases hx : evalClause x d <;> cases hy : evalClause y d
+        · simpa [defectCount,falsePart,hx,hy] using Nat.succ_lt_succ lt
+        · simp [defectCount,falsePart,hx,hy] at *; omega
+        · have impossible := hs d (by simp) hy
+          simp [hx] at impossible
+        · simpa [defectCount,falsePart,hx,hy] using lt
+  exact strict F hc sub
+
+-- A single query per productive step, with the actual original
+-- relation checked before accepting any continuation. The fuel
+-- counts queries, not the underlying machine's work.
+def recoverByProductive {n : Nat}
+    (query : CNF n → Option (Assignment n)) (F : CNF n) :
+    Nat → Assignment n → Option (Assignment n)
+  | 0,x => if eval F x then some x else none
+  | k+1,x => if eval F x then some x else
+    match query (productiveSource F x) with
+    | none => none
+    | some y => if eval (productiveSource F x) y then
+        recoverByProductive query F k y else none
+
+theorem recoverByProductive_complete {n : Nat}
+    (query : CNF n → Option (Assignment n))
+    (complete : ∀ G : CNF n, (∃ z,eval G z=true) →
+      ∃ z,query G=some z ∧ eval G z=true)
+    (F : CNF n) (model : ∃ z,eval F z=true) (fuel : Nat)
+    (x : Assignment n) (fits : defectCount F x≤fuel) :
+    ∃ y,recoverByProductive query F fuel x=some y ∧ eval F y=true := by
+  induction fuel generalizing x with
+  | zero =>
+    have hx := (defectCount_zero F x).mp (by omega)
+    exact ⟨x,by simp [recoverByProductive,hx],hx⟩
+  | succ k ih =>
+    by_cases hx : eval F x=true
+    · exact ⟨x,by simp [recoverByProductive,hx],hx⟩
+    · obtain ⟨w,hw⟩ := model
+      have falseClause : ∃ c∈F,evalClause x c=false := by
+        by_contra no
+        apply hx
+        unfold eval
+        apply List.all_eq_true.mpr
+        intro c hc
+        cases he : evalClause x c
+        · exact False.elim (no ⟨c,hc,he⟩)
+        · rfl
+      obtain ⟨z,hz,valid⟩ := complete (productiveSource F x)
+        ⟨w,inhabitedProductive F x w hw falseClause⟩
+      have strict := productiveStrict F x z valid
+      obtain ⟨y,hy,good⟩ := ih z (by omega)
+      exact ⟨y,by simpa [recoverByProductive,hx,hz,valid] using hy,good⟩
+
+end ExactProductive
+
+#print axioms ExactProductive.productiveGradeBound
+#print axioms ExactProductive.productiveStrict
+#print axioms ExactProductive.recoverByProductive_complete
+
 end PNPFrontierResolution

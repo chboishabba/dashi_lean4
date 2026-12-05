@@ -3546,6 +3546,276 @@ theorem symbolicInitialArchive {q a n : Nat} (P : LocalProgram q a)
 #print axioms archiveIngestReadout
 #print axioms symbolicInitialArchive
 
+
+/-! §57: acquire the actual consecutive archive cells, transport the
+live and scratch invariants through each complete even round, and
+compose all remaining rounds. No precomputed pass trace is assumed. -/
+def readCells {a : Nat} (t : Int → Cell a) (h : Int) : Nat → List (Cell a)
+  | 0 => []
+  | N+1 => t h :: readCells t (h+1) N
+
+theorem readCells_length {a : Nat} (t : Int → Cell a) (h : Int) (N : Nat) :
+    (readCells t h N).length=N := by
+  induction N generalizing h with
+  | zero => rfl
+  | succ N ih => simp [readCells,ih]
+
+theorem readCells_reads {a : Nat} (t : Int → Cell a) (h : Int) (N : Nat) :
+    ReadsSegment t h (readCells t h N) := by
+  induction N generalizing h with
+  | zero => trivial
+  | succ N ih => exact ⟨rfl,ih (h+1)⟩
+
+theorem readCells_exact {a : Nat} (t : Int → Cell a) (h : Int)
+    (ws : List (Cell a)) (reads : ReadsSegment t h ws) :
+    readCells t h ws.length=ws := by
+  induction ws generalizing h with
+  | nil => rfl
+  | cons w ws ih =>
+    change t h=w ∧ ReadsSegment t (h+1) ws at reads
+    simp [readCells,reads.1,ih (h+1) reads.2]
+
+theorem readCells_map_congr {a : Nat} {A : Type} (f : Cell a → A)
+    (t u : Int → Cell a) (h : Int) (N : Nat)
+    (same : ∀ i, f (t i)=f (u i)) :
+    (readCells t h N).map f=(readCells u h N).map f := by
+  induction N generalizing h with
+  | zero => rfl
+  | succ N ih => simp [readCells,same,ih]
+
+theorem readCells_member {a : Nat} (t : Int → Cell a) (h : Int)
+    (N : Nat) (w : Cell a) (mem : w∈readCells t h N) :
+    ∃ j : Nat, j<N ∧ t (h+(j : Int))=w := by
+  induction N generalizing h with
+  | zero => simp [readCells] at mem
+  | succ N ih =>
+    simp only [readCells,List.mem_cons] at mem
+    rcases mem with e|rest
+    · exact ⟨0,by omega,by simpa using e.symm⟩
+    · obtain ⟨j,hj,eq⟩ := ih (h+1) rest
+      refine ⟨j+1,by omega,?_⟩
+      rw [show h+((j+1 : Nat) : Int)=h+1+(j : Int) by omega]
+      exact eq
+
+theorem markCells_length {a : Nat} (k : Nat) (ws : List (Cell a)) :
+    (markCells k ws).length=ws.length := by
+  induction ws generalizing k with
+  | nil => rfl
+  | cons w ws ih => simp [markCells,ih]
+
+theorem passSegmentScratchAt {q a : Nat} (c : SymbolicConfig q a)
+    (k : Nat) (ws : List (Cell a)) (i : Int)
+    (reads : ReadsSegment c.tape c.head ws) :
+    ((passSegmentEnd k ws c).tape i).scratch=(c.tape i).scratch := by
+  induction ws generalizing c k with
+  | nil => rfl
+  | cons w ws ih =>
+    have rdTail := passWrite_readsTail k w ws c reads
+    simp only [passSegmentEnd]
+    rw [ih (passWrite k w c) (k+(if w.live then 1 else 0)) rdTail]
+    have readHead : c.tape c.head=w := reads.1
+    by_cases e : i=c.head
+    · subst i; simp [passWrite,readHead]
+    · simp [passWrite,e]
+
+structure InitPassInvariant {q a : Nat} (c : SymbolicConfig q a)
+    (N j m : Nat) : Prop where
+  state : c.state=.inr (passState q a 0)
+  leftArchive : (c.tape (c.head-1)).archive=.leftMark
+  endArchive : (c.tape (c.head+(N : Int))).archive=.endMark
+  interior : ∀ i : Nat, i<N →
+    (c.tape (c.head+(i : Int))).archive≠.endMark ∧
+    (c.tape (c.head+(i : Int))).archive≠.leftMark
+  leftScratch : (c.tape (c.head-1)).scratch=.leftMark
+  unary : ∀ i : Nat, i<j →
+    (c.tape (c.head+(i : Int))).scratch=.value .unary
+  blank : ∀ i : Nat, j≤i →
+    (c.tape (c.head+(i : Int))).scratch=.value .blank
+  live : markCount ((readCells c.tape c.head N).map Cell.live)=2^m
+  room : j+m≤N
+
+def passReturnEnd {q a : Nat} (c : SymbolicConfig q a)
+    (N : Nat) (mode : ReturnMode) : SymbolicConfig q a :=
+  markerMove (returnShift
+    (markerMove (passSegmentEnd 0 (readCells c.tape c.head N) c)
+      (.backTo mode) (-1)) N) (returnPhase mode) 1
+
+theorem passReturnHead {q a : Nat} (c : SymbolicConfig q a)
+    (N : Nat) (mode : ReturnMode)
+    (state : c.state=.inr (passState q a 0)) :
+    (passReturnEnd c N mode).head=c.head := by
+  have h := (passSegment_geometry c 0 (readCells c.tape c.head N) state).2.1
+  simp only [readCells_length] at h
+  simp [passReturnEnd,markerMove,returnShift,h]
+  omega
+
+theorem passReturnArchive {q a : Nat} (c : SymbolicConfig q a)
+    (N : Nat) (mode : ReturnMode) (i : Int) :
+    ((passReturnEnd c N mode).tape i).archive=(c.tape i).archive :=
+  passSegmentArchiveAt c 0 (readCells c.tape c.head N) i
+    (readCells_reads c.tape c.head N)
+
+theorem passReturnScratch {q a : Nat} (c : SymbolicConfig q a)
+    (N : Nat) (mode : ReturnMode) (i : Int) :
+    ((passReturnEnd c N mode).tape i).scratch=(c.tape i).scratch :=
+  passSegmentScratchAt c 0 (readCells c.tape c.head N) i
+    (readCells_reads c.tape c.head N)
+
+theorem passReturnLive {q a : Nat} (c : SymbolicConfig q a)
+    (N : Nat) (mode : ReturnMode)
+    (state : c.state=.inr (passState q a 0)) :
+    markCount ((readCells (passReturnEnd c N mode).tape
+        (passReturnEnd c N mode).head N).map Cell.live)=
+      markCount ((readCells c.tape c.head N).map Cell.live)/2 := by
+  let ws := readCells c.tape c.head N
+  let z := passSegmentEnd 0 ws c
+  have rd := passSegmentMarked c 0 ws (readCells_reads c.tape c.head N)
+  have len : (markCells 0 ws).length=N := by simp [markCells_length,ws,readCells_length]
+  have eq := readCells_exact z.tape c.head (markCells 0 ws) rd
+  rw [len] at eq
+  rw [passReturnHead c N mode state]
+  change markCount ((readCells z.tape c.head N).map Cell.live)=_
+  rw [eq,markCells_live]
+  simpa using halveMarks_count 0 (ws.map Cell.live)
+
+def evenRoundEnd {q a : Nat} (c : SymbolicConfig q a)
+    (N j : Nat) : SymbolicConfig q a :=
+  markerMove (returnShift
+    (scratchTurn (markerMove (passReturnEnd c N .appendUnary)
+      .appendUnary (j : Int)) (.backTo .pass) (.value .unary)) j)
+    (returnPhase .pass) 1
+
+theorem evenRoundHead {q a : Nat} (c : SymbolicConfig q a)
+    (N j : Nat) (state : c.state=.inr (passState q a 0)) :
+    (evenRoundEnd c N j).head=c.head := by
+  simp [evenRoundEnd,markerMove,returnShift,scratchTurn,passReturnHead c N .appendUnary state]
+  omega
+
+theorem evenRoundScratch {q a : Nat} (c : SymbolicConfig q a)
+    (N j : Nat) (state : c.state=.inr (passState q a 0)) (i : Int) :
+    ((evenRoundEnd c N j).tape i).scratch=
+      if i=c.head+(j : Int) then .value .unary else (c.tape i).scratch := by
+  have h := passReturnHead c N .appendUnary state
+  by_cases e : i=c.head+(j : Int)
+  · simp [evenRoundEnd,markerMove,returnShift,scratchTurn,h,e]
+  · simp [evenRoundEnd,markerMove,returnShift,scratchTurn,h,e]
+    exact passReturnScratch c N .appendUnary i
+
+theorem evenRoundArchive {q a : Nat} (c : SymbolicConfig q a)
+    (N j : Nat) (i : Int) :
+    ((evenRoundEnd c N j).tape i).archive=(c.tape i).archive :=
+  (scratchTurnArchive (markerMove (passReturnEnd c N .appendUnary)
+    .appendUnary (j : Int)) (.backTo .pass) (.value .unary) i).trans
+    (passReturnArchive c N .appendUnary i)
+
+theorem evenRoundLive {q a : Nat} (c : SymbolicConfig q a)
+    (N j : Nat) (state : c.state=.inr (passState q a 0)) :
+    markCount ((readCells (evenRoundEnd c N j).tape
+        (evenRoundEnd c N j).head N).map Cell.live)=
+      markCount ((readCells c.tape c.head N).map Cell.live)/2 := by
+  have h := readCells_map_congr Cell.live (evenRoundEnd c N j).tape
+    (passReturnEnd c N .appendUnary).tape c.head N (by
+      intro i
+      simp [evenRoundEnd,markerMove,returnShift,scratchTurn]
+      split <;> rfl)
+  rw [evenRoundHead c N j state,h,← passReturnHead c N .appendUnary state]
+  exact passReturnLive c N .appendUnary state
+
+theorem evenRoundInvariant {q a : Nat} (c : SymbolicConfig q a)
+    (N j m : Nat) (inv : InitPassInvariant c N j (m+1)) :
+    InitPassInvariant (evenRoundEnd c N j) N (j+1) m := by
+  have h := evenRoundHead c N j inv.state
+  refine ⟨rfl,?_,?_,?_,?_,?_,?_,?_,by omega⟩
+  · rw [h,evenRoundArchive]; exact inv.leftArchive
+  · rw [h,evenRoundArchive]; exact inv.endArchive
+  · intro i hi; rw [h,evenRoundArchive]; exact inv.interior i hi
+  · rw [h,evenRoundScratch c N j inv.state]
+    simpa [show c.head-1≠c.head+(j : Int) by omega] using inv.leftScratch
+  · intro i hi
+    rw [h,evenRoundScratch c N j inv.state]
+    by_cases e : i=j
+    · simp [e]
+    · have ne : c.head+(i : Int)≠c.head+(j : Int) := by omega
+      rw [if_neg ne]
+      exact inv.unary i (by omega)
+  · intro i hi
+    rw [h,evenRoundScratch c N j inv.state,if_neg (by omega)]
+    exact inv.blank i (by omega)
+  · rw [evenRoundLive c N j inv.state,inv.live,pow_succ]
+    omega
+
+theorem symbolicEvenRound {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (N j m fuel : Nat)
+    (inv : InitPassInvariant c N j (m+1)) :
+    symbolicRunFrom P x (evenPassClock N (j+1)+fuel) c =
+      symbolicRunFrom P x fuel (evenRoundEnd c N j) := by
+  let ws := readCells c.tape c.head N
+  let z := passReturnEnd c N .appendUnary
+  have len : ws.length=N := readCells_length _ _ _
+  have inside : ∀ w∈ws,w.archive≠.endMark := by
+    intro w hw
+    obtain ⟨i,hi,e⟩ := readCells_member c.tape c.head N w hw
+    rw [← e]; exact (inv.interior i hi).1
+  have right : (c.tape (c.head+(ws.length : Int))).archive=.endMark := by
+    rw [len]; exact inv.endArchive
+  have noLeft : ∀ i : Nat,i<ws.length →
+      (c.tape (c.head+(i : Int))).archive≠.leftMark := by
+    intro i hi; exact (inv.interior i (by rw [len] at hi; exact hi)).2
+  have count : markCount (ws.map Cell.live)=2^(m+1) := inv.live
+  have positive : 2≤markCount (ws.map Cell.live) := by rw [count,pow_succ]; positivity
+  have even : markCount (ws.map Cell.live)%2=0 := by rw [count,pow_succ]; omega
+  have zh := passReturnHead c N .appendUnary inv.state
+  have unary : ∀ i : Nat,i<j →
+      (z.tape (z.head+(i : Int))).scratch=.value .unary := by
+    intro i hi; rw [zh,passReturnScratch]; exact inv.unary i hi
+  have blank : (z.tape (z.head+(j : Int))).scratch=.value .blank := by
+    rw [zh,passReturnScratch]; exact inv.blank j (by omega)
+  have left : (z.tape (z.head-1)).archive=.leftMark := by
+    rw [zh,passReturnArchive]; exact inv.leftArchive
+  have interior : ∀ i : Nat,i<j →
+      (z.tape (z.head+(i : Int))).archive≠.leftMark := by
+    intro i hi; rw [zh,passReturnArchive]; exact (inv.interior i (by have := inv.room; omega)).2
+  rw [show evenPassClock N (j+1)+fuel=(2*ws.length+2)+(2*j+2+fuel) by
+    rw [len]; unfold evenPassClock; omega]
+  rw [symbolicEvenPassReturn P x c ws (2*j+2+fuel) inv.state
+    (readCells_reads _ _ _) inside right inv.leftArchive noLeft positive even]
+  change symbolicRunFrom P x (2*j+2+fuel) _=_
+  rw [← show N=ws.length from len.symm]
+  change symbolicRunFrom P x (2*j+2+fuel) z=_
+  exact symbolicAppendUnaryReturn P x z j fuel rfl unary blank left interior
+
+def remainingRoundClock (N j : Nat) : Nat → Nat
+  | 0 => 0
+  | m+1 => evenPassClock N (j+1)+remainingRoundClock N (j+1) m
+
+def remainingRounds {q a : Nat} (N j : Nat) :
+    Nat → SymbolicConfig q a → SymbolicConfig q a
+  | 0,c => c
+  | m+1,c => remainingRounds N (j+1) m (evenRoundEnd c N j)
+
+theorem symbolicRemainingRounds {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (N j m fuel : Nat)
+    (inv : InitPassInvariant c N j m) :
+    symbolicRunFrom P x (remainingRoundClock N j m+fuel) c =
+      symbolicRunFrom P x fuel (remainingRounds N j m c) ∧
+    InitPassInvariant (remainingRounds N j m c) N (j+m) 0 := by
+  induction m generalizing c j with
+  | zero => simpa [remainingRoundClock,remainingRounds] using
+      (And.intro (rfl : symbolicRunFrom P x fuel c=symbolicRunFrom P x fuel c) inv)
+  | succ m ih =>
+    have next := evenRoundInvariant c N j m inv
+    obtain ⟨run,ready⟩ := ih (evenRoundEnd c N j) (j+1) next
+    refine ⟨?_,?_⟩
+    · simp only [remainingRoundClock,remainingRounds,Nat.add_assoc]
+      rw [symbolicEvenRound P x c N j m
+        (remainingRoundClock N (j+1) m+fuel) inv]
+      exact run
+    · simpa [remainingRounds,Nat.add_assoc,Nat.add_comm m 1] using ready
+
+#print axioms symbolicEvenRound
+#print axioms evenRoundInvariant
+#print axioms symbolicRemainingRounds
+
 end ArchiveCompiler
 
 

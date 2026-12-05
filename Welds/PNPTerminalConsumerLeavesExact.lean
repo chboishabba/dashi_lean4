@@ -2479,6 +2479,149 @@ theorem symbolicReturnSegmentRun {q a n : Nat} (P : LocalProgram q a)
 #print axioms returnAdvance_exact
 #print axioms symbolicReturnSegmentRun
 
+
+/-! §51: actual marker transitions and composition with the physical
+return segment. Neither a marker transition nor a scratch scan charges
+fresh archive input. The subsequent unary and relocation phases remain
+separate from this complete marker-to-marker return. -/
+def markerMove {q a : Nat} (c : SymbolicConfig q a) (p : Phase q a)
+    (d : Int) : SymbolicConfig q a :=
+  {c with state := .inr p, head := c.head+d}
+
+theorem unchangedWrite {a : Nat} (t : Int → Cell a) (h : Int) :
+    (fun i => if i=h then t h else t i)=t := by
+  funext i
+  by_cases e : i=h <;> simp [e]
+
+theorem singletonMarkerAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a)
+    (marker : (c.tape c.head).archive=.endMark) :
+    symbolicAdvance P x c (passState q a 1) =
+      markerMove c (.backTo .initEnd) (-1) := by
+  unfold symbolicAdvance
+  rw [endPassSingleton P _ _ marker]
+  simp [markerMove,unchangedWrite,sub_eq_add_neg]
+
+theorem evenMarkerAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (k : Nat)
+    (marker : (c.tape c.head).archive=.endMark)
+    (positive : 2≤k) (even : k%2=0) :
+    symbolicAdvance P x c (passState q a k) =
+      markerMove c (.backTo .appendUnary) (-1) := by
+  unfold symbolicAdvance
+  rw [endPassEven P k _ _ marker positive even]
+  simp [markerMove,unchangedWrite,sub_eq_add_neg]
+
+theorem leftMarkerAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (r : ReturnMode)
+    (marker : (c.tape c.head).archive=.leftMark) :
+    symbolicAdvance P x c (.backTo r) =
+      markerMove c (returnPhase r) 1 := by
+  simp [symbolicAdvance,localStep,marker,markerMove,unchangedWrite]
+
+-- Actual return through k interior cells AND the left marker. The
+-- endpoint is the first archive/scratch cell, not the marker itself.
+theorem symbolicReturnThroughMarker {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (r : ReturnMode) (k fuel : Nat)
+    (state : c.state=.inr (.backTo r))
+    (interior : ∀ j : Nat, j<k →
+      (c.tape (c.head-(j : Int))).archive≠.leftMark)
+    (marker : (c.tape (c.head-(k : Int))).archive=.leftMark) :
+    symbolicRunFrom P x (k+1+fuel) c =
+      symbolicRunFrom P x fuel
+        (markerMove (returnShift c k) (returnPhase r) 1) := by
+  rw [show k+1+fuel=k+(fuel+1) by omega,
+    symbolicReturnSegmentRun P x c r k (fuel+1) state interior]
+  have hstate : (returnShift c k).state=.inr (.backTo r) := state
+  have hm : ((returnShift c k).tape (returnShift c k).head).archive=.leftMark := marker
+  simp only [symbolicRunFrom,hstate,leftMarkerAdvance P x (returnShift c k) r hm]
+
+theorem numericReturnThroughMarker {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (r : ReturnMode) (k fuel : Nat)
+    (state : c.state=.inr (.backTo r))
+    (interior : ∀ j : Nat, j<k →
+      (c.tape (c.head-(j : Int))).archive≠.leftMark)
+    (marker : (c.tape (c.head-(k : Int))).archive=.leftMark) :
+    runFrom (compile P) x (k+1+fuel) (encodeConfig P c) =
+      runFrom (compile P) x fuel
+        (encodeConfig P (markerMove (returnShift c k) (returnPhase r) 1)) := by
+  simp only [encodeRunFrom]
+  exact symbolicReturnThroughMarker P x c r k fuel state interior marker
+
+-- The two actual scratch readers share the same physical rightward
+-- scan over unary cells. No writes or cursor changes along the scan.
+theorem unaryAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (p : Phase q a)
+    (phase : p=.appendUnary ∨ p=.initEnd)
+    (unary : (c.tape c.head).scratch=.value .unary) :
+    symbolicAdvance P x c p = markerMove c p 1 := by
+  rcases phase with rfl|rfl <;>
+    simp [symbolicAdvance,localStep,unary,markerMove,unchangedWrite]
+
+theorem markerMove_samePhase_add {q a : Nat} (c : SymbolicConfig q a)
+    (p : Phase q a) (k l : Int) :
+    markerMove (markerMove c p k) p l=markerMove c p (k+l) := by
+  cases c
+  simp [markerMove,add_assoc]
+
+theorem symbolicUnaryScan {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (p : Phase q a) (k fuel : Nat)
+    (phase : p=.appendUnary ∨ p=.initEnd)
+    (state : c.state=.inr p)
+    (unary : ∀ j : Nat, j<k →
+      (c.tape (c.head+(j : Int))).scratch=.value .unary) :
+    symbolicRunFrom P x (k+fuel) c =
+      symbolicRunFrom P x fuel (markerMove c p (k : Int)) := by
+  induction k generalizing c with
+  | zero =>
+      have e : markerMove c p 0=c := by cases c; simp_all [markerMove]
+      simp [e]
+  | succ k ih =>
+      have h0 : (c.tape c.head).scratch=.value .unary := by
+        simpa using unary 0 (by omega)
+      have rest : ∀ j : Nat, j<k →
+          ((markerMove c p 1).tape ((markerMove c p 1).head+(j : Int))).scratch=.value .unary := by
+        intro j hj
+        have h := unary (j+1) (by omega)
+        have e : c.head+1+(j : Int)=c.head+((j+1 : Nat) : Int) := by omega
+        simpa [markerMove,e] using h
+      simp only [Nat.succ_add,symbolicRunFrom,state,unaryAdvance P x c p phase h0]
+      rw [ih (markerMove c p 1) rfl rest,markerMove_samePhase_add]
+      congr 2 <;> omega
+
+def scratchTurn {q a : Nat} (c : SymbolicConfig q a) (p : Phase q a)
+    (s : Scratch a) : SymbolicConfig q a :=
+  ⟨.inr p,c.head-1,c.cursor,
+    fun i => if i=c.head then {c.tape i with scratch := s} else c.tape i⟩
+
+theorem appendUnaryBlankAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a)
+    (blank : (c.tape c.head).scratch=.value .blank) :
+    symbolicAdvance P x c .appendUnary =
+      scratchTurn c (.backTo .pass) (.value .unary) := by
+  simp [symbolicAdvance,localStep,blank,scratchTurn]
+  congr 1
+  funext i
+  by_cases e : i=c.head <;> simp [e]
+
+theorem initEndBlankAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a)
+    (blank : (c.tape c.head).scratch=.value .blank) :
+    symbolicAdvance P x c .initEnd =
+      scratchTurn c (.seekL true) .rightMark := by
+  simp [symbolicAdvance,localStep,blank,scratchTurn]
+  congr 1
+  funext i
+  by_cases e : i=c.head <;> simp [e]
+
+#print axioms singletonMarkerAdvance
+#print axioms evenMarkerAdvance
+#print axioms numericReturnThroughMarker
+#print axioms symbolicUnaryScan
+#print axioms appendUnaryBlankAdvance
+#print axioms initEndBlankAdvance
+
+
 end ArchiveCompiler
 
 

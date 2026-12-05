@@ -2278,6 +2278,207 @@ theorem markCells_live {a : Nat} (k : Nat) (ws : List (Cell a)) :
 -- list cells to head positions and actual tape writes, then end-marker
 -- and return transitions. This is not yet the complete phase receipt.
 
+
+/-! §50: the actual pass over consecutive physical tape cells. The
+independent expected writer below is compared with symbolicAdvance,
+not with a second list-only simulator. The numeric compiler follows
+by the already-established encodeRunFrom. -/
+def ReadsSegment {a : Nat} (t : Int → Cell a) : Int → List (Cell a) → Prop
+  | _,[] => True
+  | h,w::ws => t h=w ∧ ReadsSegment t (h+1) ws
+
+theorem readsSegment_update_before {a : Nat} (t : Int → Cell a)
+    (ws : List (Cell a)) (h z : Int) (v : Cell a) (lt : z<h)
+    (reads : ReadsSegment t h ws) :
+    ReadsSegment (fun i => if i=z then v else t i) h ws := by
+  induction ws generalizing h with
+  | nil => trivial
+  | cons w ws ih =>
+      change t h=w ∧ ReadsSegment t (h+1) ws at reads
+      change (if h=z then v else t h)=w ∧
+        ReadsSegment (fun i => if i=z then v else t i) (h+1) ws
+      constructor
+      · have ne : h≠z := by omega
+        simp [ne,reads.1]
+      · apply ih
+        · omega
+        · exact reads.2
+
+def passWrite {q a : Nat} (k : Nat) (w : Cell a)
+    (c : SymbolicConfig q a) : SymbolicConfig q a :=
+  ⟨.inr (passState q a (k+(if w.live then 1 else 0))),
+    c.head+1,c.cursor,
+    fun i => if i=c.head then {w with live := w.live && decide (k%2=1)}
+      else c.tape i⟩
+
+theorem passAdvance_exact {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (k : Nat) (w : Cell a)
+    (reads : c.tape c.head=w) (interior : w.archive≠.endMark) :
+    symbolicAdvance P x c (passState q a k) = passWrite k w c := by
+  unfold symbolicAdvance
+  rw [reads,livePassStep P k w (inputAt x c.cursor) interior]
+  simp [passWrite]
+
+def passSegmentEnd {q a : Nat} :
+    Nat → List (Cell a) → SymbolicConfig q a → SymbolicConfig q a
+  | _,[],c => c
+  | k,w::ws,c =>
+      passSegmentEnd (k+(if w.live then 1 else 0)) ws (passWrite k w c)
+
+theorem passWrite_readsTail {q a : Nat} (k : Nat) (w : Cell a)
+    (ws : List (Cell a)) (c : SymbolicConfig q a)
+    (reads : ReadsSegment c.tape c.head (w::ws)) :
+    ReadsSegment (passWrite k w c).tape (passWrite k w c).head ws := by
+  change c.tape c.head=w ∧ ReadsSegment c.tape (c.head+1) ws at reads
+  exact readsSegment_update_before c.tape ws (c.head+1) c.head
+    {w with live := w.live && decide (k%2=1)} (by omega) reads.2
+
+theorem symbolicPassSegmentRun {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (k : Nat)
+    (ws : List (Cell a)) (fuel : Nat)
+    (state : c.state=.inr (passState q a k))
+    (reads : ReadsSegment c.tape c.head ws)
+    (interior : ∀ w ∈ ws, w.archive≠.endMark) :
+    symbolicRunFrom P x (ws.length+fuel) c =
+      symbolicRunFrom P x fuel (passSegmentEnd k ws c) := by
+  induction ws generalizing c k with
+  | nil => simp [passSegmentEnd]
+  | cons w ws ih =>
+      have hw := interior w (by simp)
+      have rest : ∀ v ∈ ws, v.archive≠.endMark :=
+        fun v hv => interior v (List.mem_cons_of_mem _ hv)
+      have rd : c.tape c.head=w := reads.1
+      have step := passAdvance_exact P x c k w rd hw
+      have rdTail := passWrite_readsTail k w ws c reads
+      simp only [List.length_cons,Nat.succ_add,symbolicRunFrom,state,
+        step,passSegmentEnd]
+      apply ih
+      · rfl
+      · exact rdTail
+      · exact rest
+
+theorem passSegment_geometry {q a : Nat} (c : SymbolicConfig q a)
+    (k : Nat) (ws : List (Cell a))
+    (state : c.state=.inr (passState q a k)) :
+    (passSegmentEnd k ws c).state =
+      .inr (passState q a (k+markCount (ws.map Cell.live))) ∧
+    (passSegmentEnd k ws c).head = c.head+(ws.length : Int) ∧
+    (passSegmentEnd k ws c).cursor=c.cursor := by
+  induction ws generalizing c k with
+  | nil => simp [passSegmentEnd,markCount,state]
+  | cons w ws ih =>
+      have h := ih (passWrite k w c) (k+(if w.live then 1 else 0)) rfl
+      obtain ⟨hs,hh,hc⟩ := h
+      simp only [passSegmentEnd]
+      constructor
+      · simpa [markCount,Nat.add_assoc] using hs
+      · constructor
+        · rw [hh]
+          simp [passWrite]
+          omega
+        · simpa [passWrite] using hc
+
+theorem passSegmentOutside {q a : Nat} (c : SymbolicConfig q a)
+    (k : Nat) (ws : List (Cell a)) (i : Int)
+    (outside : i<c.head ∨ c.head+(ws.length : Int)≤i) :
+    (passSegmentEnd k ws c).tape i=c.tape i := by
+  induction ws generalizing c k with
+  | nil => rfl
+  | cons w ws ih =>
+      have hne : i≠c.head := by
+        simp only [List.length_cons,Nat.cast_succ] at outside
+        omega
+      have rest : i<(passWrite k w c).head ∨
+          (passWrite k w c).head+(ws.length : Int)≤i := by
+        simp only [passWrite,List.length_cons,Nat.cast_succ] at outside ⊢
+        omega
+      simp only [passSegmentEnd]
+      rw [ih (passWrite k w c) (k+(if w.live then 1 else 0)) rest]
+      simp [passWrite,hne]
+
+theorem passSegmentMarked {q a : Nat} (c : SymbolicConfig q a)
+    (k : Nat) (ws : List (Cell a))
+    (reads : ReadsSegment c.tape c.head ws) :
+    ReadsSegment (passSegmentEnd k ws c).tape c.head (markCells k ws) := by
+  induction ws generalizing c k with
+  | nil => trivial
+  | cons w ws ih =>
+      have rdTail := passWrite_readsTail k w ws c reads
+      have first := passSegmentOutside (passWrite k w c)
+        (k+(if w.live then 1 else 0)) ws c.head (Or.inl (by simp [passWrite]))
+      simp only [passSegmentEnd,markCells,ReadsSegment]
+      constructor
+      · rw [first]
+        simp [passWrite]
+      · exact ih (passWrite k w c) (k+(if w.live then 1 else 0)) rdTail
+
+theorem numericPassSegmentRun {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (k : Nat)
+    (ws : List (Cell a)) (fuel : Nat)
+    (state : c.state=.inr (passState q a k))
+    (reads : ReadsSegment c.tape c.head ws)
+    (interior : ∀ w ∈ ws, w.archive≠.endMark) :
+    runFrom (compile P) x (ws.length+fuel) (encodeConfig P c) =
+      runFrom (compile P) x fuel (encodeConfig P (passSegmentEnd k ws c)) := by
+  simp only [encodeRunFrom]
+  exact symbolicPassSegmentRun P x c k ws fuel state reads interior
+
+#print axioms passAdvance_exact
+#print axioms symbolicPassSegmentRun
+#print axioms passSegment_geometry
+#print axioms passSegmentOutside
+#print axioms passSegmentMarked
+#print axioms numericPassSegmentRun
+
+-- Return across the actual unchanged archive tape. Both the head
+-- location and fixed cursor are represented in the original config.
+def returnShift {q a : Nat} (c : SymbolicConfig q a) (k : Nat) :
+    SymbolicConfig q a := {c with head := c.head-(k : Int)}
+
+theorem returnAdvance_exact {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (r : ReturnMode)
+    (state : c.state=.inr (.backTo r))
+    (interior : (c.tape c.head).archive≠.leftMark) :
+    symbolicAdvance P x c (.backTo r) = returnShift c 1 := by
+  have same : (fun i : Int => if i=c.head then c.tape c.head else c.tape i)=c.tape := by
+    funext i
+    by_cases h : i=c.head <;> simp [h]
+  simp [symbolicAdvance,localStep,interior,returnShift,state,same]
+
+theorem returnShift_add {q a : Nat} (c : SymbolicConfig q a) (k l : Nat) :
+    returnShift (returnShift c k) l=returnShift c (k+l) := by
+  cases c
+  simp [returnShift]
+  omega
+
+theorem symbolicReturnSegmentRun {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (r : ReturnMode) (k fuel : Nat)
+    (state : c.state=.inr (.backTo r))
+    (interior : ∀ j : Nat, j<k →
+      (c.tape (c.head-(j : Int))).archive≠.leftMark) :
+    symbolicRunFrom P x (k+fuel) c =
+      symbolicRunFrom P x fuel (returnShift c k) := by
+  induction k generalizing c with
+  | zero =>
+      have h : returnShift c 0=c := by cases c <;> simp [returnShift]
+      simp [h]
+  | succ k ih =>
+      have h0 : (c.tape c.head).archive≠.leftMark := by
+        simpa using interior 0 (by omega)
+      have rest : ∀ j : Nat, j<k →
+          ((returnShift c 1).tape ((returnShift c 1).head-(j : Int))).archive≠.leftMark := by
+        intro j hj
+        have h := interior (j+1) (by omega)
+        have e : c.head-1-(j : Int)=c.head-((j+1 : Nat) : Int) := by omega
+        simpa [returnShift,e] using h
+      simp only [Nat.succ_add,symbolicRunFrom,state,
+        returnAdvance_exact P x c r state h0]
+      rw [ih (returnShift c 1) state rest,returnShift_add]
+      congr 2 <;> omega
+
+#print axioms returnAdvance_exact
+#print axioms symbolicReturnSegmentRun
+
 end ArchiveCompiler
 
 

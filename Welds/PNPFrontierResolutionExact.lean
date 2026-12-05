@@ -1878,4 +1878,78 @@ theorem rareDefect_bound {A : Type*} [DecidableEq A]
 
 end DensityCompletion
 
+
+/-! §58: exact original occurrence make/break conservation. This
+retains the two signed channels rather than selecting only their net
+difference; a zero-break move repairing any occurrence is productive. -/
+namespace SignedBreak
+
+def oldDefect (a : List (Bool × Bool)) : Nat :=
+  (a.filter (fun p => !p.1)).length
+
+def newDefect (a : List (Bool × Bool)) : Nat :=
+  (a.filter (fun p => !p.2)).length
+
+def made (a : List (Bool × Bool)) : Nat :=
+  (a.filter (fun p => !p.1 && p.2)).length
+
+def broken (a : List (Bool × Bool)) : Nat :=
+  (a.filter (fun p => p.1 && !p.2)).length
+
+theorem signedConservation (a : List (Bool × Bool)) :
+    newDefect a+made a=oldDefect a+broken a := by
+  induction a with
+  | nil => rfl
+  | cons p ps ih =>
+    rcases p with ⟨u,v⟩
+    cases u <;> cases v <;>
+      simp [newDefect,oldDefect,made,broken] at * <;> omega
+
+theorem zeroBreakStrict (a : List (Bool × Bool))
+    (safe : broken a=0) (repair : 0<made a) :
+    newDefect a<oldDefect a := by
+  have h := signedConservation a
+  omega
+
+def originalChannels {n : Nat}
+    (F : List (List (PNPFixedSourceGain.Literal n)))
+    (x y : PNPFixedSourceGain.Assignment n) : List (Bool × Bool) :=
+  F.map (fun c => (PNPFixedSourceGain.evalClause x c,
+    PNPFixedSourceGain.evalClause y c))
+
+theorem originalSignedConservation {n : Nat}
+    (F : List (List (PNPFixedSourceGain.Literal n)))
+    (x y : PNPFixedSourceGain.Assignment n) :
+    newDefect (originalChannels F x y)+made (originalChannels F x y)=
+      oldDefect (originalChannels F x y)+broken (originalChannels F x y) :=
+  signedConservation _
+
+theorem originalZeroBreakStrict {n : Nat}
+    (F : List (List (PNPFixedSourceGain.Literal n)))
+    (x y : PNPFixedSourceGain.Assignment n)
+    (safe : broken (originalChannels F x y)=0)
+    (repair : 0<made (originalChannels F x y)) :
+    newDefect (originalChannels F x y)<oldDefect (originalChannels F x y) :=
+  zeroBreakStrict _ safe repair
+
+-- The witness-only corridor requires an actual productive move at
+-- each nonzero state. Finite tests of the selector do not pay it.
+theorem strictCorridorLength {X : Type*} (E : X → Nat)
+    (step : X → X) (productive : ∀ x, E x>0 → E (step x)<E x)
+    (x : X) : ∃ t≤E x, E ((step^[t]) x)=0 := by
+  by_cases hz : E x=0
+  · exact ⟨0,by omega,by simpa using hz⟩
+  · have h : E (step x)<E x := productive x (by omega)
+    obtain ⟨t,ht,endZero⟩ := strictCorridorLength E step productive (step x)
+    refine ⟨t+1,by omega,?_⟩
+    simpa [Function.iterate_succ_apply] using endZero
+termination_by E x
+decreasing_by exact h
+
+end SignedBreak
+
+#print axioms SignedBreak.signedConservation
+#print axioms SignedBreak.originalZeroBreakStrict
+#print axioms SignedBreak.strictCorridorLength
+
 end PNPFrontierResolution

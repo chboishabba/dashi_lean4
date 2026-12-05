@@ -1410,6 +1410,135 @@ theorem consequenceLedger_exact {n : Nat} {F G : List (Clause n)}
 #print axioms factoredOpposing_entail
 #print axioms consequenceLedger_exact
 
+
+/-! Reverse §50. A compact lifted implication chain has an
+exponential exact CNF projection. This is a representation lower
+bound, not an ordinary-machine lower bound; the functional witness
+and original lifted source remain easy. -/
+abbrev PairAssignment (k : Nat) := Fin k → Bool → Bool
+abbrev PairLiteral (k : Nat) := (Fin k × Bool) × Bool
+abbrev PairClause (k : Nat) := Finset (PairLiteral k)
+
+def PairHit {k : Nat} (x : PairAssignment k) : Prop :=
+  ∃ i, x i false=true ∧ x i true=true
+
+def PairSatClause {k : Nat} (x : PairAssignment k) (C : PairClause k) : Prop :=
+  ∃ p ∈ C, x p.1.1 p.1.2=p.2
+
+def privatePoint {k : Nat} (s : Fin k → Bool) : PairAssignment k :=
+  fun i b => decide (b≠s i)
+
+def fillPair {k : Nat} (s : Fin k → Bool) (i : Fin k) : PairAssignment k :=
+  fun j b => if j=i then true else privatePoint s j b
+
+theorem privatePoint_noHit {k : Nat} (s : Fin k → Bool) :
+    ¬ PairHit (privatePoint s) := by
+  rintro ⟨i,hf,ht⟩
+  cases h : s i
+  · simp [privatePoint,h] at hf
+  · simp [privatePoint,h] at ht
+
+theorem fillPair_hit {k : Nat} (s : Fin k → Bool) (i : Fin k) :
+    PairHit (fillPair s i) := by
+  exact ⟨i,by simp [fillPair],by simp [fillPair]⟩
+
+theorem privateClause_hasGuard {k : Nat} (C : PairClause k)
+    (valid : ∀ x, PairHit x → PairSatClause x C)
+    (s : Fin k → Bool) (bad : ¬ PairSatClause (privatePoint s) C)
+    (i : Fin k) : ((i,s i),true)∈C := by
+  obtain ⟨⟨⟨j,b⟩,p⟩,mem,truth⟩ := valid (fillPair s i) (fillPair_hit s i)
+  have ji : j=i := by
+    by_contra ne
+    exact bad ⟨((j,b),p),mem,by simpa [fillPair,ne] using truth⟩
+  subst j
+  have hp : p=true := by
+    simpa [fillPair] using truth.symm
+  subst p
+  have hb : b=s i := by
+    by_contra ne
+    exact bad ⟨((i,b),true),mem,by simp [privatePoint,ne]⟩
+  subst b
+  exact mem
+
+theorem privateClause_unique {k : Nat} (C : PairClause k)
+    (valid : ∀ x, PairHit x → PairSatClause x C)
+    (s t : Fin k → Bool)
+    (badS : ¬ PairSatClause (privatePoint s) C)
+    (badT : ¬ PairSatClause (privatePoint t) C) : s=t := by
+  funext i
+  by_contra ne
+  exact badT ⟨((i,s i),true),privateClause_hasGuard C valid s badS i,
+    by simp [privatePoint,ne]⟩
+
+theorem exactProjectedCNF_exponential {k : Nat} (G : Finset (PairClause k))
+    (exactness : ∀ x, (∀ C ∈ G, PairSatClause x C) ↔ PairHit x) :
+    2^k≤G.card := by
+  classical
+  have bad (s : Fin k → Bool) : ∃ C ∈ G, ¬ PairSatClause (privatePoint s) C := by
+    by_contra h
+    have all : ∀ C ∈ G, PairSatClause (privatePoint s) C := by
+      intro C mem
+      by_contra no
+      exact h ⟨C,mem,no⟩
+    exact privatePoint_noHit s ((exactness _).1 all)
+  let chooseClause : (Fin k → Bool) → {C // C∈G} :=
+    fun s => ⟨Classical.choose (bad s),(Classical.choose_spec (bad s)).1⟩
+  have inj : Function.Injective chooseClause := by
+    intro s t eq
+    have same : Classical.choose (bad s)=Classical.choose (bad t) :=
+      congrArg Subtype.val eq
+    apply privateClause_unique (Classical.choose (bad s))
+    · intro x hit
+      exact (exactness x).2 hit _ (Classical.choose_spec (bad s)).1
+    · exact (Classical.choose_spec (bad s)).2
+    · rw [same]
+      exact (Classical.choose_spec (bad t)).2
+  have count := Fintype.card_le_of_injective chooseClause inj
+  simpa using count
+
+-- The original pair of literal width-three clauses is exactly the
+-- condition that a true-to-false transition requires both guards.
+theorem guardEdge_exact (u v a b : Bool) :
+    ((!u || v || a)=true ∧ (!u || v || b)=true) ↔
+    (u=true → v=false → a=true ∧ b=true) := by
+  cases u <;> cases v <;> cases a <;> cases b <;> simp
+
+theorem liftedGuardProjection {k : Nat} (x : PairAssignment k) :
+    (∃ y : Nat → Bool, y 0=true ∧ y k=false ∧
+      ∀ i : Fin k, y i.val=true → y (i.val+1)=false →
+        x i false=true ∧ x i true=true) ↔ PairHit x := by
+  constructor
+  · rintro ⟨y,h0,hk,edge⟩
+    by_contra no
+    have all : ∀ j : Nat, j≤k → y j=true := by
+      intro j
+      induction j with
+      | zero => intro _; exact h0
+      | succ j ih =>
+          intro hj
+          have prev := ih (by omega)
+          cases h : y (j+1)
+          · exact False.elim (no ⟨⟨j,by omega⟩,edge ⟨j,by omega⟩ prev h⟩)
+          · rfl
+    have impossible := (all k (by omega)).symm.trans hk
+    contradiction
+  · rintro ⟨i,ha,hb⟩
+    refine ⟨fun j => decide (j≤i.val),by simp,?_,?_⟩
+    · simp [show ¬ k≤i.val by omega]
+    · intro j start finish
+      have h1 : j.val≤i.val := of_decide_eq_true start
+      have h2 : ¬ j.val+1≤i.val := by
+        intro le
+        simp [le] at finish
+      have ji : j=i := Fin.ext (by omega)
+      subst j
+      exact ⟨ha,hb⟩
+
+#print axioms privateClause_hasGuard
+#print axioms exactProjectedCNF_exponential
+#print axioms guardEdge_exact
+#print axioms liftedGuardProjection
+
 end SwitchingCompletion
 
 end PNPFrontierResolution

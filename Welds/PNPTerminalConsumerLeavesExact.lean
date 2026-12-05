@@ -2987,6 +2987,114 @@ theorem numericShiftThroughLeft {q a n : Nat} (P : LocalProgram q a)
 #print axioms shiftFoldGeometry
 #print axioms numericShiftThroughLeft
 
+
+-- §54 complete relocation from findR on the actual machine.
+theorem findRAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a)
+    (notRight : (c.tape c.head).scratch≠.rightMark) :
+    symbolicAdvance P x c .findR=markerMove c .findR 1 := by
+  simp [symbolicAdvance,localStep,notRight,markerMove,unchangedWrite]
+
+theorem findRMarkerAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a)
+    (right : (c.tape c.head).scratch=.rightMark) :
+    symbolicAdvance P x c .findR=markerMove c .shiftR 1 := by
+  simp [symbolicAdvance,localStep,right,markerMove,unchangedWrite]
+
+theorem symbolicFindRScan {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (k fuel : Nat)
+    (state : c.state=.inr .findR)
+    (interior : ∀ j : Nat, j<k →
+      (c.tape (c.head+(j : Int))).scratch≠.rightMark) :
+    symbolicRunFrom P x (k+fuel) c =
+      symbolicRunFrom P x fuel (markerMove c .findR (k : Int)) := by
+  induction k generalizing c with
+  | zero =>
+      have e : markerMove c .findR 0=c := by cases c; simp_all [markerMove]
+      simp [e]
+  | succ k ih =>
+      have first : (c.tape c.head).scratch≠.rightMark := by
+        simpa using interior 0 (by omega)
+      have rest : ∀ j : Nat, j<k →
+          ((markerMove c .findR 1).tape ((markerMove c .findR 1).head+(j : Int))).scratch≠.rightMark := by
+        intro j hj
+        have h := interior (j+1) (by omega)
+        have e : c.head+1+(j : Int)=c.head+((j+1 : Nat) : Int) := by omega
+        simpa [markerMove,e] using h
+      simp only [Nat.succ_add,symbolicRunFrom,state,findRAdvance P x c first]
+      rw [ih (markerMove c .findR 1) rfl rest,markerMove_samePhase_add]
+      congr 2 <;> omega
+
+theorem shiftRAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) :
+    symbolicAdvance P x c .shiftR =
+      scratchWriteMove c .shiftOld .rightMark (-1) := by
+  simp [symbolicAdvance,localStep,scratchWriteMove,sub_eq_add_neg]
+  congr 1
+  funext i
+  by_cases e : i=c.head <;> simp [e]
+
+theorem shiftOldAdvance {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) :
+    symbolicAdvance P x c .shiftOld=markerMove c .shiftRead (-1) := by
+  simp [symbolicAdvance,localStep,markerMove,unchangedWrite,sub_eq_add_neg]
+
+def shiftStart {q a : Nat} (c : SymbolicConfig q a) : SymbolicConfig q a :=
+  markerMove (scratchWriteMove (markerMove c .shiftR 1)
+    .shiftOld .rightMark (-1)) .shiftRead (-1)
+
+theorem symbolicShiftStartRun {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (fuel : Nat)
+    (state : c.state=.inr .findR)
+    (right : (c.tape c.head).scratch=.rightMark) :
+    symbolicRunFrom P x (3+fuel) c =
+      symbolicRunFrom P x fuel (shiftStart c) := by
+  rw [show 3+fuel=fuel+1+1+1 by omega]
+  simp only [symbolicRunFrom,state,findRMarkerAdvance P x c right,
+    markerMove,shiftRAdvance,scratchWriteMove,shiftOldAdvance,shiftStart]
+
+theorem shiftStartUnread {q a : Nat} (c : SymbolicConfig q a) (i : Int)
+    (h : i≤c.head) : (shiftStart c).tape i=c.tape i := by
+  have ne : i≠c.head+1 := by omega
+  simp [shiftStart,markerMove,scratchWriteMove,ne]
+
+-- s=R-h; k=R-L-1. Exact continuation clock s+3k+7
+-- = R-h+3(R-L)+4. Only original physical address hypotheses.
+theorem symbolicFullRelocation {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (s k fuel : Nat)
+    (state : c.state=.inr .findR)
+    (scan : ∀ j : Nat, j<s →
+      (c.tape (c.head+(j : Int))).scratch≠.rightMark)
+    (right : (c.tape (c.head+(s : Int))).scratch=.rightMark)
+    (interior : ∀ j : Nat, j<k →
+      (c.tape (c.head+(s : Int)-1-(j : Int))).scratch≠.leftMark)
+    (left : (c.tape (c.head+(s : Int)-1-(k : Int))).scratch=.leftMark) :
+    symbolicRunFrom P x (s+3*k+7+fuel) c =
+      symbolicRunFrom P x fuel
+        (shiftLeftEnd (shiftInteriorFold k (shiftStart (markerMove c .findR (s : Int))))) := by
+  let z := markerMove c .findR (s : Int)
+  let d := shiftStart z
+  have hm : (z.tape z.head).scratch=.rightMark := right
+  have dh : d.head=z.head-1 := by simp [d,shiftStart,markerMove,scratchWriteMove]; omega
+  have di : ∀ j : Nat, j<k →
+      (d.tape (d.head-(j : Int))).scratch≠.leftMark := by
+    intro j hj
+    rw [dh,show d.tape (z.head-1-(j : Int))=z.tape (z.head-1-(j : Int)) from
+      shiftStartUnread z _ (by omega)]
+    exact interior j hj
+  have dl : (d.tape (d.head-(k : Int))).scratch=.leftMark := by
+    rw [dh,show d.tape (z.head-1-(k : Int))=z.tape (z.head-1-(k : Int)) from
+      shiftStartUnread z _ (by omega)]
+    exact left
+  rw [show s+3*k+7+fuel=s+(3+(3*k+4+fuel)) by omega,
+    symbolicFindRScan P x c s (3+(3*k+4+fuel)) state scan]
+  change symbolicRunFrom P x (3+(3*k+4+fuel)) z = _
+  rw [symbolicShiftStartRun P x z (3*k+4+fuel) rfl hm]
+  exact symbolicShiftThroughLeft P x d k fuel rfl di dl
+
+#print axioms symbolicFindRScan
+#print axioms symbolicFullRelocation
+
 end ArchiveCompiler
 
 

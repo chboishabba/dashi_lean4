@@ -3973,6 +3973,129 @@ theorem numericArchiveInitializeAll {q a n : Nat} (P : LocalProgram q a)
 #print axioms symbolicArchiveInitializeAll
 #print axioms numericArchiveInitializeAll
 
+
+/-! §58: fixed finite local program for the actual standard zero-gate
+language, not a finite truth-table inventory. Data holds a surviving
+projection bit and the current little-endian address bit. -/
+def projectionData (alive address : Bool) : Fin 4 :=
+  if alive then (if address then 3 else 2) else (if address then 1 else 0)
+
+def projectionAlive (v : Fin 4) : Bool := decide (2≤v.val)
+def projectionAddress (v : Fin 4) : Bool := decide (v.val%2=1)
+def projectionState (carry seen : Bool) : Fin 5 :=
+  if carry then (if seen then 4 else 3) else (if seen then 2 else 1)
+
+def projectionNext (carry seen alive address incoming : Bool) :
+    Fin 5 × Fin 4 :=
+  let a := alive && decide (address=incoming)
+  (projectionState (carry && address) (seen || a),
+    projectionData a (xor address carry))
+
+def projectionDelta (q : Fin 5) (s : Payload 4) (b : Fin 3) :
+    Sum Bool (Fin 5) × Payload 4 × Move :=
+  if q.val=0 then
+    match s with
+    | .unary => (.inr 0,.data (projectionData true false),.right)
+    | .blank => (.inl true,.blank,.stay)
+    | _ => (.inl false,s,.stay)
+  else
+    let carry := decide (3≤q.val)
+    let seen := decide (q.val=2 ∨ q.val=4)
+    match s with
+    | .blank => (.inl seen,.blank,.stay)
+    | .unary => (.inl false,s,.stay)
+    | .data v =>
+      if b.val=2 then (.inl false,s,.stay) else
+      let (next,write) := projectionNext carry seen (projectionAlive v)
+        (projectionAddress v) (decide (b.val=1))
+      (.inr next,.data write,.right)
+
+def projectionProgram : LocalProgram 5 4 :=
+  ⟨0,projectionState true false,projectionDelta⟩
+
+theorem projectionData_exact (a v : Bool) :
+    projectionAlive (projectionData a v)=a ∧
+      projectionAddress (projectionData a v)=v := by
+  cases a <;> cases v <;> decide
+
+theorem projectionLocalUpdate (carry seen alive address incoming : Bool) :
+    projectionProgram.delta (projectionState carry seen)
+      (.data (projectionData alive address)) (if incoming then 1 else 0) =
+    (.inr (projectionNext carry seen alive address incoming).1,
+      .data (projectionNext carry seen alive address incoming).2,.right) := by
+  cases carry <;> cases seen <;> cases alive <;> cases address <;>
+    cases incoming <;> rfl
+
+theorem projectionLocalFinish (carry seen : Bool) (b : Fin 3) :
+    projectionProgram.delta (projectionState carry seen) .blank b =
+      (.inl seen,.blank,.stay) := by
+  cases carry <;> cases seen <;> rfl
+
+theorem projectionLocalInit :
+    projectionProgram.delta projectionProgram.init .unary 2 =
+      (.inr 0,.data (projectionData true false),.right) := rfl
+
+-- Pure survivor semantics for the actual zero-gate prefix. The
+-- incrementing address track is separate from these survivor bits.
+def projectionSurvives {n : Nat} (x : Table n) (k : Nat) (i : Fin n) : Prop :=
+  ∀ j : Fin (2^n), j.val<k → Nat.testBit j.val i.val=x j
+
+theorem projectionSurvives_succ {n : Nat} (x : Table n)
+    (k : Fin (2^n)) (i : Fin n) :
+    projectionSurvives x (k.val+1) i ↔
+      projectionSurvives x k.val i ∧ Nat.testBit k.val i.val=x k := by
+  constructor
+  · intro h
+    exact ⟨fun j hj => h j (by omega),h k (by omega)⟩
+  · rintro ⟨old,bit⟩ j hj
+    by_cases lt : j.val<k.val
+    · exact old j lt
+    · have eq : j=k := Fin.ext (by omega)
+      simpa [eq] using bit
+
+-- Growth is two physical transitions before retrying the same
+-- finite local state on a formerly implicit blank cell.
+def growEnd {q a : Nat} (c : SymbolicConfig q a)
+    (p : Fin q) (b : Fin 3) : SymbolicConfig q a :=
+  scratchWriteMove
+    (scratchWriteMove c (.grow p b) (.value .blank) 1)
+    (.sub p b) .rightMark (-1)
+
+theorem symbolicGrowRetry {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (p : Fin q) (b : Fin 3)
+    (fuel : Nat) (state : c.state=.inr (.sub p b))
+    (right : (c.tape c.head).scratch=.rightMark) :
+    symbolicRunFrom P x (2+fuel) c =
+      symbolicRunFrom P x fuel (growEnd c p b) := by
+  rw [show 2+fuel=fuel+1+1 by omega]
+  simp [symbolicRunFrom,state,symbolicAdvance,localStep,right,
+    growEnd,scratchWriteMove,sub_eq_add_neg]
+  congr 1 <;> omega
+
+theorem growEndGeometry {q a : Nat} (c : SymbolicConfig q a)
+    (p : Fin q) (b : Fin 3) :
+    (growEnd c p b).head=c.head ∧
+    (growEnd c p b).cursor=c.cursor ∧
+    (growEnd c p b).state=.inr (.sub p b) ∧
+    ((growEnd c p b).tape c.head).scratch=.value .blank ∧
+    ((growEnd c p b).tape (c.head+1)).scratch=.rightMark ∧
+    (∀ i, ((growEnd c p b).tape i).archive=(c.tape i).archive) := by
+  have ne : c.head≠c.head+1 := by omega
+  refine ⟨?_,rfl,rfl,?_,?_,?_⟩
+  · simp [growEnd,scratchWriteMove]; omega
+  · simp [growEnd,scratchWriteMove,ne]
+  · simp [growEnd,scratchWriteMove]
+  · intro i
+    exact (scratchWriteArchive
+      (scratchWriteMove c (.grow p b) (.value .blank) 1)
+        (.sub p b) .rightMark (-1) i).trans
+      (scratchWriteArchive c (.grow p b) (.value .blank) 1 i)
+
+#print axioms projectionLocalUpdate
+#print axioms projectionSurvives_succ
+#print axioms symbolicGrowRetry
+#print axioms growEndGeometry
+
 end ArchiveCompiler
 
 

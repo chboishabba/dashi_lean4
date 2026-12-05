@@ -3816,6 +3816,163 @@ theorem symbolicRemainingRounds {q a n : Nat} (P : LocalProgram q a)
 #print axioms evenRoundInvariant
 #print axioms symbolicRemainingRounds
 
+
+-- The original archive load supplies the induction base, rather than
+-- assuming a prebuilt live word or a unary counter.
+theorem archiveReadyReadout {q a n : Nat} (x : Table n) :
+    let c := archiveReady (q:=q) (a:=a) x
+    c.head=1 ∧ c.cursor=2^n ∧
+    c.tape 0=⟨.leftMark,false,.leftMark⟩ ∧
+    c.tape (1+(2^n : Nat))=⟨.endMark,false,.value .blank⟩ ∧
+    (∀ i : Nat, i<2^n →
+      c.tape (1+(i : Int))=
+        ⟨if (inputAt x i).val=0 then .zero else .one,true,.value .blank⟩) ∧
+    (∀ i : Int, 1+(2^n : Nat)<i → c.tape i=blankCell a) := by
+  let start := archiveStartEnd (symbolicInitial q a)
+  let z := archiveLoaded (q:=q) (a:=a) x
+  let c := archiveReady (q:=q) (a:=a) x
+  have g := archiveIngestGeometry x start (2^n)
+  have zh : z.head=1+(2^n : Nat) := g.1
+  have zc : z.cursor=2^n := g.2.1
+  have tape : ∀ i : Int, c.tape i=
+      if i=z.head then ⟨.endMark,false,.value .blank⟩ else z.tape i := by
+    intro i; rfl
+  refine ⟨?_,zc,?_,?_,?_,?_⟩
+  · change z.head-1-(2^n : Nat)+1=1
+    rw [zh]; omega
+  · rw [tape,if_neg (by rw [zh]; omega)]
+    rw [g.2.2 0 (Or.inl (by decide))]
+    rfl
+  · rw [tape,← zh,if_pos rfl]
+  · intro i hi
+    rw [tape,if_neg (by rw [zh]; omega)]
+    have h := archiveIngestReadout x start (2^n) i hi
+    exact h
+  · intro i hi
+    rw [tape,if_neg (by rw [zh]; omega)]
+    rw [g.2.2 i (Or.inr (by change 1+(2^n : Nat)≤i; omega))]
+    simp [start,archiveStartEnd,symbolicInitial,show i≠0 by omega]
+
+theorem readCells_allLive {a : Nat} (t : Int → Cell a) (h : Int) (N : Nat)
+    (live : ∀ i : Nat,i<N → (t (h+(i : Int))).live=true) :
+    markCount ((readCells t h N).map Cell.live)=N := by
+  induction N generalizing h with
+  | zero => rfl
+  | succ N ih =>
+    have first : (t h).live=true := by simpa using live 0 (by omega)
+    have rest : ∀ i : Nat,i<N → (t (h+1+(i : Int))).live=true := by
+      intro i hi
+      rw [show h+1+(i : Int)=h+((i+1 : Nat) : Int) by omega]
+      exact live (i+1) (by omega)
+    simp [readCells,markCount,first,ih (h+1) rest]
+
+theorem archiveReadyInvariant {q a n : Nat} (x : Table n) :
+    InitPassInvariant (archiveReady (q:=q) (a:=a) x) (2^n) 0 n := by
+  let c := archiveReady (q:=q) (a:=a) x
+  obtain ⟨head,cursor,left,right,inside,outside⟩ := archiveReadyReadout (q:=q) (a:=a) x
+  refine ⟨rfl,?_,?_,?_,?_,?_,?_,?_,?_⟩
+  · rw [head]; norm_num; rw [left]
+  · rw [head,right]
+  · intro i hi; rw [head,inside i hi]; split <;> simp
+  · rw [head]; norm_num; rw [left]
+  · intro i hi; omega
+  · intro i hi
+    rw [head]
+    rcases lt_trichotomy i (2^n) with less|eq|greater
+    · rw [inside i less]
+    · subst i; rw [right]
+    · rw [outside _ (by omega)]; rfl
+  · apply readCells_allLive
+    intro i hi; rw [head,inside i hi]
+  · simp only [zero_add]
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      rw [pow_succ]
+      have h : 0<2^n := by positivity
+      omega
+
+def initFinishEnd {q a : Nat} (c : SymbolicConfig q a) (N j : Nat) :
+    SymbolicConfig q a :=
+  markerMove
+    (markerMove
+      (scratchTurn (markerMove (passReturnEnd c N .initEnd) .initEnd (j : Int))
+        (.seekL true) .rightMark) (.seekL true) (-(j : Int))) .init 1
+
+theorem symbolicFinalInitRound {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (c : SymbolicConfig q a) (N j fuel : Nat)
+    (inv : InitPassInvariant c N j 0) :
+    symbolicRunFrom P x (finalPassClock N j+fuel) c =
+      symbolicRunFrom P x fuel (initFinishEnd c N j) := by
+  let ws := readCells c.tape c.head N
+  let z := passReturnEnd c N .initEnd
+  have len : ws.length=N := readCells_length _ _ _
+  have inside : ∀ w∈ws,w.archive≠.endMark := by
+    intro w hw
+    obtain ⟨i,hi,e⟩ := readCells_member c.tape c.head N w hw
+    rw [← e]; exact (inv.interior i hi).1
+  have right : (c.tape (c.head+(ws.length : Int))).archive=.endMark := by
+    rw [len]; exact inv.endArchive
+  have noLeft : ∀ i : Nat,i<ws.length →
+      (c.tape (c.head+(i : Int))).archive≠.leftMark := by
+    intro i hi; exact (inv.interior i (by rw [len] at hi; exact hi)).2
+  have single : markCount (ws.map Cell.live)=1 := by simpa using inv.live
+  have zh := passReturnHead c N .initEnd inv.state
+  have unary : ∀ i : Nat,i<j →
+      (z.tape (z.head+(i : Int))).scratch=.value .unary := by
+    intro i hi; rw [zh,passReturnScratch]; exact inv.unary i hi
+  have blank : (z.tape (z.head+(j : Int))).scratch=.value .blank := by
+    rw [zh,passReturnScratch]; exact inv.blank j (by omega)
+  have left : (z.tape (z.head-1)).scratch=.leftMark := by
+    rw [zh,passReturnScratch]; exact inv.leftScratch
+  rw [show finalPassClock N j+fuel=2*ws.length+2+(2*j+2+fuel) by
+    rw [len]; unfold finalPassClock; omega]
+  rw [symbolicSingletonPassReturn P x c ws (2*j+2+fuel) inv.state
+    (readCells_reads _ _ _) inside right inv.leftArchive noLeft single]
+  rw [len]
+  exact symbolicInitEndSeek P x z j fuel rfl unary blank left
+
+theorem remainingRoundClock_closed (N j m : Nat) :
+    remainingRoundClock N j m=m*(2*N+2)+2*j*m+m*(m+1) := by
+  induction m generalizing j with
+  | zero => simp [remainingRoundClock]
+  | succ m ih => rw [remainingRoundClock,ih]; unfold evenPassClock; ring
+
+-- All actual archive initialization phases in one source-written
+-- numeric continuation theorem at the pre-existing closed clock.
+def archiveInitialized {q a n : Nat} (x : Table n) : SymbolicConfig q a :=
+  initFinishEnd (remainingRounds (2^n) 0 n (archiveReady x)) (2^n) n
+
+theorem symbolicArchiveInitializeAll {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (fuel : Nat) :
+    symbolicRunFrom P x (((2*n+4)*2^n+n*n+5*n+7)+fuel) (symbolicInitial q a) =
+      symbolicRunFrom P x fuel (archiveInitialized x) := by
+  let N := 2^n
+  let c := archiveReady (q:=q) (a:=a) x
+  let z := remainingRounds N 0 n c
+  have initial := archiveReadyInvariant (q:=q) (a:=a) x
+  have rounds := symbolicRemainingRounds P x c N 0 n (finalPassClock N n+fuel) initial
+  have final : InitPassInvariant z N n 0 := by simpa using rounds.2
+  have clock : (2*n+4)*N+n*n+5*n+7 =
+      2*N+3+remainingRoundClock N 0 n+finalPassClock N n := by
+    rw [remainingRoundClock_closed]; unfold finalPassClock; ring
+  rw [clock,show 2*N+3+remainingRoundClock N 0 n+finalPassClock N n+fuel=
+    (2*N+3)+(remainingRoundClock N 0 n+(finalPassClock N n+fuel)) by omega]
+  rw [symbolicInitialArchive P x _,rounds.1]
+  exact symbolicFinalInitRound P x z N n fuel final
+
+theorem numericArchiveInitializeAll {q a n : Nat} (P : LocalProgram q a)
+    (x : Table n) (fuel : Nat) :
+    run (compile P) (((2*n+4)*2^n+n*n+5*n+7)+fuel) x =
+      runFrom (compile P) x fuel (encodeConfig P (archiveInitialized x)) := by
+  unfold run
+  rw [← encodeInitial P,encodeRunFrom,encodeRunFrom]
+  exact symbolicArchiveInitializeAll P x fuel
+
+#print axioms archiveReadyInvariant
+#print axioms symbolicArchiveInitializeAll
+#print axioms numericArchiveInitializeAll
+
 end ArchiveCompiler
 
 

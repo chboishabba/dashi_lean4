@@ -1071,6 +1071,47 @@ theorem pointCoefficient_nonzero (bs as : List Bool) :
 #print axioms demandPhaseBlindReverse
 #print axioms pointCoefficient_nonzero
 
+
+/-! §53: a paid choice of interchangeable consumer representations.
+The caller pays acquisition of the two ceilings, not both executions.
+The ceiling hypotheses concern the actual metered implementations. -/
+def chooseCeiling (g w : Nat) : Bool := decide (g≤w)
+
+theorem chosenCeiling_exact (g w : Nat) :
+    (if chooseCeiling g w then g else w)=min g w := by
+  by_cases h : g≤w
+  · simp [chooseCeiling,h,Nat.min_eq_left h]
+  · have h' : w≤g := by omega
+    simp [chooseCeiling,h,Nat.min_eq_right h']
+
+theorem chosenBlock_paid (g w actualG actualW selector : Nat)
+    (hg : actualG≤g) (hw : actualW≤w) :
+    selector + (if chooseCeiling g w then actualG else actualW) ≤
+      selector + min g w := by
+  by_cases h : g≤w
+  · simpa [chooseCeiling,h,Nat.min_eq_left h] using Nat.add_le_add_left hg selector
+  · have h' : w≤g := by omega
+    simpa [chooseCeiling,h,Nat.min_eq_right h'] using Nat.add_le_add_left hw selector
+
+theorem chosenBlock_consumer {A : Type} (g w : Nat) (gray walsh expected : A)
+    (hg : gray=expected) (hw : walsh=expected) :
+    (if chooseCeiling g w then gray else walsh)=expected := by
+  simp [hg,hw]
+
+-- For adjacent Gray slots with multiplicities p≥q, placing the
+-- cheaper coordinate first minimizes their weighted contribution.
+theorem grayAdjacentSwap (a b p q : Nat) (hab : a≤b) (hqp : q≤p) :
+    a*p+b*q≤b*p+a*q := by
+  obtain ⟨d,rfl⟩ := Nat.exists_eq_add_of_le hab
+  obtain ⟨e,rfl⟩ := Nat.exists_eq_add_of_le hqp
+  simp only [Nat.add_mul,Nat.mul_add]
+  omega
+
+#print axioms chosenCeiling_exact
+#print axioms chosenBlock_paid
+#print axioms chosenBlock_consumer
+#print axioms grayAdjacentSwap
+
 end DemandCompletion
 
 

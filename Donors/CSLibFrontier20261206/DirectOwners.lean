@@ -322,11 +322,33 @@ theorem spider_isPrice_of_unitStar (K : Type) [Field K] (I : Type)
       (fun i j => R * dist (z i) (z j)) := by
     funext i j
     by_cases hij : (g i).1 = (g j).1
-    · rw [spiderDist, if_pos hij, hsame i j hij, ← abs_of_nonneg hR.le, ← abs_mul]
-      rw [abs_of_nonneg hR.le] -- normalized by explicit distributivity below
+    · rw [spiderDist, if_pos hij, hsame i j hij]
+      change |r i - r j| = R * |t i - t j|
+      rw [← hscale i, ← hscale j, ← mul_sub, abs_mul, abs_of_nonneg hR.le]
     · rw [spiderDist, if_neg hij, hdiff i j hij, mul_add, hscale, hscale]
       rfl
   rw [heq]
   exact (hX.smul hR.le).mem z
+
+/-- Orthogonal ray coordinates give a uniform squared-distance comparison.
+This is the elementary Hilbert comparison, not a claim that the full
+price-metric family embeds in Hilbert space. -/
+def spiderHilbertSq {I : Type*} [DecidableEq I] (x y : I × ℝ≥0) : ℝ :=
+  if x.1 = y.1 then ((x.2 : ℝ) - (y.2 : ℝ))^2
+  else (x.2 : ℝ)^2 + (y.2 : ℝ)^2
+
+theorem spider_squared_distortion {I : Type*} [DecidableEq I]
+    (x y : I × ℝ≥0) :
+    spiderHilbertSq x y ≤ (spiderDist x y)^2 ∧
+    (spiderDist x y)^2 ≤ 2 * spiderHilbertSq x y := by
+  by_cases h : x.1 = y.1
+  · simp only [spiderHilbertSq, spiderDist, if_pos h, sq_abs]
+    constructor
+    · exact le_rfl
+    · nlinarith [sq_nonneg ((x.2 : ℝ) - (y.2 : ℝ))]
+  · simp only [spiderHilbertSq, spiderDist, if_neg h]
+    constructor
+    · nlinarith [mul_nonneg x.2.property y.2.property]
+    · nlinarith [sq_nonneg ((x.2 : ℝ) - (y.2 : ℝ))]
 
 end Dashi.CSLibWeld.Price

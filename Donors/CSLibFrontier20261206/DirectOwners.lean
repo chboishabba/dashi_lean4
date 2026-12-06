@@ -1,6 +1,6 @@
 /-
 Johl Brown / DASHI: source-aligned formalization candidate, agent-assisted.
-Michel Fliess, Matrices de Hankel, J. Math. Anal. Appl., original Hankel realization (bibliographic date/volume not independently resolved);
+Michel Fliess, Matrices de Hankel, Journal de Mathématiques Pures et Appliquées 53 (1974), 197–222;
 classical realization theorem; see also Fijalkow, Lagarde and Ohlmann,
 Tight bounds using Hankel matrix for arithmetic circuits with unique parse
 trees (2018), §2 Theorem 7 (citation also used by upstream).
@@ -131,6 +131,74 @@ theorem rank_le_every_rep (f : Series K Ω) {Q : Type*} [Fintype Q]
   rw [← hr]
   exact r.cRank_hankel_le
 
+
+/-- The original DASHI boundary-phase consumer, now on any finite
+abelian group. Standard finite group automaton; the cross-domain
+application is DASHI, not a claim to have invented the group automaton. -/
+section Phase
+
+variable {F G : Type} [Field F] [AddCommGroup G] [Fintype G] [DecidableEq G]
+
+def phaseSeries (s : G) : Series F G := fun w =>
+  if w.sum = s then 1 else 0
+
+def phaseRep (s : G) : Rep F G G where
+  lam i := if i = 0 then 1 else 0
+  mu a := Matrix.of fun i j => if j = i + a then 1 else 0
+  gam i := if i = s then 1 else 0
+
+theorem phaseRep_tail (s : G) (w : List G) (i : G) :
+    (phaseRep (F := F) s).tail w i = if i + w.sum = s then 1 else 0 := by
+  induction w generalizing i with
+  | nil => simp [Rep.tail, phaseRep]
+  | cons a w ih =>
+    rw [Rep.tail]
+    change (∑ j : G, (if j = i + a then (1 : F) else 0) *
+        (phaseRep (F := F) s).tail w j) =
+      if i + (a :: w).sum = s then 1 else 0
+    rw [Finset.sum_eq_single (i + a)]
+    · simp [ih, List.sum_cons, add_assoc]
+    · intro j _ hj
+      simp [hj]
+    · simp
+
+theorem phaseRep_series (s : G) :
+    (phaseRep (F := F) s).series = phaseSeries s := by
+  funext w
+  change (∑ i : G, (if i = 0 then (1 : F) else 0) *
+      (phaseRep (F := F) s).tail w i) = _
+  rw [Finset.sum_eq_single 0]
+  · simp [phaseRep_tail, phaseSeries]
+  · intro i _ hi
+    simp [hi]
+  · simp
+
+/-- Full-size identity minor: a suffix labelled s-j cancels exactly
+the prefix j. This survives characteristic dividing the group order. -/
+theorem phase_hankel_identity_minor (s : G) :
+    (hankel (phaseSeries (F := F) s)).submatrix
+      (fun i : G => [i]) (fun j : G => [s-j]) = (1 : Matrix G G F) := by
+  ext i j
+  have h : i + (s - j) = s ↔ i = j := by
+    constructor
+    · intro he
+      have he' := congrArg (fun x : G => x - s + j) he
+      simpa [sub_eq_add_neg, add_assoc, add_left_comm, add_comm] using he'
+    · rintro rfl
+      abel
+  simp [hankel, phaseSeries, Matrix.submatrix, Matrix.one_apply, h]
+
+theorem phase_hankel_rank (s : G) :
+    (hankel (phaseSeries (F := F) s)).cRank = Fintype.card G := by
+  apply le_antisymm
+  · exact rank_le_every_rep _ (phaseRep s) (phaseRep_series s)
+  · have h := Matrix.cRank_submatrix_le (hankel (phaseSeries (F := F) s))
+      (fun i : G => [i]) (fun j : G => [s-j])
+    rw [phase_hankel_identity_minor] at h
+    simpa [Matrix.cRank_one] using h
+
+end Phase
+
 end Dashi.CSLibWeld
 
 namespace Dashi.CSLibWeld.Price
@@ -186,7 +254,7 @@ theorem unitStar_isPrice_of_wireMixture (K : Type) [Field K] (I : Type)
   funext a b
   rw [hF]
   cases a <;> cases b <;> simp [unitStarDist, leafWeight, hm.ne'] <;>
-    split_ifs <;> field_simp <;> ring
+    (try split_ifs) <;> field_simp <;> ring
 
 /-- From a unit star admitted as a price, the CAT(0) completion
 gives exact geodesic radial segments with distances to the other
@@ -227,7 +295,7 @@ theorem spider_isPrice_of_unitStar (K : Type) [Field K] (I : Type)
     rw [Cslib.CAT0.dist_geod_right _ _ (ht0 i) (ht1 i), hone, mul_one]
   have hscale (i : Fin n) : R * t i = r i := by
     dsimp [t]
-    field_simp
+    field_simp [hR.ne']
   have hsame (i j : Fin n) (hij : (g i).1 = (g j).1) :
       dist (z i) (z j) = |t i - t j| := by
     rcases le_total (t i) (t j) with ht | ht

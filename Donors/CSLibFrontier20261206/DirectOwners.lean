@@ -20,6 +20,7 @@ import Mathlib.LinearAlgebra.Basis.Fin
 import CslibFrontier.Computability.Circuit.Arithmetic.Separation.Curvature.RealLine
 import CslibFrontier.Foundations.LinearAlgebra.Tensor.Party.Price.TwoSite
 import CslibFrontier.Foundations.Geometry.CAT0.Geodesic
+import CslibFrontier.Foundations.Geometry.CAT0.Quadrilateral
 
 namespace Dashi.CSLibWeld
 
@@ -352,3 +353,133 @@ theorem spider_squared_distortion {I : Type*} [DecidableEq I]
     · nlinarith [sq_nonneg ((x.2 : ℝ) - (y.2 : ℝ))]
 
 end Dashi.CSLibWeld.Price
+
+/- Johl Brown / DASHI, agent-assisted crossing receiver; classical CAT(0)
+quadrilateral inequality; CSLib Vincent Liew Quadrilateral.lean and Anthropic /
+Christian Reitwiessner price completion at 39bf4f39. Prior Vrana–Zuiddam
+arXiv:2611.34664, non-crossing positive result; no priority claim. -/
+
+namespace Dashi.CSLibWeld.Crossing
+
+open Cslib.PartyTensor
+open Cslib.Circuits.Arithmetic.Separation.Curvature
+
+/-- Direct receiver of Anthropic's price completion and Vincent Liew's
+CAT(0) quadrilateral theorem. No new spectral-point axiom. -/
+theorem price_quad_nonneg {K V : Type} [Field K] {d : V → V → ℝ}
+    (hd : IsPrice K d) (a b e c : V) :
+    0 ≤ d a b ^ 2 + d b e ^ 2 + d e c ^ 2 + d c a ^ 2 -
+        d a e ^ 2 - d b c ^ 2 := by
+  obtain ⟨X, _, _, f, _, hf⟩ := exists_completeCAT0Space_of_isPrice hd
+  simpa only [Cslib.CAT0.quadDefect, hf] using
+    Cslib.CAT0.quadDefect_nonneg (f a) (f b) (f e) (f c)
+
+/-- Four joint incidence cells. The three two-two cuts are the first
+bit, second bit and their XOR. The remaining four nontrivial cuts
+are singleton cuts. Restrict arbitrary ambient cuts to these cells
+and coalesce complement-equivalent cuts before using this table. -/
+abbrev Cell := Bool × Bool
+
+def cutTable (a b c : ℝ) (s : Cell → ℝ) (u v : Cell) : ℝ :=
+  if u = v then 0 else
+    s u + s v +
+    (if u.1 = v.1 then 0 else a) +
+    (if u.2 = v.2 then 0 else b) +
+    (if (u.1 == u.2) = (v.1 == v.2) then 0 else c)
+
+def defect (d : Cell → Cell → ℝ) : ℝ :=
+    d (false,false) (true,false)^2 +
+    d (true,false) (true,true)^2 +
+    d (true,true) (false,true)^2 +
+    d (false,true) (false,false)^2 -
+    d (false,false) (true,true)^2 -
+    d (true,false) (false,true)^2
+
+def singletonDebt (s : Cell → ℝ) : ℝ :=
+  (s (false,false) - s (true,true))^2 +
+  (s (true,false) - s (false,true))^2 +
+  2 * (s (false,false) + s (true,true)) *
+      (s (true,false) + s (false,true))
+
+theorem cutTable_defect (a b c : ℝ) (s : Cell → ℝ) :
+    defect (cutTable a b c s) =
+      4 * (c * (a+b) + c^2 - a*b) +
+      4*c*(s (false,false)+s (true,false)+s (true,true)+s (false,true)) +
+      singletonDebt s := by
+  norm_num [defect, cutTable, singletonDebt]
+  <;> ring
+
+theorem crossing_compensation_necessary {K : Type} [Field K]
+    (a b c : ℝ) (s : Cell → ℝ) (h : IsPrice K (cutTable a b c s)) :
+    4*a*b ≤ 4*(c*(a+b)+c^2) +
+      4*c*(s (false,false)+s (true,false)+s (true,true)+s (false,true)) +
+      singletonDebt s := by
+  have hd : 0 ≤ defect (cutTable a b c s) :=
+    price_quad_nonneg h (false,false) (true,false) (true,true) (false,true)
+  rw [cutTable_defect] at hd
+  linarith
+
+theorem pure_crossing_not_price (K : Type) [Field K] {a b : ℝ}
+    (ha : 0 < a) (hb : 0 < b) :
+    ¬ IsPrice K (cutTable a b 0 (fun _ => 0)) := by
+  intro h
+  have hn := crossing_compensation_necessary a b 0 (fun _ => 0) h
+  have hp := mul_pos ha hb
+  norm_num [singletonDebt] at hn
+  nlinarith
+
+/-- A crossing witness survives any pullback preserving its four
+joint cells; do not claim that a quotient which erases them does. -/
+theorem crossing_refutes_ambient_price {K V : Type} [Field K]
+    {d : V → V → ℝ} {a b : ℝ} (ha : 0 < a) (hb : 0 < b)
+    (g : Cell → V)
+    (hg : ∀ u v, d (g u) (g v) = cutTable a b 0 (fun _ => 0) u v) :
+    ¬ IsPrice K d := by
+  intro h
+  apply pure_crossing_not_price K ha hb
+  convert h.comp g using 1
+  exact funext₂ fun u v => (hg u v).symm
+
+/-- Robust four-cell obstruction. Squared distances of a price must
+obey the quadrilateral inequality even if the target is approximate. -/
+theorem approximate_crossing_debt {K : Type} [Field K]
+    {d : Cell → Cell → ℝ} (hd : IsPrice K d)
+    {a b ε : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b) (he : 0 ≤ ε)
+    (hsmall : ε ≤ a+b)
+    (hclose : ∀ u v, |d u v - cutTable a b 0 (fun _ => 0) u v| ≤ ε) :
+    2*a*b ≤ 4*(a+b)*ε + ε^2 := by
+  have bound (u v : Cell) : -ε ≤ d u v - cutTable a b 0 (fun _ => 0) u v ∧ d u v - cutTable a b 0 (fun _ => 0) u v ≤ ε := abs_le.mp (hclose u v)
+  have h1 : d (false,false) (true,false) ≤ a+ε := by
+    have h := (bound (false,false) (true,false)).2
+    norm_num [cutTable] at h
+    linarith
+  have h2 : d (true,false) (true,true) ≤ b+ε := by
+    have h := (bound (true,false) (true,true)).2
+    norm_num [cutTable] at h
+    linarith
+  have h3 : d (true,true) (false,true) ≤ a+ε := by
+    have h := (bound (true,true) (false,true)).2
+    norm_num [cutTable] at h
+    linarith
+  have h4 : d (false,true) (false,false) ≤ b+ε := by
+    have h := (bound (false,true) (false,false)).2
+    norm_num [cutTable] at h
+    linarith
+  have h5 : a+b-ε ≤ d (false,false) (true,true) := by
+    have h := (bound (false,false) (true,true)).1
+    norm_num [cutTable] at h
+    linarith
+  have h6 : a+b-ε ≤ d (true,false) (false,true) := by
+    have h := (bound (true,false) (false,true)).1
+    norm_num [cutTable] at h
+    linarith
+  have hq := price_quad_nonneg hd (false,false) (true,false) (true,true) (false,true)
+  have p1 := pow_le_pow_left₀ (hd.nonneg _ _) h1 2
+  have p2 := pow_le_pow_left₀ (hd.nonneg _ _) h2 2
+  have p3 := pow_le_pow_left₀ (hd.nonneg _ _) h3 2
+  have p4 := pow_le_pow_left₀ (hd.nonneg _ _) h4 2
+  have p5 := pow_le_pow_left₀ (sub_nonneg.mpr hsmall) h5 2
+  have p6 := pow_le_pow_left₀ (sub_nonneg.mpr hsmall) h6 2
+  nlinarith only [hq,p1,p2,p3,p4,p5,p6]
+
+end Dashi.CSLibWeld.Crossing

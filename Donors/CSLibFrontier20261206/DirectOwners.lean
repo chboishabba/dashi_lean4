@@ -21,6 +21,7 @@ import CslibFrontier.Computability.Circuit.Arithmetic.Separation.Curvature.RealL
 import CslibFrontier.Foundations.LinearAlgebra.Tensor.Party.Price.TwoSite
 import CslibFrontier.Foundations.Geometry.CAT0.Geodesic
 import CslibFrontier.Foundations.Geometry.CAT0.Quadrilateral
+import CslibFrontier.Foundations.Geometry.CAT0.ProdLp
 
 namespace Dashi.CSLibWeld
 
@@ -483,3 +484,74 @@ theorem approximate_crossing_debt {K : Type} [Field K]
   nlinarith only [hq,p1,p2,p3,p4,p5,p6]
 
 end Dashi.CSLibWeld.Crossing
+
+
+/-!
+Johl Brown / DASHI, agent-assisted. Exact reverse receiver of the two-class
+missing-phase distance table. Vincent Liew, CSLib Frontier
+Foundations/Geometry/CAT0/ProdLp.lean and Quadrilateral.lean at 39bf4f39;
+classical metric tree and CAT(0) product constructions. No claim that
+Euclidean products of spectral price spaces are themselves price spaces.
+-/
+namespace Dashi.CSLibWeld.TwoClass
+
+open Cslib.PartyTensor
+open Dashi.CSLibWeld.Crossing
+
+/-- Alternating the two classes around a quadrilateral gives the universal
+CAT(0) necessary inequality. This is a price receiver, not sufficiency. -/
+theorem price_twoClass_necessary {K V : Type} [Field K] {d : V → V → ℝ}
+    (hd : IsPrice K d) (p₀ p₁ n₀ n₁ : V) (A B : ℝ)
+    (h₀ : d p₀ n₀ = B) (h₁ : d n₀ p₁ = B)
+    (h₂ : d p₁ n₁ = B) (h₃ : d n₁ p₀ = B)
+    (hp : d p₀ p₁ = A) (hn : d n₀ n₁ = A) :
+    A^2 ≤ 2*B^2 := by
+  have h := price_quad_nonneg hd p₀ n₀ p₁ n₁
+  rw [h₀,h₁,h₂,h₃,hp,hn] at h
+  linarith
+
+/-- Two independent tree coordinates and an extra real coordinate. -/
+def plusPoint {X : Type} (o u : X) (z : ℝ) :
+    WithLp 2 (X × WithLp 2 (X × ℝ)) :=
+  WithLp.toLp 2 (u, WithLp.toLp 2 (o,z))
+
+def minusPoint {X : Type} (o u : X) (z : ℝ) :
+    WithLp 2 (X × WithLp 2 (X × ℝ)) :=
+  WithLp.toLp 2 (o, WithLp.toLp 2 (u,-z))
+
+theorem plusPoint_dist_sq {X : Type} [MetricSpace X] (o u v : X) (z : ℝ) :
+    dist (plusPoint o u z) (plusPoint o v z)^2 = dist u v^2 := by
+  simp [plusPoint, WithLp.prod_dist_sq_eq_add]
+
+theorem minusPoint_dist_sq {X : Type} [MetricSpace X] (o u v : X) (z : ℝ) :
+    dist (minusPoint o u z) (minusPoint o v z)^2 = dist u v^2 := by
+  simp [minusPoint, WithLp.prod_dist_sq_eq_add]
+
+theorem crossPoint_dist_sq {X : Type} [MetricSpace X] (o u v : X) (z : ℝ) :
+    dist (plusPoint o u z) (minusPoint o v z)^2 =
+      dist u o^2 + dist o v^2 + 4*z^2 := by
+  simp only [plusPoint, minusPoint, WithLp.prod_dist_sq_eq_add,
+    WithLp.toLp_fst, WithLp.toLp_snd, Real.dist_eq, sq_abs]
+  ring
+
+/-- With spokes of length A/2 and between-class offset 2z the
+cross squared distance is A²/2 + 4z². The missing-phase example is
+A=4,z=1/2, so B=3. The full product is CAT(0) by the imported
+CompleteCAT0Space.prodLp instance when all three factors are CAT(0). -/
+theorem crossPoint_radial_sq {X : Type} [MetricSpace X] (o u v : X)
+    (A z : ℝ) (hu : dist u o = A/2) (hv : dist o v = A/2) :
+    dist (plusPoint o u z) (minusPoint o v z)^2 = A^2/2 + 4*z^2 := by
+  rw [crossPoint_dist_sq, hu, hv]
+  ring
+
+/-- Zero-sum test on two equally sized classes. The scalar formula
+is the ordered within-class sum minus the ordered cross-class sum.
+This is not an assertion that all CAT(0) spaces have negative type. -/
+theorem twoClass_signed_sum (m A B : ℝ) :
+    2*m*(m-1)*A^2 - 2*m^2*B^2 =
+      2*m*((m-1)*A^2-m*B^2) := by ring
+
+theorem missingPhase_signed_sum :
+    2*(4:ℝ)*(4-1)*4^2 - 2*4^2*3^2 = 96 := by norm_num
+
+end Dashi.CSLibWeld.TwoClass

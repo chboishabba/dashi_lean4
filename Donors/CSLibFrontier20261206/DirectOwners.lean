@@ -554,4 +554,50 @@ theorem twoClass_signed_sum (m A B : ℝ) :
 theorem missingPhase_signed_sum :
     2*(4:ℝ)*(4-1)*4^2 - 2*4^2*3^2 = 96 := by norm_num
 
+
+/-- All CAT(0)-feasible two-class parameters in the regime B ≤ A admit
+a root-mean-square representation by two weighted star metrics.
+This is geometry only; it does not assume RMS closure of IsPrice. -/
+theorem twoStar_rms_radii (A B : ℝ) (hA : 0 ≤ A) (hB : 0 ≤ B)
+    (hle : B ≤ A) (hcat : A^2 ≤ 2*B^2) :
+    ∃ r s : ℝ, 0 ≤ r ∧ 0 ≤ s ∧ r+s=B ∧ 2*(r^2+s^2)=A^2 := by
+  have hdiff : 0 ≤ A^2-B^2 := by
+    nlinarith [mul_nonneg (sub_nonneg.mpr hle) (add_nonneg hA hB)]
+  let t := Real.sqrt (A^2-B^2)
+  have ht : 0 ≤ t := Real.sqrt_nonneg _
+  have htsq : t^2 = A^2-B^2 := Real.sq_sqrt hdiff
+  have htB : t ≤ B := by
+    by_contra h
+    have hlt : B < t := lt_of_not_ge h
+    have hp : 0 < (t-B)*(t+B) :=
+      mul_pos (sub_pos.mpr hlt) (by linarith)
+    nlinarith only [hp,htsq,hcat]
+  refine ⟨(B+t)/2,(B-t)/2,by positivity,by linarith,by ring,?_⟩
+  nlinarith only [htsq]
+
+/-- Three scalar cases in the bound on the sum of eight squared pendant
+lengths r_i, constrained by r_i+r_j≤d_ij. If x is the largest length,
+the three aggregate upper bounds are 8x², 4x²+4(3−x)², and
+x²+3(4−x)²+4(3−x)² respectively. -/
+theorem pendant_bound_small (x : ℝ) (hx : 0 ≤ x) (h : x ≤ 3/2) :
+    8*x^2 ≤ 20 := by
+  nlinarith [mul_nonneg (sub_nonneg.mpr h) (show 0 ≤ 3/2+x by linarith)]
+
+theorem pendant_bound_middle (x : ℝ) (hlo : 3/2 ≤ x) (hhi : x ≤ 2) :
+    4*x^2+4*(3-x)^2 ≤ 20 := by
+  nlinarith [mul_nonneg (sub_nonneg.mpr hhi) (show 0 ≤ x-1 by linarith)]
+
+theorem pendant_bound_large (x : ℝ) (hlo : 2 ≤ x) (hhi : x ≤ 3) :
+    x^2+3*(4-x)^2+4*(3-x)^2 ≤ 20 := by
+  nlinarith [mul_nonneg (sub_nonneg.mpr hlo) (show 0 ≤ 4-x by linarith)]
+
+/-- For the 4+4 missing-phase metric the parity character lies in the
+kernel of the unsquared distance matrix. Removing a singleton mixture
+therefore leaves the signed squared-distance sum
+96 + 2*(signed radial sum)^2 - 4*(sum radial squares).
+This theorem pays the final numeric step, not the finite-sum expansion. -/
+theorem pendant_residual_positive (R T : ℝ) (hR : R ≤ 20) :
+    0 < 96+2*T^2-4*R := by
+  nlinarith [sq_nonneg T]
+
 end Dashi.CSLibWeld.TwoClass

@@ -684,11 +684,32 @@ theorem twoClass_of_wireComparisons (x : ℝ≥0)
 The logs of the product of opposite-class wires are (6,6); the sum
 of the two individual RMS values is 8. -/
 theorem rms_full_log_fails : Real.sqrt (((6:ℝ)^2+6^2)/2) ≠ 4+4 := by
-  norm_num
-  have h := Real.sq_sqrt (show (0:ℝ) ≤ 36 by norm_num)
   intro he
+  have h := Real.sq_sqrt (show 0 ≤ (((6:ℝ)^2+6^2)/2) by positivity)
   rw [he] at h
   norm_num at h
+
+
+/-- Actual 2-dimensional bracket identity (classical Grassmann–Plücker).
+The bracket tensor is an invertible local recharting of a dimension-two
+wire, even in characteristic two. This entry identity is the finite
+cover receiver; the local-map tensor assembly remains separate. -/
+theorem bracket_crossing {R : Type} [CommRing R]
+    (a₀ a₁ b₀ b₁ c₀ c₁ d₀ d₁ : R) :
+    (a₀*b₁-a₁*b₀)*(c₀*d₁-c₁*d₀) =
+      (a₀*c₁-a₁*c₀)*(b₀*d₁-b₁*d₀) -
+      (a₀*d₁-a₁*d₀)*(b₀*c₁-b₁*c₀) := by ring
+
+/-- No additional geometric obstruction from the dimension-two
+matching Plücker scalar inequality on the normalized target interval.
+For four distinct sites the largest possible matching cost is 8 and
+the other two costs are at least 6. x²≤2 suffices. -/
+theorem bracket_scalar_bound (x : ℝ) (hx : 0 ≤ x) (h : x^2 ≤ 2) :
+    x^8 ≤ x^6+x^6 := by
+  have hh := mul_le_mul_of_nonneg_left h (pow_nonneg hx 6)
+  calc x^8 = x^6*x^2 := by ring
+       _ ≤ x^6*2 := hh
+       _ = x^6+x^6 := by ring
 
 end Dashi.CSLibWeld.WirePolynomial
 

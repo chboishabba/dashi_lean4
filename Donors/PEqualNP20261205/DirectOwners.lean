@@ -456,3 +456,148 @@ theorem recover_total (R : List Bool → Prop)
     exact ⟨w,by simpa [recover,hb] using hw⟩
 
 end DashiPEqualNPOwners.GuardedSelector
+
+
+/-!
+Section 73. Johl Brown / DASHI, agent-assisted.
+Classical Cook/Levin tableau, original PEqualNP CNF semantics (a4d76e17),
+original JMD and DASHI selector geometry. Exact local semantic receivers
+for the physical dense gate and clock-complete tableau producers.
+No theorem of polynomial SAT; no native refinement of all emitted
+transition tables asserted here.
+-/
+namespace DashiPEqualNPOwners.DensePhysical
+
+open PEqualNP.Search
+
+def sharedRename (q a v : Nat) : Nat :=
+  if v = 1 then a+1 else if v ≤ q+1 then v else a+v-q
+
+theorem sharedRename_selector (q a v : Nat) (hlo : 2 ≤ v)
+    (hhi : v ≤ q+1) : sharedRename q a v = v := by
+  simp [sharedRename, show v ≠ 1 by omega, hhi]
+
+theorem sharedRename_fresh (q a v : Nat) (ha : q+1 ≤ a)
+    (hv : 1 ≤ v) (hn : ¬ (2 ≤ v ∧ v ≤ q+1)) :
+    a < sharedRename q a v := by
+  unfold sharedRename
+  split_ifs <;> omega
+
+theorem sharedRename_injective_positive (q a u v : Nat)
+    (ha : q+1 ≤ a) (hu : 1 ≤ u) (hv : 1 ≤ v)
+    (h : sharedRename q a u = sharedRename q a v) : u = v := by
+  unfold sharedRename at h
+  split_ifs at h <;> omega
+
+def renameCNF (r : Nat → Nat) (F : CNF) : CNF :=
+  F.map (fun c => c.map (fun l => (r l.1,l.2)))
+
+theorem eval_renameCNF (r : Nat → Nat) (F : CNF) (σ : Assignment) :
+    CNF.eval σ (renameCNF r F) = CNF.eval (σ ∘ r) F := by
+  simp [renameCNF,CNF.eval,Clause.eval,Literal.eval,List.all_map,
+    List.any_map,Function.comp_def]
+
+/-- Clause-level local equality receiver: if the field guard is true,
+the two clauses force exactly equality. False guard leaves both free. -/
+theorem guarded_equality (g a b : Bool) :
+    ((!g || !a || b) && (!g || a || !b)) = true ↔
+      g = false ∨ a = b := by
+  cases g <;> cases a <;> cases b <;> decide
+
+theorem and_clauses (a b y : Bool) :
+    ((!y || a) && (!y || b) && (y || !a || !b)) = true ↔
+      y = (a && b) := by
+  cases a <;> cases b <;> cases y <;> decide
+
+theorem or_clauses (a b y : Bool) :
+    ((y || !a) && (y || !b) && (!y || a || b)) = true ↔
+      y = (a || b) := by
+  cases a <;> cases b <;> cases y <;> decide
+
+theorem not_clauses (a y : Bool) :
+    ((!y || !a) && (y || a)) = true ↔ y = !a := by
+  cases a <;> cases y <;> decide
+
+theorem less_zero_clauses (x p y : Bool) :
+    ((!y || !x) && (!y || p) && (y || x || !p)) = true ↔
+      y = (!x && p) := by
+  cases x <;> cases p <;> cases y <;> decide
+
+theorem less_one_clauses (x p y : Bool) :
+    ((y || x) && (y || !p) && (!y || !x || p)) = true ↔
+      y = (!x || p) := by
+  cases x <;> cases p <;> cases y <;> decide
+
+theorem mismatch_clauses (a b : Bool) :
+    ((a || b) && (!a || !b)) = true ↔ a ≠ b := by
+  cases a <;> cases b <;> decide
+
+/-- Exact clamp used by the original selector decoder. -/
+theorem clamped_index (m p : Nat) (hm : 0 < m) :
+    min p (m-1) < m := by
+  have h := Nat.min_le_right p (m-1)
+  omega
+
+/-- Clock-complete runs, rather than absence of acceptance caused
+by an undefined transition. -/
+def exactRun {C : Type} (step : C → Option C) : Nat → C → Option C
+  | 0,c => some c
+  | n+1,c => (step c).bind (exactRun step n)
+
+inductive Trace {C : Type} (step : C → Option C) : Nat → C → C → Prop
+  | zero (c : C) : Trace step 0 c c
+  | succ {n : Nat} {c d e : C} :
+      step c = some d → Trace step n d e → Trace step (n+1) c e
+
+theorem trace_iff_run {C : Type} (step : C → Option C)
+    (n : Nat) (c e : C) :
+    Trace step n c e ↔ exactRun step n c = some e := by
+  induction n generalizing c with
+  | zero =>
+    constructor
+    · intro h
+      cases h
+      rfl
+    · intro h
+      have he : c = e := Option.some.inj h
+      subst e
+      exact Trace.zero c
+  | succ n ih =>
+    constructor
+    · intro h
+      cases h with
+      | succ hs ht =>
+        simp [exactRun, hs, (ih _).mp ht]
+    · intro h
+      cases hs : step c with
+      | none => simp [exactRun,hs] at h
+      | some d =>
+        exact Trace.succ hs ((ih d).mpr (by simpa [exactRun,hs] using h))
+
+theorem complete_nonaccept_iff {C : Type} (step : C → Option C)
+    (accept : C → Bool) (n : Nat) (c : C) :
+    (∃ e, Trace step n c e ∧ accept e = false) ↔
+      ∃ e, exactRun step n c = some e ∧ accept e = false := by
+  constructor
+  · rintro ⟨e,he,ha⟩
+    exact ⟨e,(trace_iff_run step n c e).mp he,ha⟩
+  · rintro ⟨e,he,ha⟩
+    exact ⟨e,(trace_iff_run step n c e).mpr he,ha⟩
+
+theorem incomplete_not_nonaccept {C : Type} (step : C → Option C)
+    (accept : C → Bool) (n : Nat) (c : C)
+    (h : exactRun step n c = none) :
+    ¬ ∃ e, Trace step n c e ∧ accept e = false := by
+  intro he
+  obtain ⟨e,hr,_⟩ := (complete_nonaccept_iff step accept n c).mp he
+  rw [h] at hr
+  contradiction
+
+/-- Local one-hot uniqueness, used in dense rows. No claim that the
+full generated clause stream is already related by a kernel proof. -/
+theorem oneHot_unique {I : Type} (b : I → Bool)
+    (h : ∀ i j, b i = true → b j = true → i = j)
+    (i j : I) (hi : b i = true) (hj : b j = true) : i = j :=
+  h i j hi hj
+
+end DashiPEqualNPOwners.DensePhysical

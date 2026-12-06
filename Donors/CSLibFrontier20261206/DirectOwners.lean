@@ -881,3 +881,84 @@ theorem eightMatching_scalar_bound (x : ℝ) (hx : 0 ≤ x) (h : x^2 ≤ 2) :
     _ = 4*x^12 := by ring
 
 end Dashi.CSLibWeld.EightMatching
+
+
+/-!
+Johl Brown / DASHI, agent-assisted, 2026-12-06.
+Exact weighted monitor receiver: Hongmin Li, One-Tape Threshold Transfer
+and Restricted Branching-Program Lower Bounds for Exponential-Threshold
+MCSP, rstation.ai/problems/p_vs_np/papers/2, v4 Nov 25 2026,
+Theorem 3.1 / Corollary 3.3. AI-assisted preprint, not independently
+reviewed here. CHMY, DOI 10.4230/LIPIcs.STACS.2021.23, Lemma 20 and
+Theorem 21, are original local-PRG and machine-decomposition owners.
+This receiver extends finite error accounting to non-disjoint and
+signed weighted monitors; it does not prove a new PRG or all-machine LB.
+-/
+namespace Dashi.CSLibWeld.MonitorBudget
+
+open scoped BigOperators
+
+/-- If an acceptance cover has expected mass at least one on easy
+generator outputs and at most eta under uniform input, the common
+monitor error times total nonnegative weight pays the gap.
+The cover need not be disjoint. -/
+theorem weightedMonitorGap {I : Type} [Fintype I]
+    (w g u : I → ℝ) (eta delta : ℝ)
+    (hw : ∀ i, 0 ≤ w i)
+    (hclose : ∀ i, g i - u i ≤ delta)
+    (hG : 1 ≤ ∑ i, w i * g i)
+    (hU : (∑ i, w i * u i) ≤ eta) :
+    1 - eta ≤ delta * ∑ i, w i := by
+  have hsum : (∑ i, w i * (g i - u i)) ≤ ∑ i, w i * delta :=
+    Finset.sum_le_sum fun i _ => mul_le_mul_of_nonneg_left (hclose i) (hw i)
+  simp_rw [mul_sub] at hsum
+  rw [Finset.sum_sub_distrib, ← Finset.sum_mul, mul_comm _ delta] at hsum
+  linarith
+
+/-- Exact signed decompositions (e.g. inclusion-exclusion) must pay
+the absolute coefficient mass, not the number of distinct predicates.
+This is a necessary arithmetic receiver for uniform fooling. -/
+theorem signedMonitorGap {I : Type} [Fintype I]
+    (w g u : I → ℝ) (eta delta : ℝ)
+    (hclose : ∀ i, |g i - u i| ≤ delta)
+    (hG : 1 ≤ ∑ i, w i * g i)
+    (hU : (∑ i, w i * u i) ≤ eta) :
+    1 - eta ≤ delta * ∑ i, |w i| := by
+  have hterm (i : I) : w i * (g i-u i) ≤ |w i|*delta := by
+    calc
+      w i * (g i-u i) ≤ |w i * (g i-u i)| := le_abs_self _
+      _ = |w i| * |g i-u i| := abs_mul _ _
+      _ ≤ |w i|*delta := mul_le_mul_of_nonneg_left (hclose i) (abs_nonneg _)
+  have hsum := Finset.sum_le_sum (s := Finset.univ) (fun i _ => hterm i)
+  simp_rw [mul_sub] at hsum
+  rw [Finset.sum_sub_distrib, ← Finset.sum_mul, mul_comm _ delta] at hsum
+  linarith
+
+/-- Exponent extraction from Li's additive bound for a literal
+one-tape materializer: if output length exponent k is at most the
+time exponent b, target mu≤1/2, and high threshold muH>1/2,
+then b≥2*muH. The source bound is explicitly a premise. -/
+theorem materializerExponent (b k muL muH : ℝ)
+    (hk : k ≤ b) (hb : 0 ≤ b) (hk0 : 0 ≤ k)
+    (hL : 0 ≤ muL) (hL' : muL ≤ 1/2) (hH : 1/2 < muH)
+    (h : muH ≤ max ((max 1 b)/2) (k*muL)) :
+    2*muH ≤ b := by
+  have hkm : k*muL ≤ b/2 := by
+    calc
+      k*muL ≤ k*(1/2) := mul_le_mul_of_nonneg_left hL' hk0
+      _ ≤ b/2 := by linarith
+  rcases le_max_iff.mp h with hfirst | hsecond
+  · by_cases hb1 : b ≤ 1
+    · rw [max_eq_left hb1] at hfirst
+      linarith
+    · rw [max_eq_right (le_of_lt (lt_of_not_ge hb1))] at hfirst
+      linarith
+  · linarith
+
+/-- Exact reset traversal cost for a valid completed contiguous frame:
+p is the offset of the terminal head from B, r the offset of the
+first blank from B, L the raw source length. No archive prefix term. -/
+theorem recurrentResetBound (p r L : ℕ) (hp : p ≤ r) :
+    p + 2*r + L + 4 ≤ 3*r + L + 4 := by omega
+
+end Dashi.CSLibWeld.MonitorBudget

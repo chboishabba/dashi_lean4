@@ -22,6 +22,9 @@ import CslibFrontier.Foundations.LinearAlgebra.Tensor.Party.Price.TwoSite
 import CslibFrontier.Foundations.Geometry.CAT0.Geodesic
 import CslibFrontier.Foundations.Geometry.CAT0.Quadrilateral
 import CslibFrontier.Foundations.Geometry.CAT0.ProdLp
+import CslibFrontier.Foundations.LinearAlgebra.Tensor.Party.AdditiveSpectrum
+import CslibFrontier.Computability.Circuit.Boolean.SortingCheck
+import Mathlib.Algebra.MvPolynomial.Eval
 
 namespace Dashi.CSLibWeld
 
@@ -601,3 +604,131 @@ theorem pendant_residual_positive (R T : ℝ) (hR : R ≤ 20) :
   nlinarith [sq_nonneg T]
 
 end Dashi.CSLibWeld.TwoClass
+
+
+/-!
+Johl Brown / DASHI, agent-assisted, 2026-12-06.
+Exact wire-polynomial receiver for the two-star RMS question.
+Strassen 1988, spectral extension; CSLib Frontier 39bf4f39:
+SemiringSpectrum.Extension (OpenAI), Party.AdditiveSpectrum
+(OpenAI, Aviv Bar Natan, Christian Reitwiessner), Party.Semiring,
+Party.Duality (Anthropic, Christian Reitwiessner).
+Zhou arXiv:2611.38525v1 Problem 8.2 and Theorem 1.8.
+The premise is the actual all-polynomial restriction compatibility,
+not an assumption that the target metric already is a price.
+No new axiom; source not elaborated.
+-/
+namespace Dashi.CSLibWeld.WirePolynomial
+
+open Cslib.PartyTensor
+open scoped NNReal
+
+variable (K : Type) [Field K] (I : Type) [Fintype I] [DecidableEq I] [Nonempty I]
+
+abbrev TensorClass := Antisymmetrization (PartyTensor K I) (· ≤ ·)
+
+noncomputable def wireHom :
+    MvPolynomial (I × I) ℕ →+* TensorClass K I :=
+  MvPolynomial.eval₂Hom (Nat.castRingHom (TensorClass K I))
+    (fun e => toAntisymmetrization (· ≤ ·) (wire K 2 e.1 e.2))
+
+noncomputable def priceHom (z : I × I → ℝ≥0) :
+    MvPolynomial (I × I) ℕ →+* ℝ≥0 :=
+  MvPolynomial.eval₂Hom (Nat.castRingHom ℝ≥0) z
+
+/-- The exact spectral extension on the real tensor restriction semiring.
+The polynomial variables are actual binary wires, including the
+relations caused by equivalent tensors and arbitrary block direct sums. -/
+theorem exists_additive_of_wireComparisons (z : I × I → ℝ≥0)
+    (h : ∀ p q, wireHom K I p ≤ wireHom K I q →
+      priceHom I z p ≤ priceHom I z q) :
+    ∃ F : AdditiveSpectralPoint K I, ∀ e : I × I,
+      F (wire K 2 e.1 e.2) = z e := by
+  obtain ⟨g,hg,he⟩ := Cslib.SemiringSpectrum.exists_extension
+    (T := TensorClass K I) zero_le_antisymmetrization
+    (fun _ => one_le_antisymmetrization)
+    exists_antisymmetrization_le_natCast (wireHom K I) (priceHom I z) h
+  refine ⟨⟨g,hg⟩,?_⟩
+  intro e
+  have hX := he (MvPolynomial.X e)
+  simpa [wireHom, priceHom, AdditiveSpectralPoint.apply_eq] using hX
+
+/-- Every restriction of wire-polynomial tensors is mandatory at a common
+additive point. State it on an actual semiring homomorphism, not just
+separate evaluations of generators. -/
+theorem comparison_necessary (F : AdditiveSpectralPoint K I)
+    (p q : MvPolynomial (I × I) ℕ) (h : wireHom K I p ≤ wireHom K I q) :
+    F.toRingHom (wireHom K I p) ≤ F.toRingHom (wireHom K I q) :=
+  F.monotone' h
+
+/-- Two-class exponent table: eight sites, within-class cost four,
+cross-class cost three. All diagonal wires cost one multiplicatively. -/
+def twoClassDegree (u v : Bool × Fin 4) : ℕ :=
+  if u = v then 0 else if u.1 = v.1 then 4 else 3
+
+def twoClassValues (x : ℝ≥0) (e : (Bool × Fin 4) × (Bool × Fin 4)) : ℝ≥0 :=
+  x ^ twoClassDegree e.1 e.2
+
+/-- Exact univariate substitution on the actual 8-party tensor semiring. -/
+theorem twoClass_of_wireComparisons (x : ℝ≥0)
+    (h : ∀ p q, wireHom K (Bool × Fin 4) p ≤ wireHom K (Bool × Fin 4) q →
+      priceHom (Bool × Fin 4) (twoClassValues x) p ≤
+      priceHom (Bool × Fin 4) (twoClassValues x) q) :
+    ∃ F : AdditiveSpectralPoint K (Bool × Fin 4), ∀ u v,
+      F (wire K 2 u v) = x ^ twoClassDegree u v := by
+  obtain ⟨F,hF⟩ := exists_additive_of_wireComparisons K (Bool × Fin 4)
+    (twoClassValues x) h
+  exact ⟨F,fun u v => hF (u,v)⟩
+
+/-- A direct RMS on full log evaluations cannot preserve multiplicativity.
+The logs of the product of opposite-class wires are (6,6); the sum
+of the two individual RMS values is 8. -/
+theorem rms_full_log_fails : Real.sqrt (((6:ℝ)^2+6^2)/2) ≠ 4+4 := by
+  norm_num
+  have h := Real.sq_sqrt (show (0:ℝ) ≤ 36 by norm_num)
+  intro he
+  rw [he] at h
+  norm_num at h
+
+end Dashi.CSLibWeld.WirePolynomial
+
+/-!
+Native sorting receiver: K. E. Batcher, Sorting Networks and Their
+Applications, DOI 10.1145/1468075.1468121; CSLib Frontier 39bf4f39,
+Samuel Schlesinger (Sorting, Equality), Vincent Liew (SortingCheck).
+Zhou arXiv:2611.38525v1 Lemma 7.19 and Theorem 7.21.
+The original hard tagged family has a sorting upper bound; no novel
+sorting network claimed. Hardwire the ordered address bits of the
+claimed output rows to obtain the original Tag input arity.
+-/
+namespace Dashi.CSLibWeld.TagSort
+
+open Cslib.Circuits Cslib.Circuits.Boolean BitonicSort
+
+/-- Sort full (address,payload) records and compare against claimed
+ordered records; the expected addresses are wired constants externally. -/
+def taggedSortCheck (h : ℕ) :
+    Circuit signature (arity h * (h+h) + arity h * (h+h)) 1 :=
+  sortCheck (id : Fin (h+h) → Fin (h+h)) h
+
+theorem taggedSortCheck_eval (h : ℕ) (x y : BitString (arity h * (h+h))) :
+    (taggedSortCheck h).eval interpretation (Fin.append x y) 0 = true ↔
+      (bitonicSortCircuit (id : Fin (h+h) → Fin (h+h)) h true).eval
+        interpretation x = y :=
+  eval_sortCheck _ _ _ _
+
+theorem taggedSortCheck_exact_size (h : ℕ) :
+    4 * (taggedSortCheck h).size =
+      h*(h+1)*2^h*(if h+h=0 then 0 else 24*h+2) +
+      4*(6*(arity h*(h+h))+1) := by
+  have hs := four_mul_size_bitonicSortCircuit
+    (id : Fin (h+h) → Fin (h+h)) h true
+  rw [taggedSortCheck,size_sortCheck]
+  have hk : (if h+h=0 then 0 else 6*(h+h)+6*(h+h)+2) =
+      (if h+h=0 then 0 else 24*h+2) := by
+    split_ifs <;> omega
+  rw [hk] at hs
+  rw [Nat.mul_add, hs]
+  ring
+
+end Dashi.CSLibWeld.TagSort

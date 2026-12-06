@@ -109,9 +109,8 @@ theorem encodePaddedUnit_length (bs : List Bool) (positive : Bool) :
       (l.flatMap (fun d => [true,d])).length = 2*l.length := by
     induction l with
     | nil => rfl
-    | cons b l ih => simp [ih]; omega
-  simp [h]
-  omega
+    | cons b l ih => simp [ih] <;> omega
+  simp [h] <;> omega
 
 /-- Each row corresponds to one subset of the ordered factors: omit the
 head selector or include it with signed weight. No computation of this
@@ -142,6 +141,69 @@ theorem selector_complement {K : Type} [CommRing K] (as : List K) :
   rw [selectorRows_sum]
   induction as with
   | nil => simp
-  | cons a as ih => simp [ih]
+  | cons a as ih =>
+    simp only [List.map_cons, List.prod_cons, ih]
+    congr 1
+    ring
+
+def paddedUnits (records : List (List Bool × Bool)) : CNF :=
+  records.map fun r => paddedUnit r.1 r.2
+
+/-- Unit clauses force the value at every occurring padded name.
+This uses the original PEqualNP CNF semantics, not a second SAT carrier. -/
+theorem paddedUnits_eval_iff (records : List (List Bool × Bool)) (σ : Assignment) :
+    CNF.eval σ (paddedUnits records) = true ↔
+      ∀ r ∈ records, σ (paddedName r.1) = r.2 := by
+  simp [CNF.eval, paddedUnits, paddedUnit, Clause.eval, Literal.eval,
+    List.all_eq_true]
+
+theorem paddedUnits_satisfiable_iff (records : List (List Bool × Bool)) :
+    Satisfiable (paddedUnits records) ↔
+      ∀ p ∈ records, ∀ q ∈ records, p.1 = q.1 → p.2 = q.2 := by
+  classical
+  constructor
+  · rintro ⟨σ, hσ⟩ p hp q hq hname
+    have h := (paddedUnits_eval_iff records σ).mp hσ
+    calc p.2 = σ (paddedName p.1) := (h p hp).symm
+         _ = σ (paddedName q.1) := by rw [hname]
+         _ = q.2 := h q hq
+  · intro hc
+    let σ : Assignment := fun n =>
+      if ∃ q ∈ records, paddedName q.1 = n ∧ q.2 = true then true else false
+    refine ⟨σ, (paddedUnits_eval_iff records σ).mpr ?_⟩
+    intro r hr
+    cases hb : r.2
+    · have hn : ¬ ∃ q ∈ records, paddedName q.1 = paddedName r.1 ∧
+          q.2 = true := by
+        rintro ⟨q,hq,hn,hqtrue⟩
+        have hpol := hc q hq r hr (paddedName_injective hn)
+        simp [hb,hqtrue] at hpol
+      simp [σ,hn,hb]
+    · have he : ∃ q ∈ records, paddedName q.1 = paddedName r.1 ∧
+          q.2 = true := ⟨r,hr,rfl,hb⟩
+      simp [σ,he,hb]
+
+/-- Unique satisfying values on the finite occurring support.
+There is no claim of uniqueness of total Nat → Bool assignments. -/
+theorem paddedUnits_support_unique (records : List (List Bool × Bool))
+    (σ τ : Assignment) (hσ : CNF.eval σ (paddedUnits records) = true)
+    (hτ : CNF.eval τ (paddedUnits records) = true)
+    (r : List Bool × Bool) (hr : r ∈ records) :
+    σ (paddedName r.1) = τ (paddedName r.1) :=
+  ((paddedUnits_eval_iff records σ).mp hσ r hr).trans
+    (((paddedUnits_eval_iff records τ).mp hτ r hr).symm)
+
+theorem encodePaddedUnits_length (records : List (List Bool × Bool))
+    (w : Nat) (hw : ∀ r ∈ records, r.1.length = w) :
+    (encodeCNF (paddedUnits records)).length = records.length * (2*w+8) := by
+  induction records with
+  | nil => rfl
+  | cons r rs ih =>
+    have hr := hw r (by simp)
+    have ht : ∀ q ∈ rs, q.1.length = w := fun q hq => hw q (by simp [hq])
+    change (encodeClause (paddedUnit r.1 r.2) ++
+      encodeCNF (paddedUnits rs)).length = (r::rs).length * (2*w+8)
+    rw [List.length_append, encodePaddedUnit_length, hr, ih ht, List.length_cons]
+    ring
 
 end DashiPEqualNPOwners.SparseSelector

@@ -1,3 +1,5 @@
+import PEqualNP.Defs.Search
+import Mathlib.Tactic
 import PEqualNP.Library.Machines.ComposeTime
 import PEqualNP.Library.Machines.IterMeasure
 import PEqualNP.Library.Machines.ReduceNP
@@ -51,3 +53,95 @@ theorem threePhase {α β γ δ A B C D : Type}
 #print axioms PEqualNP.Search.L003Refutation
 #print axioms PEqualNP.Search.L004Refutation
 end DashiPEqualNPOwners
+
+
+/-!
+Johl Brown / DASHI, agent-assisted. Exact encoding receiver for Huanyi Zhou,
+arXiv:2611.38525v1, Theorem 7.21 and equation (39). Original donor definitions
+PEqualNP Search.lean a4d76e17 retain contributor attribution. Zhou owns the
+selector reduction and its circuit lower bound; the padded-name weld below
+targets the original donor SAT language. Source candidate, not kernel accepted.
+-/
+namespace DashiPEqualNPOwners.SparseSelector
+open PEqualNP.Search
+
+/-- The sentinel is the most significant bit, so every fixed-width name
+(including those ending in zero in LSB-first order) is encoded losslessly. -/
+def paddedName : List Bool → Nat
+  | [] => 1
+  | b :: bs => 2 * paddedName bs + (if b then 1 else 0)
+
+theorem paddedName_pos (bs : List Bool) : 0 < paddedName bs := by
+  induction bs with
+  | nil => decide
+  | cons b bs ih =>
+    cases b <;> simp [paddedName] <;> omega
+
+theorem paddedName_bits (bs : List Bool) :
+    (paddedName bs).bits = bs ++ [true] := by
+  induction bs with
+  | nil => exact Nat.one_bits
+  | cons b bs ih =>
+    cases b
+    · simpa [paddedName, Nat.bit0_bits _ (Nat.ne_of_gt (paddedName_pos bs)), ih]
+    · simpa [paddedName, Nat.bit1_bits, ih]
+
+theorem paddedName_injective : Function.Injective paddedName := by
+  intro a b h
+  have hbits := congrArg Nat.bits h
+  rw [paddedName_bits, paddedName_bits] at hbits
+  exact List.append_right_cancel hbits
+
+def paddedUnit (bs : List Bool) (positive : Bool) : Clause :=
+  [(paddedName bs, positive)]
+
+theorem encodePaddedUnit (bs : List Bool) (positive : Bool) :
+    encodeClause (paddedUnit bs positive) =
+      [true, positive] ++
+        (bs ++ [true]).flatMap (fun d => [true,d]) ++
+        [false,true,false,false] := by
+  simp [paddedUnit, encodeClause, encodeLiteral, paddedName_bits, List.append_assoc]
+
+theorem encodePaddedUnit_length (bs : List Bool) (positive : Bool) :
+    (encodeClause (paddedUnit bs positive)).length = 2*bs.length+8 := by
+  rw [encodePaddedUnit]
+  have h (l : List Bool) :
+      (l.flatMap (fun d => [true,d])).length = 2*l.length := by
+    induction l with
+    | nil => rfl
+    | cons b l ih => simp [ih]; omega
+  simp [h]
+  omega
+
+/-- Each row corresponds to one subset of the ordered factors: omit the
+head selector or include it with signed weight. No computation of this
+exponential list is claimed to be an efficient Boolean circuit. -/
+def selectorRows {K : Type} [CommRing K] : List K → List K
+  | [] => [1]
+  | a :: as => selectorRows as ++ (selectorRows as).map (fun t => -a*t)
+
+private theorem sum_scaled {K : Type} [CommRing K] (a : K) (xs : List K) :
+    (xs.map (fun x => a*x)).sum = a*xs.sum := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih => simp [ih, mul_add]
+
+theorem selectorRows_sum {K : Type} [CommRing K] (as : List K) :
+    (selectorRows as).sum = (as.map (fun a => 1-a)).prod := by
+  induction as with
+  | nil => simp [selectorRows]
+  | cons a as ih =>
+    simp only [selectorRows, List.sum_append, sum_scaled, List.map_cons, List.prod_cons]
+    rw [ih]
+    ring
+
+/-- Equation (39) in Zhou's donor, abstracted over the matched indicators.
+It holds in characteristic two without an extra sign assumption. -/
+theorem selector_complement {K : Type} [CommRing K] (as : List K) :
+    (selectorRows (as.map (fun a => 1-a))).sum = as.prod := by
+  rw [selectorRows_sum]
+  induction as with
+  | nil => simp
+  | cons a as ih => simp [ih]
+
+end DashiPEqualNPOwners.SparseSelector

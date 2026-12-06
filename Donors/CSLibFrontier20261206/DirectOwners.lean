@@ -784,3 +784,100 @@ theorem taggedSortCheck_exact_size (h : ℕ) :
   ring
 
 end Dashi.CSLibWeld.TagSort
+
+
+/-!
+Johl Brown / DASHI, agent-assisted, 2026-12-06.
+Eight-party matching cover from classical Grassmann–Plücker, using
+the actual CSLib PartyTensor.CoveredBy.withEntry, Spectrum.le_sum_entry
+at 39bf4f39 (Anthropic, Christian Reitwiessner and upstream contributors).
+Zhou arXiv:2611.38525v1 Lemma 2.28 supplies graph subrank, not this
+specific signed matching cover. Native candidate, not kernel accepted.
+-/
+namespace Dashi.CSLibWeld.EightMatching
+open Cslib.PartyTensor
+
+def bracket {K : Type} [CommRing K] (a b : Bool) : K :=
+  (if a then 0 else 1) * (if b then 1 else 0) -
+    (if a then 1 else 0) * (if b then 0 else 1)
+
+theorem bracket_relation {K : Type} [CommRing K] (a b c d : Bool) :
+    (bracket a b : K) * bracket c d =
+      bracket a c * bracket b d - bracket a d * bracket b c := by
+  unfold bracket
+  ring
+
+def targetEntry {K : Type} [CommRing K] (z : Fin 8 → Bool) : K :=
+  bracket (z 0) (z 1) * bracket (z 4) (z 5) *
+    (bracket (z 2) (z 3) * bracket (z 6) (z 7))
+
+def crossA {K : Type} [CommRing K] (z : Fin 8 → Bool) : K :=
+  bracket (z 0) (z 4) * bracket (z 1) (z 5)
+
+def crossB {K : Type} [CommRing K] (z : Fin 8 → Bool) : K :=
+  bracket (z 0) (z 5) * bracket (z 1) (z 4)
+
+def crossC {K : Type} [CommRing K] (z : Fin 8 → Bool) : K :=
+  bracket (z 2) (z 6) * bracket (z 3) (z 7)
+
+def crossD {K : Type} [CommRing K] (z : Fin 8 → Bool) : K :=
+  bracket (z 2) (z 7) * bracket (z 3) (z 6)
+
+def signedEntries {K : Type} [CommRing K] (j : Fin 4) (z : Fin 8 → Bool) : K :=
+  ![crossA z * crossC z, -(crossA z * crossD z),
+    -(crossB z * crossC z), crossB z * crossD z] j
+
+theorem eightEntry_expansion {K : Type} [CommRing K] (z : Fin 8 → Bool) :
+    (targetEntry z : K) = ∑ j : Fin 4, signedEntries j z := by
+  unfold targetEntry
+  rw [bracket_relation (z 0) (z 1) (z 4) (z 5),
+      bracket_relation (z 2) (z 3) (z 6) (z 7)]
+  simp [Fin.sum_univ_succ, signedEntries, crossA, crossB, crossC, crossD]
+  <;> ring
+
+def targetTensor (K : Type) [CommRing K] : PartyTensor K (Fin 8) where
+  Index := fun _ => Bool
+  entry := targetEntry
+
+def signedTensor (K : Type) [CommRing K] (j : Fin 4) : PartyTensor K (Fin 8) :=
+  (targetTensor K).withEntry (signedEntries j)
+
+/-- An actual four-member cover on eight parties, not a scalar conjecture.
+Each signed array is the product of four cross-class alternating
+brackets; bracket-to-wire coordinate equivalence is a separate weld. -/
+theorem eightMatchingCover (K : Type) [CommRing K] :
+    (targetTensor K).CoveredBy (signedTensor K) := by
+  exact CoveredBy.withEntry (targetTensor K) signedEntries eightEntry_expansion
+
+theorem eightMatchingPrice {K : Type} [Field K] (P : UpperFunctional K (Fin 8)) :
+    P (targetTensor K) ≤ ∑ j : Fin 4, P (signedTensor K j) :=
+  P.le_sum _ _ (eightMatchingCover K)
+
+/-- The finite scalar consequence of the graph-subrank donor:
+K4,4 has sixteen cross wires and minimum cut four. -/
+theorem k44_scale_bound (l : ℝ) (h : 4 ≤ 48*l) : 1/12 ≤ l := by
+  linarith
+
+def k44Cut (s : Fin 8 → Bool) : ℕ :=
+  ∑ i : Fin 4, ∑ j : Fin 4,
+    if s ⟨i.val, by omega⟩ = s ⟨j.val+4, by omega⟩ then 0 else 1
+
+/-- Literal finite minimum-cut lower bound, independent of spectral subrank. -/
+theorem k44Cut_min :
+    ∀ s : Fin 8 → Bool, (∃ i, s i = true) → (∃ i, s i = false) →
+      4 ≤ k44Cut s := by decide
+
+theorem k44Cut_singleton : k44Cut (fun i => i == 0) = 4 := by decide
+
+/-- The new eight-party cover is insufficient to rule out the
+normalized ray: x^16 ≤ 4*x^12 for x≥0 with x^2≤2. -/
+theorem eightMatching_scalar_bound (x : ℝ) (hx : 0 ≤ x) (h : x^2 ≤ 2) :
+    x^16 ≤ 4*x^12 := by
+  have h4 : x^4 ≤ 4 := by
+    nlinarith [mul_nonneg (sub_nonneg.mpr h) (show 0 ≤ 2+x^2 by positivity)]
+  calc
+    x^16 = x^12*x^4 := by ring
+    _ ≤ x^12*4 := mul_le_mul_of_nonneg_left h4 (pow_nonneg hx 12)
+    _ = 4*x^12 := by ring
+
+end Dashi.CSLibWeld.EightMatching

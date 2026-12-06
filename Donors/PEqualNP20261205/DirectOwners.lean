@@ -206,4 +206,101 @@ theorem encodePaddedUnits_length (records : List (List Bool × Bool))
     rw [List.length_append, encodePaddedUnit_length, hr, ih ht, List.length_cons]
     ring
 
+
+
+/-- Nonempty fixed-width names are fresh from the two short padding
+names 0 and 1. -/
+theorem paddedName_gt_one (bs : List Bool) (h : bs ≠ []) :
+    1 < paddedName bs := by
+  cases bs with
+  | nil => exact (h rfl).elim
+  | cons b bs =>
+    have hp := paddedName_pos bs
+    cases b <;> simp [paddedName] <;> omega
+
+def rawPads (a b : Nat) : CNF :=
+  List.replicate a [(0,true)] ++ List.replicate b [(1,true)]
+
+theorem encodePadZero_length : (encodeClause [(0,true)]).length = 6 := by
+  norm_num [encodeClause, encodeLiteral, Nat.zero_bits]
+
+theorem encodePadOne_length : (encodeClause [(1,true)]).length = 8 := by
+  norm_num [encodeClause, encodeLiteral, Nat.one_bits]
+
+private theorem encode_replicate_length (c : Clause) (n : Nat) :
+    (encodeCNF (List.replicate n c)).length = n * (encodeClause c).length := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    change (encodeClause c ++ encodeCNF (List.replicate n c)).length =
+      (n+1) * (encodeClause c).length
+    rw [List.length_append, ih]
+    ring
+
+theorem encodeRawPads_length (a b : Nat) :
+    (encodeCNF (rawPads a b)).length = 6*a+8*b := by
+  have h (F G : CNF) :
+      (encodeCNF (F ++ G)).length =
+        (encodeCNF F).length + (encodeCNF G).length := by
+    simp [encodeCNF, List.flatMap_append]
+  rw [rawPads, h, encode_replicate_length, encode_replicate_length,
+    encodePadZero_length, encodePadOne_length]
+  ring
+
+/-- Every even gap of at least 12 bits is payable with fresh unit
+clauses of lengths six and eight. This arithmetic does not establish
+the circuit lower bound without the external donor theorem. -/
+theorem sixEight_padding (n : Nat) (hn : 6 ≤ n) :
+    ∃ a b : Nat, n = 3*a+4*b := by
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    by_cases h0 : n = 6
+    · exact ⟨2,0,by omega⟩
+    by_cases h1 : n = 7
+    · exact ⟨1,1,by omega⟩
+    by_cases h2 : n = 8
+    · exact ⟨0,2,by omega⟩
+    have hn9 : 9 ≤ n := by omega
+    obtain ⟨a,b,hab⟩ := ih (n-3) (by omega) (by omega)
+    exact ⟨a+1,b,by omega⟩
+
+private theorem eval_append (σ : Assignment) (F G : CNF) :
+    CNF.eval σ (F ++ G) = (CNF.eval σ F && CNF.eval σ G) := by
+  simp [CNF.eval, List.all_append]
+
+/-- Padding preserves SAT exactly: the two short names are forced
+true but do not occur among nonempty sentinel-padded names. -/
+theorem rawPads_preserve_sat (records : List (List Bool × Bool))
+    (hne : ∀ r ∈ records, r.1 ≠ []) (a b : Nat) :
+    Satisfiable (paddedUnits records ++ rawPads a b) ↔
+      Satisfiable (paddedUnits records) := by
+  constructor
+  · rintro ⟨σ,hσ⟩
+    rw [eval_append, Bool.and_eq_true] at hσ
+    exact ⟨σ,hσ.1⟩
+  · rintro ⟨σ,hσ⟩
+    let τ : Assignment := fun n => if n ≤ 1 then true else σ n
+    have hmain : CNF.eval τ (paddedUnits records) = true := by
+      apply (paddedUnits_eval_iff records τ).mpr
+      intro r hr
+      have hgt := paddedName_gt_one r.1 (hne r hr)
+      have hval := (paddedUnits_eval_iff records σ).mp hσ r hr
+      simpa [τ, not_le.mpr hgt] using hval
+    have hzero (k : Nat) : CNF.eval τ (List.replicate k [(0,true)]) = true := by
+      induction k with
+      | zero => rfl
+      | succ k ih =>
+        simpa [CNF.eval, Clause.eval, Literal.eval, τ, List.replicate_succ] using ih
+    have hone (k : Nat) : CNF.eval τ (List.replicate k [(1,true)]) = true := by
+      induction k with
+      | zero => rfl
+      | succ k ih =>
+        simpa [CNF.eval, Clause.eval, Literal.eval, τ, List.replicate_succ] using ih
+    have hpad : CNF.eval τ (rawPads a b) = true := by
+      rw [rawPads, eval_append, hzero, hone]
+      rfl
+    refine ⟨τ,?_⟩
+    rw [eval_append, hmain, hpad]
+    rfl
+
 end DashiPEqualNPOwners.SparseSelector

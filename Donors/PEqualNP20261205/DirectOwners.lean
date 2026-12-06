@@ -332,3 +332,127 @@ theorem paddedWord_pad_sat_iff (records : List (List Bool × Bool))
     ((rawPads_preserve_sat records hne a b).trans (encoded_sat_iff _).symm)
 
 end DashiPEqualNPOwners.SparseSelector
+
+
+/-!
+Johl Brown / DASHI, agent-assisted, 2026-12-06.
+Original nested merge and guarded physical selector receiver (§72).
+Classical SAT search-to-decision self-reduction; original Cook/Levin,
+PEqualNP contributors and JMD geometry retain attribution.
+This is exact finite prefix semantics, not a polynomial SAT decider or
+a proof that the host tableau compiler is a fixed physical machine.
+-/
+namespace DashiPEqualNPOwners.GuardedSelector
+
+/-- Exact Boolean expression used in the retained outer query template.
+The enable bit is independent of the chosen value. -/
+def pin (enable value actual : Bool) : Bool :=
+  !enable || ((actual && value) || (!actual && !value))
+
+theorem pin_true_iff (e b x : Bool) :
+    pin e b x = true ↔ e = false ∨ x = b := by
+  cases e <;> cases b <;> cases x <;> decide
+
+theorem disabled_pin (b x : Bool) : pin false b x = true := by
+  simp [pin]
+
+/-- Both forms represent the same guard; no unselected bit can
+constrain the actual outer tableau assignment. -/
+theorem guardedPins_iff (xs : List (Bool × Bool × Bool)) :
+    xs.all (fun r => pin r.1 r.2.1 r.2.2) = true ↔
+      ∀ r ∈ xs, r.1 = false ∨ r.2.2 = r.2.1 := by
+  simp [List.all_eq_true, pin_true_iff]
+
+def Feasible (R : List Bool → Prop) (p : List Bool) (n : Nat) : Prop :=
+  ∃ s : List Bool, s.length = n ∧ R (p ++ s)
+
+theorem feasible_zero (R : List Bool → Prop) (p : List Bool) :
+    Feasible R p 0 ↔ R p := by
+  constructor
+  · rintro ⟨s,hs,hr⟩
+    cases s with
+    | nil => simpa using hr
+    | cons b s => simp at hs
+  · intro h
+    exact ⟨[],rfl,by simpa using h⟩
+
+theorem feasible_split (R : List Bool → Prop) (p : List Bool) (n : Nat) :
+    Feasible R p (n+1) ↔
+      Feasible R (p ++ [false]) n ∨ Feasible R (p ++ [true]) n := by
+  constructor
+  · rintro ⟨s,hs,hr⟩
+    cases s with
+    | nil => simp at hs
+    | cons b s =>
+      have hlen : s.length = n := by simpa using hs
+      cases b
+      · exact Or.inl ⟨s,hlen,by simpa [List.append_assoc] using hr⟩
+      · exact Or.inr ⟨s,hlen,by simpa [List.append_assoc] using hr⟩
+  · rintro (⟨s,hs,hr⟩ | ⟨s,hs,hr⟩)
+    · exact ⟨false::s,by simp [hs],by simpa [List.append_assoc] using hr⟩
+    · exact ⟨true::s,by simp [hs],by simpa [List.append_assoc] using hr⟩
+
+/-- If a feasible prefix's zero extension is proved impossible, its
+one extension is feasible. Invalid/unknown is not such a proof. -/
+theorem choose_one (R : List Bool → Prop) (p : List Bool) (n : Nat)
+    (h : Feasible R p (n+1)) (h0 : ¬ Feasible R (p ++ [false]) n) :
+    Feasible R (p ++ [true]) n :=
+  ((feasible_split R p n).mp h).resolve_left h0
+
+/-- The actual zero-first recovery control. A missing receipt stops.
+The initial feasibility query is separate, as in the physical driver. -/
+def recover (ask : Nat → List Bool → Option Bool) :
+    Nat → List Bool → Option (List Bool)
+  | 0,p => some p
+  | n+1,p =>
+    match ask n (p ++ [false]) with
+    | none => none
+    | some b => recover ask n (p ++ [!b])
+
+theorem recover_valid (R : List Bool → Prop)
+    (ask : Nat → List Bool → Option Bool)
+    (hYes : ∀ n p, ask n p = some true → Feasible R p n)
+    (hNo : ∀ n p, ask n p = some false → ¬ Feasible R p n)
+    (n : Nat) (p : List Bool) (h : Feasible R p n)
+    (w : List Bool) (hw : recover ask n p = some w) :
+    R w ∧ ∃ s : List Bool, s.length = n ∧ w = p ++ s := by
+  induction n generalizing p with
+  | zero =>
+    simp [recover] at hw
+    subst w
+    exact ⟨(feasible_zero R p).mp h,[],rfl,by simp⟩
+  | succ n ih =>
+    cases ha : ask n (p ++ [false]) with
+    | none => simp [recover,ha] at hw
+    | some b =>
+      have hb : Feasible R (p ++ [!b]) n := by
+        cases b
+        · exact choose_one R p n h (hNo _ _ ha)
+        · exact hYes _ _ ha
+      have hh : recover ask n (p ++ [!b]) = some w := by
+        simpa [recover,ha] using hw
+      obtain ⟨hr,s,hs,he⟩ := ih _ hb hh
+      exact ⟨hr,(!b)::s,by simp [hs],by simpa [List.append_assoc] using he⟩
+
+/-- A total exact decision receiver makes every feasible recovery finish.
+This is conditional on the supplied receiver; no such polynomial
+receiver for arbitrary SAT is asserted. -/
+theorem recover_total (R : List Bool → Prop)
+    (ask : Nat → List Bool → Option Bool)
+    (hYes : ∀ n p, ask n p = some true → Feasible R p n)
+    (hNo : ∀ n p, ask n p = some false → ¬ Feasible R p n)
+    (hTotal : ∀ n p, ∃ b, ask n p = some b)
+    (n : Nat) (p : List Bool) (h : Feasible R p n) :
+    ∃ w, recover ask n p = some w := by
+  induction n generalizing p with
+  | zero => exact ⟨p,rfl⟩
+  | succ n ih =>
+    obtain ⟨b,hb⟩ := hTotal n (p ++ [false])
+    have hf : Feasible R (p ++ [!b]) n := by
+      cases b
+      · exact choose_one R p n h (hNo _ _ hb)
+      · exact hYes _ _ hb
+    obtain ⟨w,hw⟩ := ih _ hf
+    exact ⟨w,by simpa [recover,hb] using hw⟩
+
+end DashiPEqualNPOwners.GuardedSelector

@@ -711,6 +711,37 @@ theorem bracket_scalar_bound (x : ℝ) (hx : 0 ≤ x) (h : x^2 ≤ 2) :
        _ ≤ x^6*2 := hh
        _ = x^6+x^6 := by ring
 
+
+
+/-- Identify Bool × Fin 4 with the binary cube, choosing the third
+bit to realize the prescribed total parity. -/
+def parityCode (u : Bool × Fin 4) : ℕ :=
+  u.2.val + 4 * ((u.2.val % 2 + u.2.val / 2 + if u.1 then 1 else 0) % 2)
+
+def cutBit (k : Fin 6) (u : Bool × Fin 4) : ℕ :=
+  let a := k.val+1
+  let b := parityCode u
+  ((a%2)*(b%2) + ((a/2)%2)*((b/2)%2) + ((a/4)%2)*((b/4)%2)) % 2
+
+def cutDegree (k : Fin 6) (u v : Bool × Fin 4) : ℕ :=
+  if cutBit k u = cutBit k v then 0 else 1
+
+/-- Six retained characters, excluding the full parity character.
+Finite kernel-reducible candidate; not executed in this runner. -/
+theorem twoClassDegree_sixCuts :
+    ∀ u v : Bool × Fin 4,
+      twoClassDegree u v = ∑ k : Fin 6, cutDegree k u v := by decide
+
+theorem twoClassDegree_orderedSum :
+    (∑ u : Bool × Fin 4, ∑ v : Bool × Fin 4, twoClassDegree u v) = 192 := by decide
+
+/-- Any single-monomial comparison preserving the retained six cut ranks
+preserves the sum of their logarithmic exponents. It does not provide
+a common evaluation for polynomial direct sums. -/
+theorem cutSum_monotone (a b : Fin 6 → ℕ) (h : ∀ i, a i ≤ b i) :
+    (∑ i, a i) ≤ ∑ i, b i :=
+  Finset.sum_le_sum fun i _ => h i
+
 end Dashi.CSLibWeld.WirePolynomial
 
 /-!

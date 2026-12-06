@@ -1,6 +1,7 @@
 /-
 Johl Brown / DASHI: source-aligned formalization candidate, agent-assisted.
-Classical Fliess realization theorem; see Fijalkow, Lagarde and Ohlmann,
+Michel Fliess, Matrices de Hankel, J. Math. Anal. Appl., original Hankel realization (bibliographic date/volume not independently resolved);
+classical realization theorem; see also Fijalkow, Lagarde and Ohlmann,
 Tight bounds using Hankel matrix for arithmetic circuits with unique parse
 trees (2018), §2 Theorem 7 (citation also used by upstream).
 CSLib Frontier 39bf4f39bb74e497204a508c06e3d308fa292e0f,
@@ -18,6 +19,7 @@ import Mathlib.LinearAlgebra.Dimension.Finite
 import Mathlib.LinearAlgebra.Basis.Fin
 import CslibFrontier.Computability.Circuit.Arithmetic.Separation.Curvature.RealLine
 import CslibFrontier.Foundations.LinearAlgebra.Tensor.Party.Price.TwoSite
+import CslibFrontier.Foundations.Geometry.CAT0.Geodesic
 
 namespace Dashi.CSLibWeld
 
@@ -42,8 +44,7 @@ private theorem shift_column (f : Series K Ω) (a : Ω) (v : List Ω) :
     shift a (column f v : List Ω → K) = (column f (a :: v) : List Ω → K) := by
   funext u
   change f ((u ++ [a]) ++ v) = f (u ++ a :: v)
-  rw [List.append_assoc]
-  rfl
+  simp [List.append_assoc]
 
 private theorem shift_mem (f : Series K Ω) (a : Ω) :
     ∀ g ∈ columnSpace f, shift a g ∈ columnSpace f := by
@@ -147,5 +148,117 @@ Their direct sum has cut ranks (10,10,10). The proposed geometric mean
 would give 10 > 2+2+2, violating the covering inequality.
 Numeric exact cube comparison, not a claim that all spectral points fail. -/
 theorem tripod_geomean_cover_obstruction : (8+1+1 : ℕ) > 3*2 := by decide
+
+
+/-
+Péter Vrana and Jeroen Zuiddam, The asymptotic spectrum of tensors is
+connected, arXiv:2611.34664v1, posted 25 Nov 2026, Theorem 4.12
+(credits Wigderson–Zuiddam, Theorem 12.23 and Lemma 8.8).
+This theorem supplies a spectral point with simultaneous singleton
+cut-mixture wire exponents over any field. The donor theorem itself
+is not imported as an axiom here. The following conditional receiver
+specifies its exact required output, and proves the metric lift using
+CSLib's native price and geodesic definitions. See Agda roadmap §67.
+-/
+
+def unitStarDist {I : Type*} [DecidableEq I] (x y : Option I) : ℝ :=
+  if x = y then 0 else if x = none ∨ y = none then 1 else 2
+
+def spiderDist {I : Type*} [DecidableEq I] (x y : I × ℝ≥0) : ℝ :=
+  if x.1 = y.1 then |(x.2 : ℝ) - (y.2 : ℝ)| else (x.2 : ℝ) + (y.2 : ℝ)
+
+def leafWeight {I : Type*} (m : ℕ) (x : Option I) : ℝ :=
+  match x with
+  | none => 0
+  | some _ => 1 / (m : ℝ)
+
+/-- Source theorem receiver on a finite vertex set. The external
+spectral existence is an explicit argument, not a postulate. -/
+theorem unitStar_isPrice_of_wireMixture (K : Type) [Field K] (I : Type)
+    [Fintype I] [DecidableEq I] [Nonempty I]
+    (F : SpectralPoint K (Option I))
+    (hF : ∀ a b, F.wireExponent a b =
+      if a = b then 0 else leafWeight (Fintype.card I) a + leafWeight (Fintype.card I) b) :
+    IsPrice K (unitStarDist (I := I)) := by
+  have hm : (0 : ℝ) < Fintype.card I := by exact_mod_cast Fintype.card_pos
+  have h := (isPrice_wireExponent F).smul hm.le
+  convert h using 1
+  funext a b
+  rw [hF]
+  cases a <;> cases b <;> simp [unitStarDist, leafWeight, hm.ne'] <;>
+    split_ifs <;> field_simp <;> ring
+
+/-- From a unit star admitted as a price, the CAT(0) completion
+gives exact geodesic radial segments with distances to the other
+arms forced by triangle equality. This covers arbitrary finite
+placements of an unbounded spider after rescaling. -/
+theorem spider_isPrice_of_unitStar (K : Type) [Field K] (I : Type)
+    [DecidableEq I] (hstar : IsPrice K (unitStarDist (I := I))) :
+    IsPrice K (spiderDist (I := I)) := by
+  classical
+  obtain ⟨X, _, _, f, hX, hf⟩ :=
+    Cslib.Circuits.Arithmetic.Separation.Curvature.exists_completeCAT0Space_of_isPrice hstar
+  have hone (a : I) : dist (f none) (f (some a)) = 1 := by
+    rw [hf]
+    simp [unitStarDist]
+  have htwo (a b : I) (hab : a ≠ b) : dist (f (some a)) (f (some b)) = 2 := by
+    rw [hf]
+    simp [unitStarDist, hab]
+  intro n g
+  let r (i : Fin n) : ℝ := (g i).2
+  let R : ℝ := 1 + ∑ i, r i
+  have hr (i : Fin n) : 0 ≤ r i := (g i).2.property
+  have hR : 0 < R := by
+    dsimp [R]
+    linarith [Finset.sum_nonneg (s := Finset.univ) (fun i _ => hr i)]
+  have hrR (i : Fin n) : r i ≤ R := by
+    have hi := Finset.single_le_sum (f := r) (fun j _ => hr j) (Finset.mem_univ i)
+    dsimp [R]
+    linarith
+  let t (i : Fin n) := r i / R
+  have ht0 (i : Fin n) : 0 ≤ t i := div_nonneg (hr i) hR.le
+  have ht1 (i : Fin n) : t i ≤ 1 := (div_le_one hR).2 (hrR i)
+  let z (i : Fin n) := Cslib.CAT0.geod (f none) (f (some (g i).1)) (t i)
+  have hz0 (i : Fin n) : dist (f none) (z i) = t i := by
+    dsimp [z]
+    rw [Cslib.CAT0.dist_geod_left _ _ (ht0 i) (ht1 i), hone, mul_one]
+  have hz1 (i : Fin n) : dist (z i) (f (some (g i).1)) = 1 - t i := by
+    dsimp [z]
+    rw [Cslib.CAT0.dist_geod_right _ _ (ht0 i) (ht1 i), hone, mul_one]
+  have hscale (i : Fin n) : R * t i = r i := by
+    dsimp [t]
+    field_simp
+  have hsame (i j : Fin n) (hij : (g i).1 = (g j).1) :
+      dist (z i) (z j) = |t i - t j| := by
+    rcases le_total (t i) (t j) with ht | ht
+    · change dist (Cslib.CAT0.geod (f none) (f (some (g i).1)) (t i))
+        (Cslib.CAT0.geod (f none) (f (some (g j).1)) (t j)) = _
+      rw [hij, Cslib.CAT0.dist_geod_geod_self _ _ (ht0 j) (ht1 j) (ht0 i) ht,
+        hone, mul_one, abs_of_nonpos (sub_nonpos.mpr ht)]
+      ring
+    · change dist (Cslib.CAT0.geod (f none) (f (some (g i).1)) (t i))
+        (Cslib.CAT0.geod (f none) (f (some (g j).1)) (t j)) = _
+      rw [hij, dist_comm (Cslib.CAT0.geod _ _ (t i)),
+        Cslib.CAT0.dist_geod_geod_self _ _ (ht0 i) (ht1 i) (ht0 j) ht,
+        hone, mul_one, abs_of_nonneg (sub_nonneg.mpr ht)]
+  have hdiff (i j : Fin n) (hij : (g i).1 ≠ (g j).1) :
+      dist (z i) (z j) = t i + t j := by
+    have hu := dist_triangle (z i) (f none) (z j)
+    rw [dist_comm (z i) (f none), hz0, hz0] at hu
+    have h1 := dist_triangle (f (some (g i).1)) (z i) (f (some (g j).1))
+    rw [htwo _ _ hij, dist_comm (f (some (g i).1)) (z i), hz1] at h1
+    have h2 := dist_triangle (z i) (z j) (f (some (g j).1))
+    rw [hz1] at h2
+    linarith
+  have heq : (fun i j => spiderDist (g i) (g j)) =
+      (fun i j => R * dist (z i) (z j)) := by
+    funext i j
+    by_cases hij : (g i).1 = (g j).1
+    · rw [spiderDist, if_pos hij, hsame i j hij, ← abs_of_nonneg hR.le, ← abs_mul]
+      rw [abs_of_nonneg hR.le] -- normalized by explicit distributivity below
+    · rw [spiderDist, if_neg hij, hdiff i j hij, mul_add, hscale, hscale]
+      rfl
+  rw [heq]
+  exact (hX.smul hR.le).mem z
 
 end Dashi.CSLibWeld.Price

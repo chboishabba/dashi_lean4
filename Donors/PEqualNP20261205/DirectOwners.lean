@@ -1,4 +1,5 @@
 import PEqualNP.Defs.Search
+import PEqualNP.Library.SearchHelpers.Encoding
 import Mathlib.Tactic
 import PEqualNP.Library.Machines.ComposeTime
 import PEqualNP.Library.Machines.IterMeasure
@@ -302,5 +303,32 @@ theorem rawPads_preserve_sat (records : List (List Bool × Bool))
     refine ⟨τ,?_⟩
     rw [eval_append, hmain, hpad]
     rfl
+
+
+
+/-- Reuse the actual PEqualNP library's unique decoding theorem,
+rather than postulating that malformed or unsatisfiable encodings
+cannot have another satisfiable parse. -/
+theorem encoded_sat_iff (F : CNF) :
+    encodeCNF F ∈ SAT ↔ Satisfiable F := by
+  change (∃ G : CNF, encodeCNF G = encodeCNF F ∧ Satisfiable G) ↔ _
+  constructor
+  · rintro ⟨G,hG,hs⟩
+    have he := PEqualNP.Library.SearchHelpers.encodeCNF_injective hG
+    exact he ▸ hs
+  · intro hs
+    exact ⟨F,rfl,hs⟩
+
+theorem paddedWord_sat_iff (records : List (List Bool × Bool)) :
+    encodeCNF (paddedUnits records) ∈ SAT ↔
+      ∀ p ∈ records, ∀ q ∈ records, p.1 = q.1 → p.2 = q.2 :=
+  (encoded_sat_iff _).trans (paddedUnits_satisfiable_iff records)
+
+theorem paddedWord_pad_sat_iff (records : List (List Bool × Bool))
+    (hne : ∀ r ∈ records, r.1 ≠ []) (a b : Nat) :
+    encodeCNF (paddedUnits records ++ rawPads a b) ∈ SAT ↔
+      encodeCNF (paddedUnits records) ∈ SAT :=
+  (encoded_sat_iff _).trans
+    ((rawPads_preserve_sat records hne a b).trans (encoded_sat_iff _).symm)
 
 end DashiPEqualNPOwners.SparseSelector

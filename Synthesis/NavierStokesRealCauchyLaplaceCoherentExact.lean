@@ -118,5 +118,33 @@ theorem centeredTrace_coherent_zero (a : ℝ) (r : I → ℝ)
     (h : H m t=0) : centeredTrace a r m t ≤ 0 := by
   simpa [h] using centeredTrace_signed_upper a r m hr t
 
+
+/-- Equal-rate fibre sums are sufficient for the actual heat fold.
+Two entries can be merged without discarding their signed coherence. -/
+theorem equal_rate_heat_merge (r s a b : ℝ) :
+    Real.exp (-r*s)*a + Real.exp (-r*s)*b =
+      Real.exp (-r*s)*(a+b) := by ring
+
+/-- The integrated signed nonlinear consumer can be read from the
+difference of two endpoint traces and the integrated coherent square.
+No pointwise nonlinear forcing bound is used here. -/
+theorem integrated_trace_residual_bound
+    (F G QT Q0 PT P0 H J eT e0 eH : ℝ)
+    (hF : 4*F=QT-Q0+2*H) (hG : 4*G=PT-P0+2*J)
+    (ht : |QT-PT| ≤ eT) (h0 : |Q0-P0| ≤ e0)
+    (hh : |H-J| ≤ eH) :
+    4*|F-G| ≤ eT+e0+2*eH := by
+  have he : 4*(F-G) = (QT-PT)-(Q0-P0)+2*(H-J) := by linarith
+  have h := abs_add_le ((QT-PT)-(Q0-P0)) (2*(H-J))
+  rw [← he, abs_mul, abs_mul] at h
+  have hs := abs_sub_le (QT-PT) 0 (Q0-P0)
+  have hs' : |(QT-PT)-(Q0-P0)| ≤ |QT-PT|+|Q0-P0| := by
+    simpa [abs_sub_comm] using hs
+  norm_num at h
+  linarith [hs']
+
+#print axioms equal_rate_heat_merge
+#print axioms integrated_trace_residual_bound
+
 end
 end DASHI.NavierStokes.RealCauchyTrace

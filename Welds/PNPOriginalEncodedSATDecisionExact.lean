@@ -85,3 +85,72 @@ theorem decideEncodedCNF_none_iff (n : Nat) (bits : List Bool) :
         exact (h ⟨φ, decodeCNF_sound n bits φ hd⟩).elim
 
 end PNPOriginalCNFSyntax
+
+
+/-! CSLib Frontier eb60e0d5, Matthew Doty / Samuel Schlesinger:
+ClauseCode.lean and DPLL/Program.lean use zero-based variable indices,
+low-bit polarity and length-prefixed clauses. This is the literal
+source-side encoding, not a claim that CSLib's word RAM is our tape. -/
+namespace PNPOriginalCNFSyntax
+
+def cslibLiteralWord {n : Nat} (l : Literal n) : Nat :=
+  2 * l.index.val + l.positive.toNat
+
+def cslibClauseWords {n : Nat} (c : Clause n) : List Nat :=
+  c.length :: c.map cslibLiteralWord
+
+def cslibCNFWords {n : Nat} (F : CNF n) : List Nat :=
+  n :: F.flatMap cslibClauseWords
+
+def originalBitsToCSLibWords (n : Nat) (bits : List Bool) : Option (List Nat) :=
+  (decodeCNF n bits).map cslibCNFWords
+
+theorem originalBitsToCSLibWords_exact {n : Nat} (F : CNF n) :
+    originalBitsToCSLibWords n (encodeCNF F) = some (cslibCNFWords F) := by
+  simp [originalBitsToCSLibWords, decodeCNF_encode]
+
+theorem cslibLiteralWord_index {n : Nat} (l : Literal n) :
+    cslibLiteralWord l / 2 = l.index.val := by
+  unfold cslibLiteralWord
+  cases h : l.positive <;> simp [h] <;> omega
+
+theorem cslibLiteralWord_sign {n : Nat} (l : Literal n) :
+    cslibLiteralWord l % 2 = l.positive.toNat := by
+  unfold cslibLiteralWord
+  cases h : l.positive <;> simp [h] <;> omega
+
+theorem cslibClauseWords_length {n : Nat} (c : Clause n) :
+    (cslibClauseWords c).length = c.length + 1 := by
+  simp [cslibClauseWords]
+
+theorem cslibCNFWords_length {n : Nat} (F : CNF n) :
+    (cslibCNFWords F).length = 1 + (F.map (fun c => c.length + 1)).sum := by
+  unfold cslibCNFWords
+  simp only [List.length_cons]
+  have h : (F.flatMap cslibClauseWords).length =
+      (F.map (fun c => c.length + 1)).sum := by
+    induction F with
+    | nil => rfl
+    | cons c cs ih =>
+      simp [List.flatMap_cons, cslibClauseWords_length, ih]
+  omega
+
+-- A positive model must satisfy the original literal verifier.
+-- No raw negative output is promoted to a refutation.
+def receiveCSLibWitness {n : Nat} (F : CNF n) (x : Fin n → Bool) : Option (Fin n → Bool) :=
+  if evalCNF F x then some x else none
+
+theorem receiveCSLibWitness_sound {n : Nat} (F : CNF n) (x y : Fin n → Bool)
+    (h : receiveCSLibWitness F x = some y) : evalCNF F y = true := by
+  unfold receiveCSLibWitness at h
+  split at h
+  · rename_i hx
+    have e := Option.some.inj h
+    subst y
+    simpa using hx
+  · simp at h
+
+#print axioms originalBitsToCSLibWords_exact
+#print axioms cslibCNFWords_length
+#print axioms receiveCSLibWitness_sound
+end PNPOriginalCNFSyntax

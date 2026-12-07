@@ -1403,3 +1403,37 @@ theorem hull_does_not_preserve_domain :
 #print axioms reopen_observe
 #print axioms exact_demand
 end PNPObservedAffine
+
+
+namespace PNPObservedAffine
+theorem edge_signed_iff (x y : ZMod 3) :
+    (∃ s : ZMod 3, s ≠ 0 ∧ x-y=s) ↔ x≠y := by
+  constructor
+  · rintro ⟨s,hs,h⟩ he
+    apply hs
+    rw [← h,he,sub_self]
+  · intro h
+    exact ⟨x-y,sub_ne_zero.mpr h,rfl⟩
+
+theorem graph_colour_iff_signed {V : Type*} (E : V → V → Prop) :
+    (∃ c : V → ZMod 3, ∀ u v, E u v → c u ≠ c v) ↔
+    ∃ a b : V → ZMod 3,
+      (∀ v, a v ≠ 0 ∧ b v ≠ 0) ∧
+      (∀ u v, E u v → ∃ s : ZMod 3, s ≠ 0 ∧
+        (a u+b u)-(a v+b v)=s) := by
+  classical
+  constructor
+  · rintro ⟨c,hc⟩
+    have sections : ∀ v, ∃ a b : ZMod 3,
+        a ≠ 0 ∧ b ≠ 0 ∧ a+b=c v :=
+      fun v => PNPProjectiveColumnWitness.pair_section (c v)
+    choose a b h using sections
+    refine ⟨a,b,fun v => ⟨(h v).1,(h v).2.1⟩,?_⟩
+    intro u v he
+    apply (edge_signed_iff _ _).2
+    rw [(h u).2.2,(h v).2.2]
+    exact hc u v he
+  · rintro ⟨a,b,_,h⟩
+    exact ⟨fun v => a v+b v,fun u v he => (edge_signed_iff _ _).1 (h u v he)⟩
+#print axioms graph_colour_iff_signed
+end PNPObservedAffine

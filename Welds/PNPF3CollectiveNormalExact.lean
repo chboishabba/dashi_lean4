@@ -1437,3 +1437,59 @@ theorem graph_colour_iff_signed {V : Type*} (E : V → V → Prop) :
     exact ⟨fun v => a v+b v,fun u v he => (edge_signed_iff _ _).1 (h u v he)⟩
 #print axioms graph_colour_iff_signed
 end PNPObservedAffine
+
+
+/-! §110. Exact two-terminal colour orbits and constructive relabelling. -/
+namespace PNPColourBoundaryOrbit
+
+abbrev C := ZMod 3
+
+theorem affine_injective (a b : C) (ha : a ≠ 0) :
+    Function.Injective (fun x : C => a*x+b) := by
+  intro x y h
+  have e : a*x=a*y := add_right_cancel h
+  exact mul_left_cancel₀ ha e
+
+theorem affine_preserves_edges {V : Type*} (E : V → V → Prop)
+    (c : V → C) (h : ∀ u v, E u v → c u ≠ c v)
+    (a b : C) (ha : a ≠ 0) :
+    ∀ u v, E u v → a*c u+b ≠ a*c v+b := by
+  intro u v he eq
+  exact h u v he (affine_injective a b ha eq)
+
+theorem classify (R : C → C → Prop)
+    (inv : ∀ a b u v : C, a ≠ 0 →
+      (R (a*u+b) (a*v+b) ↔ R u v))
+    (x y : C) :
+    R x y ↔ (x=y ∧ R 0 0) ∨ (x≠y ∧ R 0 1) := by
+  by_cases h : x=y
+  · subst y
+    have e := inv 1 x 0 0 (by decide)
+    simpa using e
+  · have nz : y-x ≠ 0 := sub_ne_zero.mpr (Ne.symm h)
+    have e := inv (y-x) x 0 1 nz
+    have hx : (y-x)*0+x=x := by ring
+    have hy : (y-x)*1+x=y := by ring
+    rw [hx,hy] at e
+    simpa [h] using e
+
+-- Independent interiors glue by conjunction on the actual shared
+-- boundary, not by separate existence of local colourings.
+theorem join {A B D : Type*} (R : D → A → Prop) (S : D → B → Prop) (d : D) :
+    (∃ a b, R d a ∧ S d b) ↔ (∃ a, R d a) ∧ (∃ b, S d b) := by
+  constructor
+  · rintro ⟨a,b,ha,hb⟩
+    exact ⟨⟨a,ha⟩,⟨b,hb⟩⟩
+  · rintro ⟨⟨a,ha⟩,⟨b,hb⟩⟩
+    exact ⟨a,b,ha,hb⟩
+
+-- The local diamond reduction uses the actual three-colour palette.
+theorem diamond (u v a b : C)
+    (hab : a ≠ b) (hua : u ≠ a) (hub : u ≠ b)
+    (hva : v ≠ a) (hvb : v ≠ b) : u=v := by
+  fin_cases u <;> fin_cases v <;> fin_cases a <;> fin_cases b <;>
+    simp_all
+
+#print axioms classify
+#print axioms diamond
+end PNPColourBoundaryOrbit

@@ -1,3 +1,4 @@
+import Mathlib.Analysis.Analytic.Uniqueness
 import Synthesis.Donors.FermatTriangle
 import Synthesis.MillenniumBSDCMCongruentOneRankReductionExact
 import Synthesis.MillenniumBSDCMActualCentralMellinPositiveExact
@@ -174,5 +175,32 @@ theorem cmLiteralMathlibSelectedWeakBSD_rank_zero :
 
 #print axioms cmLiteralMathlibPoint_two_nsmul_zero
 #print axioms cmLiteralMathlibSelectedWeakBSD_rank_zero
+
+
+/-- Uniqueness on the actual initial half-plane rules out arbitrary
+choices of continuation in the selected analytic rank statement. -/
+theorem cmLiteralMathlibContinuation_unique (f : ℂ → ℂ)
+    (hf : Differentiable ℂ f)
+    (ha : ∀ s : ℂ, (5 : ℝ)/2 < s.re → f s = cmWeierstrass.LSeries s) :
+    f = cmOriginalUncompletedLContinuation := by
+  have hfn : AnalyticOnNhd ℂ f Set.univ :=
+    fun s _ => hf.analyticAt s
+  have hgn : AnalyticOnNhd ℂ cmOriginalUncompletedLContinuation Set.univ :=
+    fun s _ => cmOriginalUncompletedLContinuation_entire.analyticAt s
+  have hh : {s : ℂ | (5 : ℝ)/2 < s.re} ∈ 𝓝 (3 : ℂ) :=
+    (isOpen_lt continuous_const Complex.continuous_re).mem_nhds (by norm_num)
+  apply hfn.eq_of_eventuallyEq hgn (z₀ := (3 : ℂ))
+  filter_upwards [hh] with s hs
+  exact (ha s hs).trans (cmOriginalUncompletedLContinuation_agrees_mathlib s hs).symm
+
+theorem cmLiteralMathlibAnyEntireContinuation_order_zero (f : ℂ → ℂ)
+    (hf : Differentiable ℂ f)
+    (ha : ∀ s : ℂ, (5 : ℝ)/2 < s.re → f s = cmWeierstrass.LSeries s) :
+    analyticOrderAt f (1 : ℂ) = 0 := by
+  rw [cmLiteralMathlibContinuation_unique f hf ha]
+  exact cmOriginalUncompletedLContinuation_order_zero
+
+#print axioms cmLiteralMathlibContinuation_unique
+#print axioms cmLiteralMathlibAnyEntireContinuation_order_zero
 
 end Synthesis.Millennium.BSD

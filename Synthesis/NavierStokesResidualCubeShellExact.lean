@@ -232,4 +232,30 @@ theorem low_output_derivative_rewrite (pu qu ku : ℂ)
 #print axioms high_high_kinetic_product
 #print axioms low_output_derivative_rewrite
 
+
+/-- Quadratic homological equation for an actual heat-rate input pair.
+At a resonant output the original nonzero coefficient cannot be removed
+by any quadratic coordinate correction. -/
+theorem heat_quadratic_resonance_obstruction (rp rq rk b c : ℝ)
+    (hr : rp+rq=rk) (hb : b ≠ 0) :
+    b+(rk-rp-rq)*c ≠ 0 := by
+  have hz : rk-rp-rq=0 := by linarith
+  simpa [hz] using hb
+
+theorem heat_quadratic_nonresonant_correction (rp rq rk b : ℝ)
+    (h : rp+rq-rk ≠ 0) :
+    b+(rk-rp-rq)*(b/(rp+rq-rk))=0 := by
+  field_simp [h] <;> ring
+
+/-- The literal heat-rate gap equals minus twice the input cross
+gradient. This is R681's existing physical rate geometry used on the
+homological equation, not a new arbitrary rate model. -/
+theorem heat_rate_gap (ν pp qq pq kk : ℝ)
+    (hk : kk=pp+qq+2*pq) :
+    ν*pp+ν*qq-ν*kk = -2*ν*pq := by rw [hk]; ring
+
+#print axioms heat_quadratic_resonance_obstruction
+#print axioms heat_quadratic_nonresonant_correction
+#print axioms heat_rate_gap
+
 end DASHI.NavierStokes.ResidualCube

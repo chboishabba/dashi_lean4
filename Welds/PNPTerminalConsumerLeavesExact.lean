@@ -7417,21 +7417,21 @@ theorem localPortProjection_width {n : Nat} (scope : List (Fin n))
 
 noncomputable def reopenPortComponents {n : Nat} {I : Type}
     (owner : Fin n → Option I) (x : Assignment n)
-    (local : I → Assignment n) : Assignment n :=
+    (witnesses : I → Assignment n) : Assignment n :=
   fun v => match owner v with
     | none => x v
-    | some j => local j v
+    | some j => witnesses j v
 
 theorem reopenPortComponents_exact {n : Nat} {I : Type}
     (F P : CNF n) (G : I → CNF n) (scope : I → List (Fin n))
-    (owner : Fin n → Option I) (x : Assignment n) (local : I → Assignment n)
+    (owner : Fin n → Option I) (x : Assignment n) (witnesses : I → Assignment n)
     (pure : ∀ c∈P, ∀ l∈c, owner l.1=none)
     (confined : ∀ j c, c∈G j → ∀ l∈c,
       owner l.1=some j ∨ (owner l.1=none ∧ l.1∈scope j))
     (cover : ∀ c∈F, c∈P ∨ ∃ j, c∈G j)
-    (hp : Sat P x) (hl : ∀ j, Sat (G j) (local j))
-    (agree : ∀ j, portPattern (scope j) (local j)=portPattern (scope j) x) :
-    Sat F (reopenPortComponents owner x local) := by
+    (hp : Sat P x) (hl : ∀ j, Sat (G j) (witnesses j))
+    (agree : ∀ j, portPattern (scope j) (witnesses j)=portPattern (scope j) x) :
+    Sat F (reopenPortComponents owner x witnesses) := by
   intro c hc
   rcases cover c hc with h | ⟨j,hj⟩
   · obtain ⟨l,hm,he⟩ := hp c h
@@ -7441,14 +7441,14 @@ theorem reopenPortComponents_exact {n : Nat} {I : Type}
     · exact ⟨l,hm,by simp [reopenPortComponents,own,he]⟩
     · obtain ⟨i,hi⟩ := List.mem_iff_get.mp hs
       have eq := congrFun (agree j) i
-      change local j ((scope j).get i)=x ((scope j).get i) at eq
+      change witnesses j ((scope j).get i)=x ((scope j).get i) at eq
       rw [hi] at eq
       exact ⟨l,hm,by simp [reopenPortComponents,p,← eq,he]⟩
 
--- One global original port assignment admitted by all local projected
--- CNFs suffices; no search through the Cartesian product of local
+-- One global original port assignment admitted by all witnesses projected
+-- CNFs suffices; no search through the Cartesian product of witnesses
 -- witness tables. Choice here is the proof of existence: the JS
--- producer actually stores each SCC witness during local enumeration.
+-- producer actually stores each SCC witness during witnesses enumeration.
 theorem componentPortProjection_recovery {n : Nat} {I : Type}
     (F P : CNF n) (G : I → CNF n) (scope : I → List (Fin n))
     (bad : (j : I) → List (Fin (scope j).length → Bool))
@@ -7465,10 +7465,103 @@ theorem componentPortProjection_recovery {n : Nat} {I : Type}
   have choices : ∀ j, ∃ y : Assignment n,
       Sat (G j) y ∧ portPattern (scope j) y=portPattern (scope j) x :=
     fun j => (localPortProjection_exact (G j) (scope j) (bad j) (exactBad j) x).1 (proj j)
-  choose local hSat hAgree using choices
-  exact ⟨reopenPortComponents owner x local,
-    reopenPortComponents_exact F P G scope owner x local pure confined cover hp hSat hAgree⟩
+  choose witnesses hSat hAgree using choices
+  exact ⟨reopenPortComponents owner x witnesses,
+    reopenPortComponents_exact F P G scope owner x witnesses pure confined cover hp hSat hAgree⟩
 
 #print axioms localPortProjection_exact
 #print axioms componentPortProjection_recovery
+end PNPTerminalConsumerLeaves
+
+
+/-! §92: extract ordered events from the original trace, not a
+postulated schedule. Region identities are the set of selected cuts
+strictly below the physical head. Equal region means no selected
+boundary was crossed during a residence. -/
+namespace PNPTerminalConsumerLeaves
+namespace MCSP
+
+def physicalRegion (cuts : Finset Int) (head : Int) : Finset Int :=
+  cuts.filter (fun b => b<head)
+
+noncomputable def selectedEventTimes {n : Nat} (M : Machine) (X : Table n)
+    (cuts : Finset Int) (T : Nat) : List Nat := by
+  classical
+  exact (List.range T).filter (fun t =>
+    decide (∃ b∈cuts, actualCrosses M X b t))
+
+theorem selectedEventTimes_mem {n : Nat} (M : Machine) (X : Table n)
+    (cuts : Finset Int) (T t : Nat) :
+    t∈selectedEventTimes M X cuts T ↔
+      t<T ∧ ∃ b∈cuts, actualCrosses M X b t := by
+  classical
+  simp [selectedEventTimes]
+
+theorem physicalRegion_noCross {n : Nat} (M : Machine) (X : Table n)
+    (cuts : Finset Int) (t : Nat)
+    (no : ∀ b∈cuts, ¬actualCrosses M X b t) :
+    physicalRegion cuts (traceAt M X t).head =
+      physicalRegion cuts (traceAt M X (t+1)).head := by
+  ext b
+  simp only [physicalRegion,Finset.mem_filter]
+  by_cases hb : b∈cuts
+  · have h := no b hb
+    unfold actualCrosses at h
+    constructor <;> rintro ⟨_,h'⟩ <;> refine ⟨hb,?_⟩ <;> omega
+  · simp [hb]
+
+theorem physicalRegion_residence {n : Nat} (M : Machine) (X : Table n)
+    (cuts : Finset Int) (T a t : Nat) (ordered : a≤t) (cap : t≤T)
+    (none : ∀ v, a≤v → v<t → v∉selectedEventTimes M X cuts T) :
+    physicalRegion cuts (traceAt M X a).head =
+      physicalRegion cuts (traceAt M X t).head := by
+  induction t with
+  | zero =>
+    have eq : a=0 := by omega
+    subst a
+    rfl
+  | succ t ih =>
+    by_cases eq : a=t+1
+    · subst a; rfl
+    have h : a≤t := by omega
+    have earlier := ih h (by omega) (fun v hv ht => none v hv (by omega))
+    have step := physicalRegion_noCross M X cuts t (fun b hb cross =>
+      none t h (by omega) ((selectedEventTimes_mem M X cuts T t).2
+        ⟨by omega,b,hb,cross⟩))
+    exact earlier.trans step
+
+-- Chronological sparse guarded history; times retained separately
+-- as witnesses of execution, NOT included in the comparison key.
+noncomputable def selectedArrivalHistory {n : Nat} (M : Machine) (X : Table n)
+    (cuts : Finset Int) (T : Nat) :
+    List (Finset Int × CrossingPayload M × Fin 3) :=
+  (selectedEventTimes M X cuts T).map (fun t =>
+    let z := traceAt M X (t+1)
+    (physicalRegion cuts z.head,(z.state,z.head,z.cursor),inputAt X z.cursor))
+
+theorem selectedArrivalHistory_length {n : Nat} (M : Machine) (X : Table n)
+    (cuts : Finset Int) (T : Nat) :
+    (selectedArrivalHistory M X cuts T).length≤T := by
+  classical
+  unfold selectedArrivalHistory selectedEventTimes
+  rw [List.length_map]
+  calc
+    _ ≤ (List.range T).length := List.length_filter_le _ _
+    _ = T := List.length_range
+
+-- Actual selected events each have a unique charged physical cut.
+theorem selectedEvent_uniqueCut {n : Nat} (M : Machine) (X : Table n)
+    (cuts : Finset Int) (T t : Nat)
+    (mem : t∈selectedEventTimes M X cuts T) :
+    ∃! b : Int, b∈cuts ∧ actualCrosses M X b t := by
+  obtain ⟨_,b,hb,cross⟩ := (selectedEventTimes_mem M X cuts T t).1 mem
+  refine ⟨b,⟨hb,cross⟩,?_⟩
+  intro k hk
+  have x := (actualCrosses_event M X b t).1 cross
+  have y := (actualCrosses_event M X k t).1 hk.2
+  exact Option.some.inj (y.symm.trans x)
+
+#print axioms physicalRegion_residence
+#print axioms selectedEvent_uniqueCut
+end MCSP
 end PNPTerminalConsumerLeaves

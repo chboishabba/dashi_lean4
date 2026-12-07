@@ -1321,3 +1321,83 @@ theorem frustrated_cycle :
 #print axioms cycle_cut
 #print axioms frustrated_cycle
 end PNPDyadicContribution
+
+
+/-! §109. Constructive arbitrary-depth triangular observation sections.
+The unused free coordinates may be fixed before this chart is formed.
+Original nonlinear membership is checked on the observed coordinates. -/
+namespace PNPObservedAffine
+
+def Word : Nat → Type
+  | 0 => Unit
+  | n+1 => ZMod 3 × Word n
+
+inductive Chart : Nat → Type
+  | end : Chart 0
+  | pivot {n : Nat} : (Word n → ZMod 3) → Chart n → Chart (n+1)
+
+def observe : {n : Nat} → Chart n → Word n → Word n
+  | _, .end, _ => ()
+  | _, .pivot f c, (x,xs) => (x+f xs,observe c xs)
+
+def reopen : {n : Nat} → Chart n → Word n → Word n
+  | _, .end, _ => ()
+  | _, .pivot f c, (q,qs) =>
+      let xs := reopen c qs
+      (q-f xs,xs)
+
+theorem observe_reopen {n : Nat} (c : Chart n) (q : Word n) :
+    observe c (reopen c q) = q := by
+  induction c with
+  | end => cases q; rfl
+  | pivot f c ih =>
+    rcases q with ⟨a,qs⟩
+    change (a - f (reopen c qs) + f (reopen c qs),
+      observe c (reopen c qs)) = (a,qs)
+    rw [sub_add_cancel,ih]
+
+theorem reopen_observe {n : Nat} (c : Chart n) (x : Word n) :
+    reopen c (observe c x) = x := by
+  induction c with
+  | end => cases x; rfl
+  | pivot f c ih =>
+    rcases x with ⟨a,xs⟩
+    change (a + f xs - f (reopen c (observe c xs)),
+      reopen c (observe c xs)) = (a,xs)
+    rw [ih,add_sub_cancel_right]
+
+theorem exact_demand {n : Nat} (c : Chart n) (P : Word n → Prop) :
+    (∃ x, P (observe c x)) ↔ ∃ q, P q := by
+  constructor
+  · rintro ⟨x,h⟩
+    exact ⟨observe c x,h⟩
+  · rintro ⟨q,h⟩
+    exact ⟨reopen c q,by rw [observe_reopen]; exact h⟩
+
+theorem affine_cycle_fixed (a b x : ZMod 3) :
+    a*x+b=x ↔ (1-a)*x=b := by
+  constructor
+  · intro h
+    calc
+      (1-a)*x = x-a*x := by ring
+      _ = b := by rw [← h]; ring
+  · intro h
+    calc
+      a*x+b = a*x+(1-a)*x := by rw [h]
+      _ = x := by ring
+
+theorem signed_difference (t v : ZMod 3) :
+    (t-v)-(t+v)=v := by
+  fin_cases t <;> fin_cases v <;> decide
+
+theorem hull_does_not_preserve_domain :
+    (∃ x : ZMod 3, x=0) ∧ ¬ (∃ x : ZMod 3, x=0 ∧ x≠0) := by
+  constructor
+  · exact ⟨0,rfl⟩
+  · rintro ⟨x,h,hn⟩
+    exact hn h
+
+#print axioms observe_reopen
+#print axioms reopen_observe
+#print axioms exact_demand
+end PNPObservedAffine

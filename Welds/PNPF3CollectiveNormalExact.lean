@@ -639,3 +639,19 @@ theorem same_neighbour_recolour {V : Type} (adj : V → V → Prop)
 #print axioms crown_width_bound
 #print axioms same_neighbour_recolour
 end PNPCollectiveWidth
+
+
+namespace PNPCollectiveWidth
+
+-- Exact finite-dimensional collective boundary. The union span is
+-- the join of the two factor spaces; there is no graph-only analogy.
+theorem collective_rank_identity {n : Nat}
+    (U V : Submodule (ZMod 3) (Fin n → ZMod 3)) :
+    Module.finrank (ZMod 3) ↥(U ⊓ V) +
+      Module.finrank (ZMod 3) ↥(U ⊔ V) =
+    Module.finrank (ZMod 3) ↥U + Module.finrank (ZMod 3) ↥V := by
+  rw [Nat.add_comm (Module.finrank (ZMod 3) ↥(U ⊓ V))]
+  exact Submodule.finrank_sup_add_finrank_inf_eq U V
+
+#print axioms collective_rank_identity
+end PNPCollectiveWidth

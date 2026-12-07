@@ -5378,3 +5378,87 @@ theorem tripleMinimal_choice (z : TripleMask k) (h : tripleMinimal z) :
 #print axioms tripleMinimal_choice
 end TripleFrontier
 end PNPTerminalConsumerLeaves
+
+
+/-! §82: sufficient productive consumer and charged geometric schedule.
+Reuse original Sat and productiveMove, not a surrogate full predicate.
+Classical exponential restart/portfolio scheduling; Johl Brown / DASHI
+agent-assisted integration. Logical reservation bound, not native clock. -/
+namespace PNPTerminalConsumerLeaves
+open PNPFixedSourceGain
+section SufficientQuery
+variable {n : Nat}
+
+def retainedAt (F : CNF n) (x : Assignment n) : CNF n :=
+  F.filter (fun c => evalClause x c)
+
+def repairAt (F : CNF n) (x : Assignment n) : List (Literal n) :=
+  (F.filter (fun c => !evalClause x c)).flatten
+
+theorem productiveSufficient_exact (F : CNF n) (x y : Assignment n) :
+    Sat (retainedAt F x ++ [repairAt F x]) y ↔ productiveMove F x y := by
+  constructor
+  · intro h
+    constructor
+    · intro c hc hx
+      have hm : c∈retainedAt F x := by simp [retainedAt,hc,hx]
+      exact evalClause_witness.mpr (h c (List.mem_append_left _ hm))
+    · have hm : repairAt F x∈retainedAt F x ++ [repairAt F x] := by simp
+      obtain ⟨l,hl,hy⟩ := h _ hm
+      obtain ⟨c,hc,hlc⟩ := List.mem_flatten.mp hl
+      have hc' := List.mem_filter.mp hc
+      refine ⟨c,hc'.1,?_,evalClause_witness.mpr ⟨l,hlc,hy⟩⟩
+      simpa using hc'.2
+  · rintro ⟨keep,c,hc,hx,hy⟩ d hd
+    rcases List.mem_append.mp hd with hkeep | hrepair
+    · have h' := List.mem_filter.mp hkeep
+      exact evalClause_witness.mp (keep d h'.1 h'.2)
+    · have eq : d=repairAt F x := by simpa using hrepair
+      subst d
+      obtain ⟨l,hl,hly⟩ := evalClause_witness.mp hy
+      refine ⟨l,List.mem_flatten.mpr ⟨c,?_,hl⟩,hly⟩
+      simp [repairAt,hc,hx]
+
+-- Includes one scheduling charge and the full reserved quantum for
+-- each of three arms. All failed attempts are included.
+def adaptiveQuantum (r : Nat) : Nat := 64 * 2^r
+
+def adaptiveReservation : Nat → Nat
+  | 0 => 3*(adaptiveQuantum 0+1)
+  | r+1 => adaptiveReservation r + 3*(adaptiveQuantum (r+1)+1)
+
+theorem adaptiveQuantum_pos (r : Nat) : 64 ≤ adaptiveQuantum r := by
+  induction r with
+  | zero => decide
+  | succ r ih =>
+    simp only [adaptiveQuantum,pow_succ] at *
+    omega
+
+theorem adaptiveQuantum_double (r : Nat) :
+    adaptiveQuantum (r+1)=2*adaptiveQuantum r := by
+  simp [adaptiveQuantum,pow_succ,Nat.mul_assoc,Nat.mul_comm,Nat.mul_left_comm]
+
+theorem adaptiveReservation_bound (r : Nat) :
+    adaptiveReservation r ≤ 7*adaptiveQuantum r := by
+  induction r with
+  | zero => decide
+  | succ r ih =>
+    have pos := adaptiveQuantum_pos r
+    rw [adaptiveReservation,adaptiveQuantum_double]
+    omega
+
+-- If the first sufficient power-of-two quantum is r+1, the
+-- cumulative reservation is strictly below fourteen times T.
+-- T includes the accepting arm's verification/replay costs.
+theorem adaptiveReservation_competitive (r T : Nat)
+    (prev : adaptiveQuantum r < T) :
+    adaptiveReservation (r+1) < 14*T := by
+  have h := adaptiveReservation_bound (r+1)
+  rw [adaptiveQuantum_double] at h
+  omega
+
+#print axioms productiveSufficient_exact
+#print axioms adaptiveReservation_bound
+#print axioms adaptiveReservation_competitive
+end SufficientQuery
+end PNPTerminalConsumerLeaves

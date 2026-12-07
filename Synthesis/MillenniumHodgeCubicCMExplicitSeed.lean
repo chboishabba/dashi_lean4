@@ -464,4 +464,19 @@ theorem middleOrientationEnergy_zero_iff (x y z : ℚ) :
 #print axioms middleOrientationEnergy_squares
 #print axioms middleOrientationEnergy_zero_iff
 
+
+/-- The literal contraction of an alternating pair with a symmetric
+metric cancels against the swapped tensor entry. This is the local
+Brauer contraction leaf on the original middle exterior carrier. -/
+theorem alternating_symmetric_contraction_pair {F : Type*} [Field F]
+    (g h a b : F) (hg : h=g) (ha : b = -a) :
+    g*a+h*b=0 := by rw [hg,ha]; ring
+
+theorem alternating_diagonal_zero {F : Type*} [Field F] [CharZero F]
+    (a : F) (h : a = -a) : a=0 := by
+  linear_combination (1/2 : F) * h
+
+#print axioms alternating_symmetric_contraction_pair
+#print axioms alternating_diagonal_zero
+
 end DASHI.Hodge.CubicCM

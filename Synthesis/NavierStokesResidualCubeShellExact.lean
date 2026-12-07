@@ -165,4 +165,39 @@ theorem signed_activity_absorption (X Y ν C A b p q : ℝ)
 #print axioms active_low_leg_allocation
 #print axioms signed_activity_absorption
 
+
+/-- Closed physical triad phases under translation of spatial origin.
+The phase exponents are imaginary on the actual Fourier source.  The
+zero-sum constraint is the actual integer triad closure, not mod 3. -/
+theorem closed_triad_translation_phase (a b c : ℂ)
+    (h : a+b+c=0) :
+    Complex.exp a * Complex.exp b * Complex.exp c = 1 := by
+  rw [← Complex.exp_add, ← Complex.exp_add, h, Complex.exp_zero]
+
+/-- The pointed chart must retain all three closed-triad phases
+until their joint multiplier is known to be one. -/
+theorem closed_triad_phase_product (a b c x y z : ℂ)
+    (h : a*b*c=1) : (a*x)*(b*y)*(c*z)=x*y*z := by
+  calc
+    (a*x)*(b*y)*(c*z) = (a*b*c)*(x*y*z) := by ring
+    _ = _ := by rw [h, one_mul]
+
+/-- Actual signed sum before taking the positive excess.  A negative
+production block is never charged as positive activity. -/
+theorem signed_parent_excess (T W ν : ℝ) :
+    T ≤ ν*W + max (T-ν*W) 0 := by
+  have h := le_max_left (T-ν*W) 0
+  linarith
+
+/-- Geometric weighted square leaf used in the high-shell parent
+production envelope.  The full physical l2 sum uses R136's
+geometric summation, not an assumed sign of a single triad. -/
+theorem high_parent_weight (L H z : ℝ) (hH : H ≠ 0) :
+    H*(L/H)^2*z^2 = L^2*z^2/H := by
+  field_simp [hH] <;> ring
+
+#print axioms closed_triad_translation_phase
+#print axioms closed_triad_phase_product
+#print axioms signed_parent_excess
+
 end DASHI.NavierStokes.ResidualCube

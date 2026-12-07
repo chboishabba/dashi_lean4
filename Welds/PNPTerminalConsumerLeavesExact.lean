@@ -4563,3 +4563,206 @@ end MCSP
 #print axioms MCSP.hittingDual
 #print axioms MCSP.H_to_S
 end PNPTerminalConsumerLeaves
+
+
+/-! §77: direct source accounting for the existing one-defect reverse
+reduction. No new SAT grammar; no oracle or polynomial compiler
+inhabitant manufactured. Original ordered CNF and debtCNF reused. -/
+namespace PNPTerminalConsumerLeaves
+open PNPFixedSourceGain
+
+def debtSource (F : Source) : Source := ⟨F.1+1,debtCNF F.2⟩
+
+private theorem debtClauseSum {n : Nat} (F : CNF n) :
+    ((F.map debtClause).map (fun c => 1+c.length)).sum =
+      (F.map (fun c => 1+c.length)).sum + F.length := by
+  induction F with
+  | nil => rfl
+  | cons c F ih =>
+    simp only [List.map_cons,List.sum_cons,List.length_cons,
+      debtClause,List.length_map] at *
+    omega
+
+theorem debtSource_grade (F : Source) :
+    grade (debtSource F) = grade F + F.2.length + 3 := by
+  rcases F with ⟨n,F⟩
+  change n+1+(2+((F.map debtClause).map (fun c => 1+c.length)).sum) =
+    n+(F.map (fun c => 1+c.length)).sum+F.length+3
+  rw [debtClauseSum]
+  omega
+
+private theorem clauseCount_le_gradeSum {n : Nat} (F : CNF n) :
+    F.length ≤ (F.map (fun c => 1+c.length)).sum := by
+  induction F with
+  | nil => decide
+  | cons c F ih =>
+    simp only [List.length_cons,List.map_cons,List.sum_cons]
+    omega
+
+theorem debtSource_grade_bounds (F : Source) :
+    grade F ≤ grade (debtSource F) ∧
+      grade (debtSource F) ≤ 2*grade F+3 := by
+  rw [debtSource_grade]
+  have h : F.2.length ≤ grade F := by
+    have e := clauseCount_le_gradeSum F.2
+    unfold grade
+    omega
+  omega
+
+theorem debtSource_clock (F : Source) (c k : Nat) :
+    polyClock c k (grade (debtSource F)) ≤
+      polyClock (c*4^k) k (grade F) := by
+  have h := (debtSource_grade_bounds F).2
+  have b : grade (debtSource F)+1 ≤ 4*(grade F+1) := by omega
+  unfold polyClock
+  calc
+    c*(grade (debtSource F)+1)^k ≤ c*(4*(grade F+1))^k :=
+      Nat.mul_le_mul_left c (Nat.pow_le_pow_left b k)
+    _ = (c*4^k)*(grade F+1)^k := by rw [mul_pow]; ring
+
+theorem debtSource_inhabited (F : Source) :
+    InhabitedSource (debtSource F) ↔ InhabitedSource F := by
+  rcases F with ⟨n,F⟩
+  exact debtInhabited_iff F
+
+-- A paid ordinary compiler for lift/run/pull/verify transports ANY
+-- one-defect-tail success back to original C, using the old finite
+-- patch theorem. The premise is exactly the missing physical weld.
+theorem debtTailToC {Code : Type} (run : Interpreter Code)
+    (patch : TailC run → C run)
+    (compilePull : ∀ e c k, ∃ e' c' k', ∀ F,
+      hit run e c k (debtSource F) → hit run e' c' k' F)
+    (tail : ∃ e c k L, ∀ F, L≤grade (debtSource F) →
+      InhabitedSource F → hit run e c k (debtSource F)) : C run := by
+  obtain ⟨e,c,k,L,good⟩ := tail
+  obtain ⟨e',c',k',pull⟩ := compilePull e c k
+  apply patch
+  exact ⟨e',c',k',L,fun F large sat =>
+    pull F (good F (le_trans large (debtSource_grade_bounds F).1) sat)⟩
+
+-- Reverse direction on the actual one-defect family, not on an
+-- arbitrary compression model. S and paid pullback are premises.
+theorem separation_on_debtSource {Code : Type} (run : Interpreter Code)
+    (compilePull : ∀ e c k, ∃ e' c' k', ∀ F,
+      hit run e c k (debtSource F) → hit run e' c' k' F)
+    (separate : S run) (e : Code) (c k L : Nat) :
+    ∃ F, L≤grade (debtSource F) ∧ InhabitedSource (debtSource F) ∧
+      ¬ hit run e c k (debtSource F) := by
+  obtain ⟨e',c',k',pull⟩ := compilePull e c k
+  obtain ⟨F,large,sat,miss⟩ := separate e' c' k' L
+  exact ⟨F,le_trans large (debtSource_grade_bounds F).1,
+    (debtSource_inhabited F).2 sat,fun h => miss (pull F h)⟩
+
+#print axioms debtSource_grade
+#print axioms debtSource_clock
+#print axioms debtTailToC
+#print axioms separation_on_debtSource
+
+namespace MCSP
+
+/-! Literal little-endian carry of the §77 retained address. This
+is the word-level proof, not yet the compiled finite table proof. -/
+def archiveAddressValue : List Bool → Nat
+  | [] => 0
+  | b::bs => (if b then 1 else 0)+2*archiveAddressValue bs
+
+def archiveAddressCarry : List Bool → List Bool × Bool
+  | [] => ([],true)
+  | false::bs => (true::bs,false)
+  | true::bs => (false::(archiveAddressCarry bs).1,(archiveAddressCarry bs).2)
+
+theorem archiveAddressCarry_length (xs : List Bool) :
+    (archiveAddressCarry xs).1.length = xs.length := by
+  induction xs with
+  | nil => rfl
+  | cons b bs ih => cases b <;> simp [archiveAddressCarry,ih]
+
+theorem archiveAddressValue_bound (xs : List Bool) :
+    archiveAddressValue xs < 2^xs.length := by
+  induction xs with
+  | nil => decide
+  | cons b bs ih =>
+    cases b <;> simp only [archiveAddressValue,List.length_cons,pow_succ,
+      if_true,if_false,Bool.false_eq_true] <;> omega
+
+theorem archiveAddressCarry_exact (xs : List Bool) :
+    archiveAddressValue (archiveAddressCarry xs).1 +
+      (if (archiveAddressCarry xs).2 then 2^xs.length else 0) =
+      archiveAddressValue xs+1 := by
+  induction xs with
+  | nil => decide
+  | cons b bs ih =>
+    cases b with
+    | false => simp [archiveAddressCarry,archiveAddressValue]; omega
+    | true =>
+      cases h : (archiveAddressCarry bs).2 <;>
+        simp [archiveAddressCarry,archiveAddressValue,pow_succ,h] at ih ⊢ <;> omega
+
+theorem archiveAddressCarry_overflow (xs : List Bool) :
+    (archiveAddressCarry xs).2=true ↔
+      archiveAddressValue xs+1=2^xs.length := by
+  have h := archiveAddressCarry_exact xs
+  have h0 := archiveAddressValue_bound xs
+  have h1 := archiveAddressValue_bound (archiveAddressCarry xs).1
+  rw [archiveAddressCarry_length] at h1
+  cases e : (archiveAddressCarry xs).2 <;> simp [e] at h ⊢ <;> omega
+
+-- Retain the original MergeFits, PrefixFits and Low. UNKNOWN is
+-- deliberately not a value in the old Bool terminal machine. It must
+-- be eliminated by the exact totality proof before compilation to it.
+inductive LocalReceipt where
+  | witness (C : Circuit)
+  | empty
+  | unknown
+
+def localReceiptExact {n : Nat} (s : Nat) (old : Circuit)
+    (k : Fin (2^n)) (b : Bool) : LocalReceipt → Prop
+  | .witness C => MergeFits s old k b C
+  | .empty => ¬ ∃ C, MergeFits s old k b C
+  | .unknown => True
+
+def retainedCommit (old : Circuit) (k : Nat) :
+    LocalReceipt → Circuit × Nat × Option Bool
+  | .witness C => (C,k+1,some true)
+  | .empty => (old,k,some false)
+  | .unknown => (old,k,none)
+
+theorem retainedCommit_exact {n : Nat} (s : Nat) (x : Table n)
+    (old : Circuit) (k : Fin (2^n)) (prior : PrefixFits s k.val x old)
+    (receipt : LocalReceipt) (valid : localReceiptExact s old k (x k) receipt) :
+    match receipt with
+    | .witness C =>
+      retainedCommit old k.val receipt = (C,k.val+1,some true) ∧
+      PrefixFits s (k.val+1) x C
+    | .empty =>
+      retainedCommit old k.val receipt = (old,k.val,some false) ∧ ¬ Low n s x
+    | .unknown =>
+      retainedCommit old k.val receipt = (old,k.val,none) ∧ PrefixFits s k.val x old := by
+  cases receipt with
+  | witness C =>
+    exact ⟨rfl,(mergeFits_iff_prefixFits s x k old C prior).1 valid⟩
+  | empty => exact ⟨rfl,mergeEmptyHigh s x k old prior valid⟩
+  | unknown => exact ⟨rfl,prior⟩
+
+-- Whole recurrent clock: per-update actual logical transition bound
+-- and retained right extent bound must be proved on the emitted table,
+-- not inferred from the JS indexed dispatch metric.
+theorem recurrentLocalClock_sum (U W : Nat) (costs : List Nat)
+    (each : ∀ t ∈ costs, t≤U+4*W+4) :
+    costs.sum ≤ costs.length*(U+4*W+4) := by
+  induction costs with
+  | nil => simp
+  | cons t ts ih =>
+    have h := each t (by simp)
+    have rest : ∀ a ∈ ts, a≤U+4*W+4 :=
+      fun a ha => each a (List.mem_cons_of_mem _ ha)
+    simp only [List.sum_cons,List.length_cons,Nat.add_mul]
+    omega
+
+#print axioms archiveAddressCarry_exact
+#print axioms archiveAddressCarry_overflow
+#print axioms retainedCommit_exact
+#print axioms recurrentLocalClock_sum
+
+end MCSP
+end PNPTerminalConsumerLeaves

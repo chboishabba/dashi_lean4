@@ -137,9 +137,8 @@ theorem integrated_trace_residual_bound
   have he : 4*(F-G) = (QT-PT)-(Q0-P0)+2*(H-J) := by linarith
   have h := abs_add_le ((QT-PT)-(Q0-P0)) (2*(H-J))
   rw [← he, abs_mul, abs_mul] at h
-  have hs := abs_sub_le (QT-PT) 0 (Q0-P0)
   have hs' : |(QT-PT)-(Q0-P0)| ≤ |QT-PT|+|Q0-P0| := by
-    simpa [abs_sub_comm] using hs
+    simpa [sub_eq_add_neg, abs_neg] using abs_add_le (QT-PT) (-(Q0-P0))
   norm_num at h
   linarith [hs']
 

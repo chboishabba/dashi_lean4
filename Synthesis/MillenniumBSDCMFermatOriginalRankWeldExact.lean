@@ -104,7 +104,7 @@ theorem cmOriginalUncompletedLContinuation_agrees_mathlib
   rw [cmActualCompletedL_agreesInitial_pinnedJacobi s hs]
   unfold cmCompletedEllipticLInitial
   rw [cmLSeries_is_literal_mathlib_LSeries]
-  field_simp [hg, hp]
+  field_simp [hg, hp] <;> ring
 
 theorem cmOriginalUncompletedLContinuation_central_ne_zero :
     cmOriginalUncompletedLContinuation 1 ≠ 0 := by
@@ -138,5 +138,41 @@ theorem cmSelectedOriginalWeakBSD_rank_zero :
 #print axioms cmOriginalUncompletedLContinuation_entire
 #print axioms cmOriginalUncompletedLContinuation_agrees_mathlib
 #print axioms cmSelectedOriginalWeakBSD_rank_zero
+
+
+/-- Close the remaining presentation seam: the literal Mathlib
+elliptic point group itself has exponent two.  The existing original
+additive equivalence transports the already proved actual statement. -/
+theorem cmLiteralMathlibPoint_two_nsmul_zero
+    (P : cmWeierstrass.toAffine.Point) : (2 : ℕ) • P = 0 := by
+  obtain ⟨Q, rfl⟩ := rationalProjectivePointAddEquivMathlib.surjective P
+  rw [← rationalProjectivePointAddEquivMathlib.map_nsmul,
+    cmNoUnitAreaTriangle_forces_allRationalTwoTorsion
+      cmNoUnitAreaTriangle_pinnedFermat Q,
+    rationalProjectivePointAddEquivMathlib.map_zero]
+
+theorem cmLiteralMathlibMordellWeil_rank_zero :
+    Module.rank ℤ cmWeierstrass.toAffine.Point = 0 := by
+  have hT : AddMonoid.IsTorsion cmWeierstrass.toAffine.Point := by
+    intro P
+    rw [isOfFinAddOrder_iff_nsmul_eq_zero]
+    exact ⟨2, by norm_num, cmLiteralMathlibPoint_two_nsmul_zero P⟩
+  exact (rank_eq_zero_iff_isTorsion
+    (R := ℤ) (M := cmWeierstrass.toAffine.Point)).mpr
+    ((AddMonoid.isTorsion_iff_isTorsion_int).mp hT)
+
+/-- Both original sides of selected weak BSD now literally use
+Mathlib's curve: no custom point carrier appears in the conclusion. -/
+theorem cmLiteralMathlibSelectedWeakBSD_rank_zero :
+    Module.rank ℤ cmWeierstrass.toAffine.Point = 0 ∧
+    (∀ s : ℂ, (5 : ℝ) / 2 < s.re →
+      cmOriginalUncompletedLContinuation s = cmWeierstrass.LSeries s) ∧
+    Differentiable ℂ cmOriginalUncompletedLContinuation ∧
+    analyticOrderAt cmOriginalUncompletedLContinuation (1 : ℂ) = 0 :=
+  ⟨cmLiteralMathlibMordellWeil_rank_zero,
+    cmSelectedOriginalWeakBSD_rank_zero.2⟩
+
+#print axioms cmLiteralMathlibPoint_two_nsmul_zero
+#print axioms cmLiteralMathlibSelectedWeakBSD_rank_zero
 
 end Synthesis.Millennium.BSD

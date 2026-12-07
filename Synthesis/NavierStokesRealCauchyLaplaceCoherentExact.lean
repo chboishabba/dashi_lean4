@@ -295,5 +295,15 @@ theorem equal_majority_shell_squared (h d : ℝ) (hh : h ≠ 0) :
 #print axioms angular_incidence_shell_squared
 #print axioms equal_majority_shell_squared
 
+
+/-- Joint angular/radial incidence allocation on comparable shells.
+The actual cylinder/slab lattice count is an analytic input. -/
+theorem joint_angle_radius_incidence_budget (h s d : ℝ) (hh : h≠0) :
+    h^4*s^2*d^2*(1+h*s)^2*(1+h*d) =
+    (s*d/h)^2*(1+h*s)^2*(1+h*d)*h^6 := by
+  field_simp [hh] <;> ring
+
+#print axioms joint_angle_radius_incidence_budget
+
 end
 end DASHI.NavierStokes.RealCauchyTrace

@@ -479,4 +479,20 @@ theorem alternating_diagonal_zero {F : Type*} [Field F] [CharZero F]
 #print axioms alternating_symmetric_contraction_pair
 #print axioms alternating_diagonal_zero
 
+
+/-- The actual complementary-pair skew form is reconstructed by
+raising its second slot through an invertible symmetric metric.
+This is the local tensor transfer, not an algebraicity assertion. -/
+theorem oriented_pair_raising {F : Type*} [Field F]
+    (g h a b : F) (hg : g≠0) (hh : h≠0)
+    (hab : g*b=h*a) :
+    (g*b)/h=a ∧ (h*a)/g=b := by
+  constructor
+  · apply (div_eq_iff hh).2
+    rw [hab]; ring
+  · apply (div_eq_iff hg).2
+    rw [←hab]; ring
+
+#print axioms oriented_pair_raising
+
 end DASHI.Hodge.CubicCM

@@ -98,5 +98,25 @@ def fiveDeckEquiv (n : ℕ) (hn : n≠0) :
     simp only [Fin.lastCases_last,rootProd]
     exact (inv_eq_of_mul_eq_one_left he).symm
 
+
+/-- Literal Dickson recurrence coefficients at degrees six and seven.
+The identities provide a regular inverse on the original branch-open
+scheme, rather than just injection on geometric points. -/
+def foldU5 (a x : F) : F := x^5-4*a*x^3+3*a^2*x
+def foldU6 (a x : F) : F := x^6-5*a*x^4+6*a^2*x^2-a^3
+
+theorem fold_seventh_regular_inverse_identity (a v : F) (hv : v≠0) :
+    foldU6 a (v+a/v)*v = v^7+a*foldU5 a (v+a/v) := by
+  unfold foldU6 foldU5
+  field_simp [hv] <;> ring
+
+theorem fold_U6_discriminant_identity (a v : F) (hv : v≠0) :
+    foldU6 a (v+a/v)*(v-a/v)=v^7-(a/v)^7 := by
+  unfold foldU6
+  field_simp [hv] <;> ring
+
+#print axioms fold_seventh_regular_inverse_identity
+#print axioms fold_U6_discriminant_identity
+
 end
 end DASHI.Hodge.DicksonCoupled

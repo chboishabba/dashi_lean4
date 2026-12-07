@@ -6503,3 +6503,83 @@ theorem sparseActualReceipt_splice {n : Nat} (M : Machine) (X Y Z : Table n)
 #print axioms sparseActualReceipt_splice
 end MCSP
 end PNPTerminalConsumerLeaves
+
+
+namespace PNPTerminalConsumerLeaves
+namespace MCSP
+
+theorem actualTick_cursor_bound {n : Nat} (M : Machine) (x : Table n)
+    (z : Config M) (cap : z.cursor≤2^n) :
+    (tick M x z).cursor≤2^n := by
+  cases h : z.state with
+  | inl v => simpa [tick,h] using cap
+  | inr q =>
+    simp only [tick,h]
+    unfold advance
+    rcases hd : M.delta q (z.tape z.head) (inputAt x z.cursor) with ⟨st,w,mv,k⟩
+    simp only [hd]
+    split <;> simp_all <;> omega
+
+theorem actualTrace_cursor_bound {n : Nat} (M : Machine) (x : Table n)
+    (t : Nat) : (traceAt M x t).cursor≤2^n := by
+  induction t with
+  | zero => simp [traceAt,replay,initial]
+  | succ t ih =>
+    exact actualTick_cursor_bound M x (traceAt M x t) ih
+
+theorem actualCross_arrival {n : Nat} (M : Machine) (x : Table n)
+    (cut : Int) (t : Nat) (cross : actualCrosses M x cut t) :
+    (traceAt M x (t+1)).head=cut ∨
+      (traceAt M x (t+1)).head=cut+1 := by
+  have unit := actualTick_unit M x (traceAt M x t)
+  change (traceAt M x (t+1)).head=(traceAt M x t).head-1 ∨
+    (traceAt M x (t+1)).head=(traceAt M x t).head ∨
+    (traceAt M x (t+1)).head=(traceAt M x t).head+1 at unit
+  unfold actualCrosses at cross
+  omega
+
+-- Every actual sparse entry uses one timestamp, finite state,
+-- one direction bit and a bounded original input cursor.
+abbrev FiniteCrossing (M : Machine) (n T : Nat) :=
+  Fin T × Sum Bool (Fin (M.extraStates+1)) × Bool × Fin (2^n+1)
+
+noncomputable def sparseEntryCode {n : Nat} (M : Machine) (T : Nat)
+    (cut : Int) (a : Nat × CrossingPayload M) : FiniteCrossing M n (T+1) :=
+  (⟨a.1%(T+1),Nat.mod_lt _ (by omega)⟩,a.2.1,
+    decide (a.2.2.1=cut+1),
+    ⟨a.2.2.2%(2^n+1),Nat.mod_lt _ (by omega)⟩)
+
+def sparseEntryDecode {n : Nat} (M : Machine) (T : Nat) (cut : Int)
+    (a : FiniteCrossing M n (T+1)) : Nat × CrossingPayload M :=
+  (a.1.val,a.2.1,if a.2.2.1 then cut+1 else cut,a.2.2.2.val)
+
+theorem sparseEntry_roundtrip {n : Nat} (M : Machine) (x : Table n)
+    (T : Nat) (cut : Int) (a : Nat × CrossingPayload M)
+    (mem : a∈sparseActualReceipt M x cut T) :
+    sparseEntryDecode (n := n) M T cut (sparseEntryCode (n := n) M T cut a)=a := by
+  classical
+  rcases a with ⟨t,q,h,p⟩
+  obtain ⟨ht,hr⟩ := (sparseActualReceipt_mem M x cut T t (q,h,p)).1 mem
+  have cross : actualCrosses M x cut t := by
+    by_contra bad
+    simp [actualCutReceipt,bad] at hr
+  have e : ((traceAt M x (t+1)).state,
+      (traceAt M x (t+1)).head,(traceAt M x (t+1)).cursor)=(q,h,p) := by
+    simpa [actualCutReceipt,cross] using hr
+  have eh := congrArg (fun z => z.2.1) e
+  have ep := congrArg (fun z => z.2.2) e
+  have hp : p<2^n+1 := by
+    have b := actualTrace_cursor_bound M x (t+1)
+    omega
+  have hh := actualCross_arrival M x cut t cross
+  rw [eh] at hh
+  have ht' : t<T+1 := by omega
+  rcases hh with he | he
+  · simp [sparseEntryDecode,sparseEntryCode,Nat.mod_eq_of_lt ht',
+      Nat.mod_eq_of_lt hp,he]
+  · simp [sparseEntryDecode,sparseEntryCode,Nat.mod_eq_of_lt ht',
+      Nat.mod_eq_of_lt hp,he]
+
+#print axioms sparseEntry_roundtrip
+end MCSP
+end PNPTerminalConsumerLeaves

@@ -709,3 +709,67 @@ theorem nonzero_energy_of_mass (h0 h1 h2 : ℤ)
 #print axioms gate_unique
 #print axioms nonzero_energy_of_mass
 end PNPFunctionalMotif
+
+
+namespace PNPFunctionalMotif
+
+abbrev Triple := Bool × Bool × Bool
+
+-- The clause compiler is a chronological left-fold: its first
+-- false-literal bit is the seed, and each next bit appends one gate.
+def runChain : Bool → List Bool → Bool × List Triple
+  | a, [] => (a,[])
+  | a, b::bs =>
+      let t := runChain (a && b) bs
+      (t.1,(a != b,a && b,!(a || b))::t.2)
+
+def Chain : Bool → List Bool → Bool → List Triple → Prop
+  | a, [], out, ts => out=a ∧ ts=[]
+  | a, b::bs, out, ts =>
+      ∃ z w s rest, ts=(z,w,s)::rest ∧ gate a b z w s ∧
+        Chain w bs out rest
+
+theorem chain_exact (a : Bool) (bs : List Bool) (out : Bool)
+    (ts : List Triple) :
+    Chain a bs out ts ↔ (out,ts)=runChain a bs := by
+  induction bs generalizing a out ts with
+  | nil => simp [Chain,runChain]
+  | cons b bs ih =>
+    change (∃ z w s rest, ts=(z,w,s)::rest ∧ gate a b z w s ∧
+      Chain w bs out rest) ↔ (out,ts)=runChain a (b::bs)
+    constructor
+    · rintro ⟨z,w,s,rest,rfl,hg,ht⟩
+      obtain ⟨hz,hw,hs⟩ := (gate_exact _ _ _ _ _).1 hg
+      subst z
+      subst w
+      subst s
+      have e := (ih (a && b) out rest).mp ht
+      simp only [runChain]
+      rw [← e]
+    · intro h
+      let t := runChain (a && b) bs
+      have e : (out,ts)=(t.1,(a != b,a && b,!(a || b))::t.2) := h
+      have e1 : out=t.1 := congrArg Prod.fst e
+      have e2 : ts=(a != b,a && b,!(a || b))::t.2 := congrArg Prod.snd e
+      refine ⟨a != b,a && b,!(a || b),t.2,e2,?_,?_⟩
+      · exact (gate_exact _ _ _ _ _).2 ⟨rfl,rfl,rfl⟩
+      · apply (ih (a && b) out t.2).mpr
+        rw [e1]
+        exact Prod.eta t
+
+theorem chain_output (a : Bool) (bs : List Bool) :
+    (runChain a bs).1=bs.foldl (fun x y => x && y) a := by
+  induction bs generalizing a with
+  | nil => rfl
+  | cons b bs ih => exact ih (a && b)
+
+theorem chain_has_unique_lift (a : Bool) (bs : List Bool) :
+    ∃! t : Bool × List Triple, Chain a bs t.1 t.2 := by
+  refine ⟨runChain a bs,?_,?_⟩
+  · exact (chain_exact _ _ _ _).mpr (Prod.eta _)
+  · rintro ⟨out,ts⟩ h
+    exact (chain_exact _ _ _ _).mp h
+
+#print axioms chain_exact
+#print axioms chain_has_unique_lift
+end PNPFunctionalMotif

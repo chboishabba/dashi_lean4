@@ -7218,3 +7218,126 @@ theorem guardedOrderedResidence_accept {n : Nat} {I : Type} (M : Machine)
 #print axioms guardedOrderedResidence_accept
 end MCSP
 end PNPTerminalConsumerLeaves
+
+
+namespace PNPTerminalConsumerLeaves
+namespace MCSP
+
+-- Preserve liveness at every interior tick of the actual mixed
+-- residence execution. Matching only final acceptance is insufficient
+-- for an overrun claim because the machine freezes after halt.
+theorem orderedResidenceLive {n : Nat} {I : Type} (M : Machine)
+    (X : I → Table n) (Z : Table n) (i0 : I)
+    (region : I → Int → Prop) (owner : Nat → I)
+    (times : I → Nat → Nat) (count : Nat)
+    (disjoint : ∀ i k p, i≠k → region i p → ¬region k p)
+    (start : ∀ i, times i 0=0)
+    (mono : ∀ i j, j<count → times i j≤times i (j+1))
+    (sync : ∀ j, j<count → ∀ i k,
+      ControlEq (traceAt M (X i) (times i j)) (traceAt M (X k) (times k j)))
+    (heads : ∀ i j, j<count → ∀ t, times i j≤t → t<times i (j+1) →
+      region (owner j) (traceAt M (X i) t).head)
+    (reads : ∀ j, j<count → ∀ t,
+      times (owner j) j≤t → t<times (owner j) (j+1) →
+      ∀ q, (traceAt M (X (owner j)) t).state=Sum.inr q →
+        inputAt Z (traceAt M (X (owner j)) t).cursor=
+          inputAt (X (owner j)) (traceAt M (X (owner j)) t).cursor)
+    (live : ∀ i j, j<count → ∀ t, times i j≤t → t<times i (j+1) →
+      ∃ q, (traceAt M (X i) t).state=Sum.inr q) :
+    ∀ t, t<residenceClock owner times count →
+      ∃ q, (traceAt M Z t).state=Sum.inr q := by
+  have inv := orderedResidenceMatch M X Z i0 region owner times count
+    disjoint start mono sync heads reads
+  have step : ∀ j, j≤count → ∀ t, t<residenceClock owner times j →
+      ∃ q, (traceAt M Z t).state=Sum.inr q := by
+    intro j
+    induction j with
+    | zero => intro hj t ht; simp [residenceClock] at ht
+    | succ j ih =>
+      intro hj t ht
+      by_cases before : t<residenceClock owner times j
+      · exact ih (by omega) t before
+      have jlt : j<count := by omega
+      let i := owner j
+      let d := t-residenceClock owner times j
+      have dt : residenceClock owner times j+d=t := Nat.add_sub_of_le (by omega)
+      have hd : d<times i (j+1)-times i j := by
+        change t<residenceClock owner times j+(times i (j+1)-times i j) at ht
+        dsimp [d]
+        omega
+      let x := traceAt M (X i) (times i j)
+      let z := traceAt M Z (residenceClock owner times j)
+      obtain ⟨mem,k,hk⟩ := inv j (by omega)
+      have headLocal : ∀ u, u<d → region i (replay M (X i) u x).head := by
+        intro u hu
+        dsimp [x]
+        rw [← traceAt_add_exact]
+        exact heads i j jlt _ (by omega) (by omega)
+      have readLocal : ∀ u, u<d → ∀ q, (replay M (X i) u x).state=Sum.inr q →
+          inputAt Z (replay M (X i) u x).cursor=
+            inputAt (X i) (replay M (X i) u x).cursor := by
+        intro u hu
+        dsimp [x]
+        rw [← traceAt_add_exact]
+        exact reads j jlt _ (by omega) (by omega)
+      obtain ⟨ctl,_,_⟩ := regionReplay_exact M (X i) Z (region i) d x z
+        (hk.trans (sync j jlt k i)) (mem i) headLocal readLocal
+      obtain ⟨q,hq⟩ := live i j jlt (times i j+d) (by omega) (by omega)
+      refine ⟨q,?_⟩
+      rw [← dt,traceAt_add_exact]
+      change (replay M Z d z).state=Sum.inr q
+      rw [ctl.state]
+      rw [traceAt_add_exact] at hq
+      exact hq
+  exact step count le_rfl
+
+theorem liveAtClock_failure {n : Nat} (mu : ℝ) (M : Machine) (c : Nat)
+    (Z : Table n) (q : Fin (M.extraStates+1))
+    (live : (traceAt M Z (nearClock c n)).state=Sum.inr q) :
+    Failure mu M c n Z := by
+  have timeout : run M (nearClock c n) Z=none := by
+    rw [run,runFrom_replay]
+    change outcome (traceAt M Z (nearClock c n))=none
+    simp [outcome,live]
+  simp [Failure,timeout]
+
+-- Exact receipt-class time obstruction, including a LOW hybrid.
+-- Under global correctness every admitted regional recombination's
+-- first-halt clock must fit, even if no high hybrid exists.
+theorem guardedResidenceOverrun_failure {n : Nat} {I : Type}
+    (mu : ℝ) (M : Machine) (c : Nat)
+    (X : I → Table n) (i0 : I) (region : I → Int → Prop)
+    (owner : Nat → I) (times : I → Nat → Nat) (count : Nat)
+    (cursor : Nat → Nat)
+    (disjoint : ∀ i k p, i≠k → region i p → ¬region k p)
+    (start : ∀ i, times i 0=0)
+    (mono : ∀ i j, j<count → times i j≤times i (j+1))
+    (sync : ∀ j, j<count → ∀ i k,
+      ControlEq (traceAt M (X i) (times i j)) (traceAt M (X k) (times k j)))
+    (heads : ∀ i j, j<count → ∀ t, times i j≤t → t<times i (j+1) →
+      region (owner j) (traceAt M (X i) t).head)
+    (monoCursor : Monotone cursor)
+    (arrival : ∀ i j, j<count → (traceAt M (X i) (times i j)).cursor=cursor j)
+    (guard : ∀ j, 0<j → j<count → ∀ (p : Fin (2^n)), cursor j=p.val →
+      ∀ i k, X i p=X k p)
+    (live : ∀ i j, j<count → ∀ t, times i j≤t → t<times i (j+1) →
+      ∃ q, (traceAt M (X i) t).state=Sum.inr q)
+    (over : nearClock c n<residenceClock owner times count) :
+    Failure mu M c n (fun p => X (lastArrivalOwner i0 owner cursor p.val count) p) := by
+  let Z : Table n := fun p => X (lastArrivalOwner i0 owner cursor p.val count) p
+  have reads : ∀ j, j<count → ∀ t,
+      times (owner j) j≤t → t<times (owner j) (j+1) →
+      ∀ q, (traceAt M (X (owner j)) t).state=Sum.inr q →
+        inputAt Z (traceAt M (X (owner j)) t).cursor=
+          inputAt (X (owner j)) (traceAt M (X (owner j)) t).cursor := by
+    intro j hj t ht ht' q hq
+    exact arrivalOwner_reads M X i0 owner times count cursor mono monoCursor
+      arrival guard j t hj ht ht'
+  obtain ⟨q,hq⟩ := orderedResidenceLive M X Z i0 region owner times count
+    disjoint start mono sync heads reads live (nearClock c n) over
+  exact liveAtClock_failure mu M c Z q hq
+
+#print axioms orderedResidenceLive
+#print axioms guardedResidenceOverrun_failure
+end MCSP
+end PNPTerminalConsumerLeaves

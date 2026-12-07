@@ -278,4 +278,16 @@ theorem first_moment_imaginary_axis_budget
 
 #print axioms first_moment_imaginary_axis_budget
 
+
+/-- Recover the original first moment from the higher-moment damped
+probe. The analytic Laplace and Taylor budgets are supplied by the
+original signed measure, not by this scalar receiver. -/
+theorem first_moment_damped_budget (m p a e V R : ℝ)
+    (h : m=p+a+e) (ha : |a|≤V) (he : |e|≤R) :
+    |m-p|≤V+R := by
+  rw [show m-p=a+e by linarith]
+  exact (abs_add_le a e).trans (add_le_add ha he)
+
+#print axioms first_moment_damped_budget
+
 end DASHI.BSD.SignedCrossing

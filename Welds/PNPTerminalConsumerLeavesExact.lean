@@ -6780,3 +6780,66 @@ theorem boundaryHybrid_accept {n : Nat} (M : Machine) (X Y : Table n)
 #print axioms boundaryHybrid_accept
 end MCSP
 end PNPTerminalConsumerLeaves
+
+
+namespace PNPTerminalConsumerLeaves
+namespace MCSP
+
+-- §90 continuation: one fixed partition for the entire receipt
+-- class, not a per-donor mask. Any overlap between left-owned and
+-- right-observed indices lies on a guarded crossing cursor.
+noncomputable def receiptClassHybrid {n : Nat} (M : Machine)
+    (A : Table n → Prop) (X Y : Table n) (cut : Int) (T : Nat) : Table n := by
+  classical
+  exact fun i => if ∃ W, A W ∧ leftReadIndex M W cut T i then X i else Y i
+
+theorem receiptClassHybrid_accept {n : Nat} (M : Machine) (A : Table n → Prop)
+    (cut : Int) (T : Nat)
+    (same : ∀ X Y, A X → A Y →
+      sparseActualReceipt M X cut T=sparseActualReceipt M Y cut T)
+    (guard : ∀ X Y, A X → A Y → ∀ v, v<T → actualCrosses M X cut v →
+      ∀ i : Fin (2^n), (traceAt M X (v+1)).cursor=i.val → X i=Y i)
+    (X Y : Table n) (ax : A X) (ay : A Y)
+    (hx : run M T X=some true) (hy : run M T Y=some true) :
+    run M T (receiptClassHybrid M A X Y cut T)=some true := by
+  classical
+  have eq := same X Y ax ay
+  have dense := sparseActualReceipt_dense M X Y cut T eq
+  apply sparseActualReceipt_splice M X Y (receiptClassHybrid M A X Y cut T) cut T eq
+  · intro t ht hl q hq
+    unfold inputAt
+    split
+    · rename_i h
+      have e : ∃ W, A W ∧ leftReadIndex M W cut T ⟨(traceAt M X t).cursor,h⟩ :=
+        ⟨X,ax,t,ht,hl,rfl⟩
+      simp [receiptClassHybrid,e]
+    · rfl
+  · intro t ht hr q hq
+    unfold inputAt
+    split
+    · rename_i h
+      let i : Fin (2^n) := ⟨(traceAt M Y t).cursor,h⟩
+      change (if receiptClassHybrid M A X Y cut T i then (1:Fin 3) else 0) =
+        (if Y i then 1 else 0)
+      by_cases e : ∃ W, A W ∧ leftReadIndex M W cut T i
+      · obtain ⟨W,aw,u,hu,hl,wi⟩ := e
+        have ry : cut<(traceAt M Y t).head :=
+          lt_of_not_ge (fun h' => (not_le_of_gt hr)
+            ((actualReceipt_side M X Y t T cut dense (by omega)).2 h'))
+        have wy := sparseActualReceipt_dense M W Y cut T (same W Y aw ay)
+        obtain ⟨v,hv,cross,vc⟩ := oppositeRead_crossCursor M W Y cut T u t i.val
+          wy hu ht hl ry wi rfl
+        have bits : X i=Y i :=
+          (guard W X aw ax v hv cross i vc).symm.trans
+            (guard W Y aw ay v hv cross i vc)
+        have own : ∃ W', A W' ∧ leftReadIndex M W' cut T i :=
+          ⟨W,aw,u,hu,hl,wi⟩
+        simp [receiptClassHybrid,own,bits]
+      · simp [receiptClassHybrid,e]
+    · rfl
+  · exact hx
+  · exact hy
+
+#print axioms receiptClassHybrid_accept
+end MCSP
+end PNPTerminalConsumerLeaves

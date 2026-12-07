@@ -1101,3 +1101,68 @@ theorem tree_reassociate (a b c : SumTree) :
 #print axioms unique_face_weight
 #print axioms lift_unique
 end PNPHyperfabricSynthesis
+
+
+/-! §105: repeated source directions have an unrestricted ternary
+sum for the witness consumer, but not unit counting multiplicity. -/
+namespace PNPProjectiveColumnWitness
+
+theorem pair_section (t : ZMod 3) :
+    ∃ a b : ZMod 3, a ≠ 0 ∧ b ≠ 0 ∧ a+b=t := by
+  fin_cases t <;> decide
+
+theorem prefix_section (p t : ZMod 3) :
+    ∃ a b : ZMod 3, a ≠ 0 ∧ b ≠ 0 ∧ p+(a+b)=t := by
+  obtain ⟨a,b,ha,hb,h⟩ := pair_section (t-p)
+  refine ⟨a,b,ha,hb,?_⟩
+  rw [h]
+  ring
+
+theorem scaled_merge (v s t a b : ZMod 3) :
+    (v*s)*a+(v*t)*b=v*(s*a+t*b) := by ring
+
+theorem scaled_pair_section (s t z : ZMod 3) (hs : s ≠ 0) (ht : t ≠ 0) :
+    ∃ a b : ZMod 3, a ≠ 0 ∧ b ≠ 0 ∧ s*a+t*b=z := by
+  fin_cases s <;> fin_cases t <;> fin_cases z <;>
+    first | exact False.elim (hs rfl) | exact False.elim (ht rfl) | decide
+
+-- A retained group coordinate has a section after any already fixed
+-- prefix, including a prefix of arbitrary length.
+theorem prefixed_scaled_section (p s t z : ZMod 3)
+    (hs : s ≠ 0) (ht : t ≠ 0) :
+    ∃ a b : ZMod 3, a ≠ 0 ∧ b ≠ 0 ∧ p+(s*a+t*b)=z := by
+  obtain ⟨a,b,ha,hb,h⟩ := scaled_pair_section s t (z-p) hs ht
+  refine ⟨a,b,ha,hb,?_⟩
+  rw [h]
+  ring
+
+-- The exact residual consumer after elimination of unrestricted
+-- source directions is membership in the actual column image.
+theorem unrestricted_image_iff {U V : Type*}
+    [AddCommGroup U] [Module (ZMod 3) U]
+    [AddCommGroup V] [Module (ZMod 3) V]
+    (A : U →ₗ[ZMod 3] V) (b : V) :
+    (∃ u, A u + b = 0) ↔ -b ∈ LinearMap.range A := by
+  constructor
+  · rintro ⟨u,h⟩
+    refine ⟨u,?_⟩
+    calc
+      A u = (A u+b)-b := by abel
+      _ = -b := by rw [h]; simp
+  · rintro ⟨u,h⟩
+    exact ⟨u,by rw [h]; simp⟩
+
+-- No unweighted counting descent: the two-sign zero fibre has
+-- two preimages and each nonzero fibre has one.
+def pairMultiplicity (z : ZMod 3) : Nat :=
+  ((Finset.univ : Finset (ZMod 3 × ZMod 3)).filter
+    (fun p => p.1 ≠ 0 ∧ p.2 ≠ 0 ∧ p.1+p.2=z)).card
+
+theorem pair_multiplicities :
+    pairMultiplicity 0 = 2 ∧ pairMultiplicity 1 = 1 ∧ pairMultiplicity 2 = 1 := by
+  decide
+
+#print axioms prefixed_scaled_section
+#print axioms unrestricted_image_iff
+#print axioms pair_multiplicities
+end PNPProjectiveColumnWitness

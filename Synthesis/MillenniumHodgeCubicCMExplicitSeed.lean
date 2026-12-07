@@ -495,4 +495,16 @@ theorem oriented_pair_raising {F : Type*} [Field F]
 
 #print axioms oriented_pair_raising
 
+
+/-- For complementary middle triples g,h are products of the original
+diagonal metric entries. Their product is det(q)=t²*pi with
+t=theta*pi. Lowering the normalized star's second slot recovers
+the alternating determinant coefficient, with its signed partner. -/
+theorem middle_determinant_normalization {F : Type*} [Field F]
+    (g h t pi : F) (ht : t≠0) (hd : g*h=t^2*pi) :
+    h*(g/t)=t*pi ∧ g*(-h/t)=-(t*pi) := by
+  constructor <;> field_simp [ht] <;> linear_combination hd
+
+#print axioms middle_determinant_normalization
+
 end DASHI.Hodge.CubicCM

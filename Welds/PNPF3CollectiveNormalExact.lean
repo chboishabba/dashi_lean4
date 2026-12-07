@@ -1364,7 +1364,8 @@ theorem reopen_observe {n : Nat} (c : Chart n) (x : Word n) :
     rcases x with ⟨a,xs⟩
     change (a + f xs - f (reopen c (observe c xs)),
       reopen c (observe c xs)) = (a,xs)
-    rw [ih,add_sub_cancel_right]
+    rw [ih]
+    simp
 
 theorem exact_demand {n : Nat} (c : Chart n) (P : Word n → Prop) :
     (∃ x, P (observe c x)) ↔ ∃ q, P q := by
@@ -1380,7 +1381,8 @@ theorem affine_cycle_fixed (a b x : ZMod 3) :
   · intro h
     calc
       (1-a)*x = x-a*x := by ring
-      _ = b := by rw [← h]; ring
+      _ = (a*x+b)-a*x := congrArg (fun z : ZMod 3 => z-a*x) h.symm
+      _ = b := by ring
   · intro h
     calc
       a*x+b = a*x+(1-a)*x := by rw [h]

@@ -267,14 +267,14 @@ theorem first_moment_imaginary_axis_budget
     |m-2*p/t^2| ≤ 2*(V+R)/t^2 := by
   have ht2 : 0<t^2 := sq_pos_of_pos ht
   apply (le_div_iff₀ ht2).2
-  rw [← abs_of_pos ht2, ← abs_mul]
   have h : (m-2*p/t^2)*t^2=2*(e-f) := by
     field_simp [ne_of_gt ht2] <;> nlinarith [he]
-  rw [h,abs_mul]
-  norm_num
   have hab : |e-f|≤|e|+|f| := by
     simpa [sub_eq_add_neg,abs_neg] using abs_add_le e (-f)
-  linarith
+  calc
+    |m-2*p/t^2|*t^2 = |(m-2*p/t^2)*t^2| := by rw [abs_mul,abs_of_pos ht2]
+    _ = 2*|e-f| := by rw [h,abs_mul]; norm_num
+    _ ≤ 2*(V+R) := by linarith
 
 #print axioms first_moment_imaginary_axis_budget
 

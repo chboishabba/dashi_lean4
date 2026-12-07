@@ -200,4 +200,36 @@ theorem high_parent_weight (L H z : ℝ) (hH : H ≠ 0) :
 #print axioms closed_triad_phase_product
 #print axioms signed_parent_excess
 
+
+/-- A literal low output of a divergence-free convolution uses the
+output derivative, not the high input radius.  The high-input kinetic
+product is then bounded by its actual dissipation allocation. -/
+theorem high_high_kinetic_product (K p q a b : ℝ)
+    (hK : 0 < K) (hp : K ≤ p) (hq : K ≤ q) :
+    2*K^2*(a*b) ≤ p^2*a^2+q^2*b^2 := by
+  have hp0 : 0 ≤ p := le_trans hK.le hp
+  have hq0 : 0 ≤ q := le_trans hK.le hq
+  have hp2 : K^2 ≤ p^2 := by nlinarith [mul_nonneg (sub_nonneg.mpr hp) (add_nonneg hp0 hK.le)]
+  have hq2 : K^2 ≤ q^2 := by nlinarith [mul_nonneg (sub_nonneg.mpr hq) (add_nonneg hq0 hK.le)]
+  have h1 := mul_le_mul_of_nonneg_right hp2 (sq_nonneg a)
+  have h2 := mul_le_mul_of_nonneg_right hq2 (sq_nonneg b)
+  have h3 := mul_nonneg (sq_nonneg K) (sq_nonneg (a-b))
+  nlinarith only [h1,h2,h3]
+
+/-- Exact scalar payment for the old parent rate weighted convolution:
+for a fixed source shell J and parent H the rate-square mass has a
+first-power tail in J/H, not the missing parabolic weight. -/
+theorem parent_rate_tail_weight (J H : ℝ) (hH : H ≠ 0) :
+    H*(J/H)^2 = J*(J/H) := by
+  field_simp [hH] <;> ring
+
+/-- Physical Fourier divergence-free identity: p+q=k and p·u=0
+replace the apparent high derivative q·u by the actual output k·u. -/
+theorem low_output_derivative_rewrite (pu qu ku : ℂ)
+    (hclose : pu+qu=ku) (hdiv : pu=0) : qu=ku := by
+  simpa [hdiv] using hclose
+
+#print axioms high_high_kinetic_product
+#print axioms low_output_derivative_rewrite
+
 end DASHI.NavierStokes.ResidualCube

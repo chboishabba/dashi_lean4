@@ -5462,3 +5462,126 @@ theorem adaptiveReservation_competitive (r T : Nat)
 #print axioms adaptiveReservation_competitive
 end SufficientQuery
 end PNPTerminalConsumerLeaves
+
+
+/-! §83: fixed-denominator physical threshold initializer. Original
+archiveAddressValue and rationalThresholdSandwich reused. Classical
+binary addition and bounded repeated multiplication; Johl Brown /
+DASHI agent-assisted. Tape/table correspondence remains a separate
+proof obligation; the arithmetic recurrence does not assume it. -/
+namespace PNPTerminalConsumerLeaves
+namespace MCSP
+
+def bitNat (a : Bool) : Nat := if a then 1 else 0
+
+def thresholdAdder (a b c : Bool) : Bool × Bool :=
+  (decide ((bitNat a + bitNat b + bitNat c) % 2 = 1),
+   decide (2 ≤ bitNat a + bitNat b + bitNat c))
+
+theorem thresholdAdder_exact (a b c : Bool) :
+    bitNat (thresholdAdder a b c).1 +
+      2*bitNat (thresholdAdder a b c).2 =
+    bitNat a + bitNat b + bitNat c := by
+  cases a <;> cases b <;> cases c <;> decide
+
+-- Little-endian n+1-bit sweep; the final carry is the physical
+-- overflow flag. The equal-length premise is the actual row ABI.
+def thresholdAdd : List Bool → List Bool → Bool → List Bool × Bool
+  | [], _, c => ([],c)
+  | _, [], c => ([],c)
+  | a::as, b::bs, c =>
+    let h := thresholdAdder a b c
+    let t := thresholdAdd as bs h.2
+    (h.1::t.1,t.2)
+
+theorem thresholdAdd_length (a b : List Bool) (c : Bool)
+    (len : a.length=b.length) :
+    (thresholdAdd a b c).1.length=a.length := by
+  induction a generalizing b c with
+  | nil => simp [thresholdAdd]
+  | cons x xs ih =>
+    cases b with
+    | nil => simp at len
+    | cons y ys =>
+      simp only [List.length_cons,Nat.succ.injEq] at len
+      simp [thresholdAdd,ih ys (thresholdAdder x y c).2 len]
+
+theorem thresholdAdd_exact (a b : List Bool) (c : Bool)
+    (len : a.length=b.length) :
+    archiveAddressValue (thresholdAdd a b c).1 +
+      2^a.length * bitNat (thresholdAdd a b c).2 =
+    archiveAddressValue a + archiveAddressValue b + bitNat c := by
+  induction a generalizing b c with
+  | nil =>
+    have e : b=[] := List.length_eq_zero_iff.mp (by simpa using len.symm)
+    subst b
+    simp [thresholdAdd,archiveAddressValue]
+  | cons x xs ih =>
+    cases b with
+    | nil => simp at len
+    | cons y ys =>
+      simp only [List.length_cons,Nat.succ.injEq] at len
+      have h := ih ys (thresholdAdder x y c).2 len
+      have hbit := thresholdAdder_exact x y c
+      simp only [thresholdAdd,archiveAddressValue,List.length_cons,pow_succ,bitNat] at *
+      omega
+
+def repeatedThresholdAdd (p : Nat) : Nat → Nat
+  | 0 => 0
+  | j+1 => repeatedThresholdAdd p j+p
+
+theorem repeatedThresholdAdd_exact (p j : Nat) :
+    repeatedThresholdAdd p j = p*j := by
+  induction j with
+  | zero => simp [repeatedThresholdAdd]
+  | succ j ih => simp [repeatedThresholdAdd,ih,Nat.mul_succ]
+
+def thresholdPower (c : Nat) : Nat → Nat
+  | 0 => 1
+  | j+1 => repeatedThresholdAdd (thresholdPower c j) c
+
+theorem thresholdPower_exact (c b : Nat) : thresholdPower c b=c^b := by
+  induction b with
+  | zero => rfl
+  | succ b ih => simp [thresholdPower,repeatedThresholdAdd_exact,ih,pow_succ]
+
+theorem thresholdOverflow_sound (n c j b : Nat) (hc : 1≤c) (hj : j≤b)
+    (overflow : 2^(n+1) ≤ c^j) : 2^n < c^b := by
+  have p : 1≤c^(b-j) := by
+    have h : 0<c^(b-j) := pow_pos (by omega) _
+    omega
+  have h : c^j ≤ c^b := calc
+    c^j = c^j*1 := by simp
+    _ ≤ c^j*c^(b-j) := Nat.mul_le_mul_left _ p
+    _ = c^b := by rw [← pow_add]; congr 1; omega
+  have pos : 0<2^n := by positivity
+  rw [pow_succ] at overflow
+  omega
+
+theorem physicalThreshold_sandwich (n b s : Nat) (hb : 0<b)
+    (passed : thresholdPower s b≤2^n)
+    (failed : 2^n<thresholdPower (s+1) b) :
+    threshold ((1 : ℝ)/(b : ℝ)) n=s := by
+  rw [thresholdPower_exact] at passed failed
+  simpa using rationalThresholdSandwich 1 b n s hb (by simpa using passed) (by simpa using failed)
+
+-- Uniform exponent, even though the finite control and coefficient
+-- depend on b. This consumes the actual phase-clock ceiling once
+-- the table-to-tape induction supplies it.
+theorem thresholdInit_cubic (n s b work : Nat) (hn : 1≤n) (hs : 1≤s)
+    (bound : work≤100*(b+1)*(n+2)*(s+2)^2) :
+    work≤100*(b+1)*(n+s+1)^3 := by
+  have a : n+2≤n+s+1 := by omega
+  have d : s+2≤n+s+1 := by omega
+  calc
+    work ≤ 100*(b+1)*(n+2)*(s+2)^2 := bound
+    _ ≤ 100*(b+1)*(n+s+1)*(n+s+1)^2 := by gcongr
+    _ = 100*(b+1)*(n+s+1)^3 := by ring
+
+#print axioms thresholdAdd_exact
+#print axioms thresholdPower_exact
+#print axioms thresholdOverflow_sound
+#print axioms physicalThreshold_sandwich
+#print axioms thresholdInit_cubic
+end MCSP
+end PNPTerminalConsumerLeaves

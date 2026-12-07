@@ -267,5 +267,16 @@ theorem critical_joint_absorption (x y dx nu c theta b : ℝ)
 #print axioms critical_mixed_triad_shell_squared
 #print axioms critical_joint_absorption
 
+
+/-- Squared low-shell allocations when the two other legs pay the
+critical dissipation. The low-minority gain uses the original
+signed complete-triad coefficient. -/
+theorem mixed_low_energy_shell_squared (p h : ℝ) (hh : h≠0) :
+    p^5*h^2 = (p^5/h^4)*(h^3*h^3) ∧
+    p^7 = (p^7/h^6)*(h^3*h^3) := by
+  constructor <;> field_simp [hh] <;> ring
+
+#print axioms mixed_low_energy_shell_squared
+
 end
 end DASHI.NavierStokes.RealCauchyTrace

@@ -7341,3 +7341,134 @@ theorem guardedResidenceOverrun_failure {n : Nat} {I : Type}
 #print axioms guardedResidenceOverrun_failure
 end MCSP
 end PNPTerminalConsumerLeaves
+
+
+/-! §92: literal local binary port projection and global reopening.
+Classical cutset conditioning / existential variable elimination.
+Original CNF, witness and one-defect owners retained. Johl Brown /
+DASHI agent-assisted; no universal bounded local scope assumed. -/
+namespace PNPTerminalConsumerLeaves
+open PNPFixedSourceGain
+
+def portPattern {n : Nat} (scope : List (Fin n)) (x : Assignment n) :
+    Fin scope.length → Bool := fun i => x (scope.get i)
+
+def portBlocker {n : Nat} (scope : List (Fin n))
+    (b : Fin scope.length → Bool) : List (Literal n) :=
+  (List.finRange scope.length).map (fun i => (scope.get i,!(b i)))
+
+theorem portBlocker_exact {n : Nat} (scope : List (Fin n))
+    (b : Fin scope.length → Bool) (x : Assignment n) :
+    (∃ l∈portBlocker scope b, x l.1=l.2) ↔ portPattern scope x≠b := by
+  classical
+  constructor
+  · rintro ⟨l,hm,hx⟩ eq
+    obtain ⟨i,_,rfl⟩ := List.mem_map.mp hm
+    have e := congrFun eq i
+    change x (scope.get i)=b i at e
+    change x (scope.get i)= !(b i) at hx
+    rw [e] at hx
+    cases b i <;> simp at hx
+  · intro h
+    have diff : ∃ i, x (scope.get i)≠b i := by
+      by_contra no
+      apply h
+      funext i
+      by_contra ne
+      exact no ⟨i,ne⟩
+    obtain ⟨i,hi⟩ := diff
+    refine ⟨(scope.get i,!(b i)),List.mem_map.mpr ⟨i,by simp,rfl⟩,?_⟩
+    change x (scope.get i)= !(b i)
+    cases e : b i <;> cases g : x (scope.get i) <;> simp_all
+
+def localPortProjection {n : Nat} (scope : List (Fin n))
+    (bad : List (Fin scope.length → Bool)) : CNF n :=
+  bad.map (portBlocker scope)
+
+-- The exact finite bad-pattern inventory is furnished by the actual
+-- residual binary decisions, not by semantic enumeration on all n ports.
+theorem localPortProjection_exact {n : Nat} (G : CNF n)
+    (scope : List (Fin n)) (bad : List (Fin scope.length → Bool))
+    (exactBad : ∀ b, b∈bad ↔ ¬∃ y : Assignment n,
+      Sat G y ∧ portPattern scope y=b)
+    (x : Assignment n) :
+    Sat (localPortProjection scope bad) x ↔
+      ∃ y : Assignment n, Sat G y ∧ portPattern scope y=portPattern scope x := by
+  classical
+  constructor
+  · intro h
+    by_contra no
+    have mem := (exactBad (portPattern scope x)).2 no
+    have clause : portBlocker scope (portPattern scope x)∈localPortProjection scope bad :=
+      List.mem_map.mpr ⟨_,mem,rfl⟩
+    exact ((portBlocker_exact scope _ x).1 (h _ clause)) rfl
+  · rintro ⟨y,hy,agree⟩ c hc
+    obtain ⟨b,hb,rfl⟩ := List.mem_map.mp hc
+    apply (portBlocker_exact scope b x).2
+    intro eq
+    exact (exactBad b).1 hb ⟨y,hy,agree.trans eq⟩
+
+theorem localPortProjection_width {n : Nat} (scope : List (Fin n))
+    (bad : List (Fin scope.length → Bool)) (width : scope.length≤2) :
+    ∀ c∈localPortProjection scope bad, c.length≤2 := by
+  intro c hc
+  obtain ⟨b,hb,rfl⟩ := List.mem_map.mp hc
+  simpa [portBlocker] using width
+
+noncomputable def reopenPortComponents {n : Nat} {I : Type}
+    (owner : Fin n → Option I) (x : Assignment n)
+    (local : I → Assignment n) : Assignment n :=
+  fun v => match owner v with
+    | none => x v
+    | some j => local j v
+
+theorem reopenPortComponents_exact {n : Nat} {I : Type}
+    (F P : CNF n) (G : I → CNF n) (scope : I → List (Fin n))
+    (owner : Fin n → Option I) (x : Assignment n) (local : I → Assignment n)
+    (pure : ∀ c∈P, ∀ l∈c, owner l.1=none)
+    (confined : ∀ j c, c∈G j → ∀ l∈c,
+      owner l.1=some j ∨ (owner l.1=none ∧ l.1∈scope j))
+    (cover : ∀ c∈F, c∈P ∨ ∃ j, c∈G j)
+    (hp : Sat P x) (hl : ∀ j, Sat (G j) (local j))
+    (agree : ∀ j, portPattern (scope j) (local j)=portPattern (scope j) x) :
+    Sat F (reopenPortComponents owner x local) := by
+  intro c hc
+  rcases cover c hc with h | ⟨j,hj⟩
+  · obtain ⟨l,hm,he⟩ := hp c h
+    exact ⟨l,hm,by simp [reopenPortComponents,pure c h l hm,he]⟩
+  · obtain ⟨l,hm,he⟩ := hl j c hj
+    rcases confined j c hj l hm with own | ⟨p,hs⟩
+    · exact ⟨l,hm,by simp [reopenPortComponents,own,he]⟩
+    · obtain ⟨i,hi⟩ := List.mem_iff_get.mp hs
+      have eq := congrFun (agree j) i
+      change local j ((scope j).get i)=x ((scope j).get i) at eq
+      rw [hi] at eq
+      exact ⟨l,hm,by simp [reopenPortComponents,p,← eq,he]⟩
+
+-- One global original port assignment admitted by all local projected
+-- CNFs suffices; no search through the Cartesian product of local
+-- witness tables. Choice here is the proof of existence: the JS
+-- producer actually stores each SCC witness during local enumeration.
+theorem componentPortProjection_recovery {n : Nat} {I : Type}
+    (F P : CNF n) (G : I → CNF n) (scope : I → List (Fin n))
+    (bad : (j : I) → List (Fin (scope j).length → Bool))
+    (owner : Fin n → Option I) (x : Assignment n)
+    (pure : ∀ c∈P, ∀ l∈c, owner l.1=none)
+    (confined : ∀ j c, c∈G j → ∀ l∈c,
+      owner l.1=some j ∨ (owner l.1=none ∧ l.1∈scope j))
+    (cover : ∀ c∈F, c∈P ∨ ∃ j, c∈G j)
+    (exactBad : ∀ j b, b∈bad j ↔ ¬∃ y : Assignment n,
+      Sat (G j) y ∧ portPattern (scope j) y=b)
+    (hp : Sat P x) (proj : ∀ j, Sat (localPortProjection (scope j) (bad j)) x) :
+    InhabitedSource ⟨n,F⟩ := by
+  classical
+  have choices : ∀ j, ∃ y : Assignment n,
+      Sat (G j) y ∧ portPattern (scope j) y=portPattern (scope j) x :=
+    fun j => (localPortProjection_exact (G j) (scope j) (bad j) (exactBad j) x).1 (proj j)
+  choose local hSat hAgree using choices
+  exact ⟨reopenPortComponents owner x local,
+    reopenPortComponents_exact F P G scope owner x local pure confined cover hp hSat hAgree⟩
+
+#print axioms localPortProjection_exact
+#print axioms componentPortProjection_recovery
+end PNPTerminalConsumerLeaves

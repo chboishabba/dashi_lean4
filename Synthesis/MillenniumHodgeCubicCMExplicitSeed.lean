@@ -333,7 +333,10 @@ plus or minus the identity.  No orientation generator follows from
 merely adjoining more involutions in that commutative field. -/
 theorem field_involution_scalar {F : Type*} [Field F] (x : F)
     (hx : x*x=1) : x=1 ∨ x= -1 := by
-  have h : (x-1)*(x+1)=0 := by nlinarith only [hx]
+  have h : (x-1)*(x+1)=0 := by
+    calc
+      (x-1)*(x+1) = x*x-1 := by ring
+      _ = 0 := by rw [hx, sub_self]
   rcases mul_eq_zero.mp h with h | h
   · exact Or.inl (sub_eq_zero.mp h)
   · exact Or.inr (eq_neg_of_add_eq_zero_left h)

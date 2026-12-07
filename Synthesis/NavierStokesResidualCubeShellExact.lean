@@ -121,4 +121,48 @@ theorem high_leg_critical_shell_factor (l h : ℝ) (hh : h ≠ 0) :
 #print axioms low_leg_critical_shell_factor
 #print axioms high_leg_critical_shell_factor
 
+
+/-- Activity of the same signed shell block includes the actual phase
+depletion and a half-gap. The other half-gap is retained for summation.
+No assertion about the magnitude of activity on arbitrary trajectories. -/
+theorem active_high_leg_allocation (d g z m : ℝ)
+    (hg : 0 ≤ g) (h : d*g*z ≤ m) :
+    d*g^2*z ≤ m*g := by
+  calc
+    d*g^2*z = (d*g*z)*g := by ring
+    _ ≤ m*g := mul_le_mul_of_nonneg_right h hg
+
+theorem active_low_leg_allocation (d g z m : ℝ)
+    (hg : 0 ≤ g) (h : d*g*z ≤ m) :
+    d*g^4*z ≤ m*g^3 := by
+  calc
+    d*g^4*z = (d*g*z)*g^3 := by ring
+    _ ≤ m*g^3 := mul_le_mul_of_nonneg_right h (pow_nonneg hg _)
+
+/-- The low-leg block coefficient is paid by its actual low critical
+amplitude times the square of that shell frequency, and two critical
+norm weights. l,h are square roots of the original shell scales. -/
+theorem low_leg_activity_critical_factor (l h : ℝ) :
+    l^5*h^2 = l^4*l*h*h := by ring
+
+/-- One signed block's actual production is zero when its certified
+envelope is zero. No division by an empty Fourier fibre. -/
+theorem zero_envelope_signed_block (T E : ℝ)
+    (h : |T| ≤ E) (hE : E = 0) : T = 0 := by
+  have h0 : |T| ≤ 0 := hE ▸ h
+  exact abs_eq_zero.mp (le_antisymm h0 (abs_nonneg T))
+
+/-- Good and bad faces of the very same energy budget are combined
+before using any continuation receiver. No derivative of the selector. -/
+theorem signed_activity_absorption (X Y ν C A b p q : ℝ)
+    (hY : 0 ≤ Y) (hp : p ≤ C*A*Y) (hq : q ≤ b*X)
+    (hA : C*A ≤ ν) :
+    p+q-2*ν*Y ≤ b*X-ν*Y := by
+  have h := mul_le_mul_of_nonneg_right hA hY
+  linarith only [hp,hq,h]
+
+#print axioms active_high_leg_allocation
+#print axioms active_low_leg_allocation
+#print axioms signed_activity_absorption
+
 end DASHI.NavierStokes.ResidualCube

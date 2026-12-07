@@ -5598,3 +5598,130 @@ theorem thresholdInit_cubic (n s b work : Nat) (hn : 1≤n) (hs : 1≤s)
 #print axioms thresholdInit_cubic
 end MCSP
 end PNPTerminalConsumerLeaves
+
+
+/-! §84: physical stage resource composition. Exact local phase contracts
+are still required at emitted-table level. Johl Brown / DASHI agent-assisted;
+classical polynomial composition, metered postcondition/write-footprint
+pattern from Anthropic Asm/Metered and PEqualNP comp_time (see audit). -/
+namespace PNPTerminalConsumerLeaves
+namespace MCSP
+
+-- A stage has two separate envelopes; duration never substitutes for
+-- a write footprint and vice versa.
+structure PhaseEnvelope where
+  extentDegree : Nat
+  timeDegree : Nat
+
+def h2StageEnvelopes (e : Nat) : List PhaseEnvelope :=
+  [⟨6,12⟩,⟨12,24⟩,⟨12*e,24*e⟩,⟨72*e,144*e⟩,
+   ⟨144*e,288*e⟩,⟨288*e,576*e⟩,⟨288*e*e,288*e*(4*e+1)⟩,
+   ⟨576*e*e,1440*e*e⟩]
+
+theorem h2StageEnvelopes_bound (e : Nat) (he : 1≤e)
+    (p : PhaseEnvelope) (hp : p∈h2StageEnvelopes e) :
+    p.extentDegree≤1440*e*e ∧ p.timeDegree≤1440*e*e := by
+  have h : e≤e*e := by
+    calc
+      e = e*1 := by simp
+      _ ≤ e*e := Nat.mul_le_mul_left e he
+  simp only [h2StageEnvelopes,List.mem_cons,List.not_mem_nil,or_false] at hp
+  rcases hp with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+    simp only [PhaseEnvelope.extentDegree,PhaseEnvelope.timeDegree] <;>
+    constructor <;> nlinarith
+
+-- A fresh local frame may require a larger high-water mark, but its
+-- completed retirement does not append a new permanent frame.
+def highWater (W : Nat) : List Nat → Nat
+  | [] => W
+  | x::xs => highWater (max W x) xs
+
+theorem highWater_bounded (W B : Nat) (sizes : List Nat)
+    (hW : W≤B) (each : ∀ x∈sizes, x≤B) :
+    highWater W sizes≤B := by
+  induction sizes generalizing W with
+  | nil => exact hW
+  | cons x xs ih =>
+    apply ih (max W x) (max_le hW (each x (by simp)))
+    intro y hy
+    exact each y (List.mem_cons_of_mem _ hy)
+
+theorem h2Pow_mono (X a d : Nat) (hX : 1≤X) (h : a≤d) :
+    X^a≤X^d := by
+  obtain ⟨k,rfl⟩ := Nat.exists_eq_add_of_le h
+  have pos : 1≤X^k := by
+    have q : 0<X^k := pow_pos (by omega) _
+    omega
+  rw [pow_add]
+  simpa using Nat.mul_le_mul_left (X^a) pos
+
+-- Aggregate already proved physical phases. The hypotheses refer to
+-- actual logical transitions and actual relative extent, not host
+-- dispatches; the final negative call must also include abort cost.
+theorem h2AggregateClock (n s b d C N init U W work : Nat)
+    (hN : 1≤N) (hd : 3≤d)
+    (hi : init≤100*(b+1)*(n+s+1)^3)
+    (hu : U≤C*(n+s+1)^d) (hw : W≤C*(n+s+1)^d)
+    (total : work≤(2*n+4)*N+n*n+5*n+7+init+N*(U+4*W+4)+1) :
+    work≤(24+5*C+100*(b+1))*N*(n+s+1)^d := by
+  let X := n+s+1
+  let Y := X^d
+  have hX : 1≤X := by dsimp [X]; omega
+  have hx : n≤X := by dsimp [X]; omega
+  have hY : 1≤Y := by
+    dsimp [Y]; have h : 0<X^d := pow_pos (by omega) _
+    omega
+  have h1 : X≤Y := by
+    simpa [Y] using h2Pow_mono X 1 d hX (by omega)
+  have h2 : X*X≤Y := by
+    simpa [Y,pow_two] using h2Pow_mono X 2 d hX (by omega)
+  have h3 : X^3≤Y := h2Pow_mono X 3 d hX hd
+  have hNY : Y≤N*Y := by
+    simpa using Nat.mul_le_mul_right Y hN
+  have hnY : n≤Y := hx.trans h1
+  have hn2 : n*n≤Y := (Nat.mul_le_mul hx hx).trans h2
+  have archiveA : (2*n+4)*N≤6*N*Y := by
+    calc
+      (2*n+4)*N ≤ (6*Y)*N := Nat.mul_le_mul_right N (by omega)
+      _ = 6*N*Y := by ring
+  have archiveB : n*n+5*n+7≤13*N*Y := by
+    have v : n*n+5*n+7≤13*Y := by omega
+    calc
+      _ ≤ 13*Y := v
+      _ ≤ 13*(N*Y) := Nat.mul_le_mul_left _ hNY
+      _ = _ := by ring
+  have initB : init≤100*(b+1)*N*Y := by
+    calc
+      init ≤ 100*(b+1)*X^3 := hi
+      _ ≤ 100*(b+1)*Y := Nat.mul_le_mul_left _ h3
+      _ ≤ 100*(b+1)*(N*Y) := Nat.mul_le_mul_left _ hNY
+      _ = _ := by ring
+  have localB : N*(U+4*W+4)≤(5*C+4)*N*Y := by
+    have v : U+4*W+4≤(5*C+4)*Y := by
+      change U≤C*Y at hu
+      change W≤C*Y at hw
+      nlinarith
+    calc
+      _ ≤ N*((5*C+4)*Y) := Nat.mul_le_mul_left _ v
+      _ = _ := by ring
+  have last : 1≤N*Y := hY.trans hNY
+  calc
+    work ≤ (2*n+4)*N+n*n+5*n+7+init+N*(U+4*W+4)+1 := total
+    _ ≤ 6*N*Y+13*N*Y+100*(b+1)*N*Y+(5*C+4)*N*Y+N*Y := by omega
+    _ = (24+5*C+100*(b+1))*N*(n+s+1)^d := by dsimp [Y,X]; ring
+
+-- Acceptance padding under the original deterministic transition.
+-- Once accept is reached, it cannot be lost by extending the clock.
+theorem h2Absorbing_iterate {State : Type} (step : State → State)
+    (accept : State) (stable : step accept=accept) (k : Nat) :
+    (step^[k]) accept=accept := by
+  induction k with
+  | zero => rfl
+  | succ k ih => rw [Function.iterate_succ_apply',ih,stable]
+
+#print axioms h2StageEnvelopes_bound
+#print axioms highWater_bounded
+#print axioms h2AggregateClock
+#print axioms h2Absorbing_iterate
+end MCSP
+end PNPTerminalConsumerLeaves

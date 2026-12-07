@@ -5772,3 +5772,132 @@ theorem unknown_not_boolean_reject (old : Circuit) (k : Nat) :
 #print axioms unknown_not_boolean_reject
 end MCSP
 end PNPTerminalConsumerLeaves
+
+
+/-! §85: reachable consumer sufficiency on the ORIGINAL prefix recurrence.
+Johl Brown / DASHI, agent-assisted. Reuse the existing ConsumerDescent /
+future-safe geometry, with original MergeFits and PrefixFits as semantic
+owners. Equality of extension languages does not imply equality of selected
+witness circuits, actual physical paths, or resource expenditure. -/
+namespace PNPTerminalConsumerLeaves
+namespace MCSP
+
+-- The consumer is the full candidate-extension predicate, not the syntax
+-- of the incumbent. Both legal incumbents realize the identical prefix.
+theorem h2MergeConsumer_samePrefix {n : Nat} (s : Nat)
+    (x : Table n) (k : Fin (2^n)) (old other C : Circuit)
+    (left : PrefixFits s k.val x old)
+    (right : PrefixFits s k.val x other) :
+    MergeFits s old k (x k) C ↔ MergeFits s other k (x k) C :=
+  (mergeFits_iff_prefixFits s x k old C left).trans
+    (mergeFits_iff_prefixFits s x k other C right).symm
+
+-- In particular a certified empty receipt is independent of the choice
+-- of legal incumbent on the same original prefix fibre.
+theorem h2EmptyConsumer_samePrefix {n : Nat} (s : Nat)
+    (x : Table n) (k : Fin (2^n)) (old other : Circuit)
+    (left : PrefixFits s k.val x old)
+    (right : PrefixFits s k.val x other) :
+    (¬ ∃ C, MergeFits s old k (x k) C) ↔
+      (¬ ∃ C, MergeFits s other k (x k) C) := by
+  constructor
+  · intro no h
+    obtain ⟨C,hC⟩ := h
+    exact no ⟨C,(h2MergeConsumer_samePrefix s x k old other C left right).2 hC⟩
+  · intro no h
+    obtain ⟨C,hC⟩ := h
+    exact no ⟨C,(h2MergeConsumer_samePrefix s x k old other C left right).1 hC⟩
+
+-- Unlike receiptMerge_exact, the local premise is only on legal prefix
+-- boundaries, with the actual next bit. Malformed/off-fibre calls need
+-- not be turned into Boolean rejection. UNKNOWN still cannot occur there.
+theorem h2PrefixRun_admitted {n : Nat} (hn : 0<n) (s : Nat)
+    (x : Table n) (receive : Circuit → Fin (2^n) → Bool → LocalReceipt)
+    (admitted : ∀ old (i : Fin (2^n)), PrefixFits s i.val x old →
+      localReceiptExact s old i (x i) (receive old i (x i)) ∧
+        receive old i (x i) ≠ .unknown)
+    (k : Nat) (hk : k≤2^n) :
+    prefixResult s k x (prefixRun x (receiptMerge receive) k) := by
+  induction k with
+  | zero =>
+    change PrefixFits s 0 x ⟨[],0⟩
+    refine ⟨?_,by simp,?_⟩
+    · simp [legalStandard,legalGates,hn]
+    · intro i hi
+      omega
+  | succ k ih =>
+    have hlt : k < 2^n := by omega
+    have prev := ih (by omega)
+    let i : Fin (2^n) := ⟨k,hlt⟩
+    cases ep : prefixRun x (receiptMerge receive) k with
+    | none =>
+      have empty : ¬ ∃ C, PrefixFits s k x C := by
+        simpa [ep,prefixResult] using prev
+      have step : prefixRun x (receiptMerge receive) (k+1) = none := by
+        simp [prefixRun,hlt,ep]
+      rw [step]
+      change ¬ ∃ C, PrefixFits s (k+1) x C
+      rintro ⟨C,legal,cap,agree⟩
+      exact empty ⟨C,legal,cap,fun j hj => agree j (by omega)⟩
+    | some old =>
+      have prior : PrefixFits s i.val x old := by
+        simpa [ep,prefixResult,i] using prev
+      have step : prefixRun x (receiptMerge receive) (k+1) =
+          receiptMerge receive old i (x i) := by
+        simp [prefixRun,hlt,ep,i]
+      rw [step]
+      obtain ⟨valid,total⟩ := admitted old i prior
+      cases er : receive old i (x i) with
+      | unknown => exact False.elim (total er)
+      | empty =>
+        have empty : ¬ ∃ C, MergeFits s old i (x i) C := by
+          simpa [er,localReceiptExact] using valid
+        simp only [receiptMerge,er,prefixResult]
+        rintro ⟨C,hC⟩
+        exact empty ⟨C,(mergeFits_iff_prefixFits s x i old C prior).2 hC⟩
+      | witness C =>
+        have good : MergeFits s old i (x i) C := by
+          simpa [er,localReceiptExact] using valid
+        simpa [receiptMerge,er,prefixResult,i] using
+          (mergeFits_iff_prefixFits s x i old C prior).1 good
+
+theorem h2PrefixFull_admitted {n : Nat} (hn : 0<n) (s : Nat)
+    (x : Table n) (receive : Circuit → Fin (2^n) → Bool → LocalReceipt)
+    (admitted : ∀ old (i : Fin (2^n)), PrefixFits s i.val x old →
+      localReceiptExact s old i (x i) (receive old i (x i)) ∧
+        receive old i (x i) ≠ .unknown) :
+    (∃ C, prefixRun x (receiptMerge receive) (2^n) = some C) ↔ Low n s x := by
+  have h := h2PrefixRun_admitted hn s x receive admitted (2^n) (le_refl _)
+  cases e : prefixRun x (receiptMerge receive) (2^n) with
+  | none =>
+    have empty : ¬ ∃ C, PrefixFits s (2^n) x C := by
+      simpa [e,prefixResult] using h
+    have high : ¬ Low n s x := fun low =>
+      empty ((prefixFull_iff_low s x).2 low)
+    simp [high]
+  | some C =>
+    have good : PrefixFits s (2^n) x C := by
+      simpa [e,prefixResult] using h
+    have low := (prefixFull_iff_low s x).1 ⟨C,good⟩
+    simp [low]
+
+-- Finite fixed-degree Cartesian odometer: count independently of
+-- concrete mask alphabet size. This is the arithmetic receiver, not a
+-- correspondence proof for the emitter's digit/carry transition rows.
+def h2OdometerCount (radix : Nat) : Nat → Nat
+  | 0 => 1
+  | d+1 => radix * h2OdometerCount radix d
+
+theorem h2OdometerCount_exact (radix d : Nat) :
+    h2OdometerCount radix d = radix^d := by
+  induction d with
+  | zero => rfl
+  | succ d ih => simp [h2OdometerCount,ih,pow_succ,Nat.mul_comm]
+
+#print axioms h2MergeConsumer_samePrefix
+#print axioms h2EmptyConsumer_samePrefix
+#print axioms h2PrefixRun_admitted
+#print axioms h2PrefixFull_admitted
+#print axioms h2OdometerCount_exact
+end MCSP
+end PNPTerminalConsumerLeaves

@@ -170,3 +170,68 @@ theorem disjoint_cut_charge (C : Finset ℤ) (events : List (Option ℤ)) :
 -- the actual physical trace to supply these events (one per step) and
 -- its local crossing protocol to reconstruct the observed transcript.
 end PNPMultiCutCrossing
+
+
+namespace PNPMultiCutCrossing
+
+-- §88: bounded ambiguity instead of an all-pairs-high fooling set.
+-- The fibre rank is a finite counting witness, not information assumed
+-- to be stored by the machine or an uncharged computation.
+-- Johl Brown / DASHI agent-assisted; classical counting prior art.
+theorem all_cuts_long_bounded {A C M : Type*}
+    [Fintype A] [Fintype C] [Fintype M]
+    (words : C → A → List M) (K B : Nat)
+    (rank : C → A → Fin B)
+    (faithful : ∀ c x y, words c x=words c y → rank c x=rank c y → x=y)
+    (large : Fintype.card C * (Fintype.card M+1)^K * B < Fintype.card A) :
+    ∃ x, ∀ c, K < (words c x).length := by
+  classical
+  by_contra h
+  push_neg at h
+  let chooseCut : A → C := fun x => Classical.choose (h x)
+  have short : ∀ x, (words (chooseCut x) x).length≤K :=
+    fun x => Classical.choose_spec (h x)
+  let code : A → C × (Fin K → Option M) × Fin B :=
+    fun x => (chooseCut x,shortCode K (words (chooseCut x) x),rank (chooseCut x) x)
+  have hc : Function.Injective code := by
+    intro x y eq
+    have e : chooseCut x=chooseCut y := congrArg Prod.fst eq
+    have ew : shortCode K (words (chooseCut x) x) =
+        shortCode K (words (chooseCut y) y) := congrArg (fun z => z.2.1) eq
+    have er : rank (chooseCut x) x=rank (chooseCut y) y :=
+      congrArg (fun z => z.2.2) eq
+    apply faithful (chooseCut x) x y
+    · apply shortCode_injective K _ _ (short x)
+      · simpa [e] using short y
+      · simpa [e] using ew
+    · simpa [e] using er
+  have hb := Fintype.card_le_of_injective code hc
+  have cap : Fintype.card A ≤ Fintype.card C*(Fintype.card M+1)^K*B := by
+    simpa [Nat.mul_assoc] using hb
+  exact (not_le_of_gt large) cap
+
+theorem same_run_lower_bounded {A C M : Type*}
+    [Fintype A] [Fintype C] [Fintype M]
+    (words : C → A → List M) (K B : Nat)
+    (rank : C → A → Fin B)
+    (faithful : ∀ c x y, words c x=words c y → rank c x=rank c y → x=y)
+    (cross : C → A → Nat) (time : A → Nat)
+    (charged : ∀ x, (∑ c, cross c x)≤time x)
+    (lengthBound : ∀ c x, (words c x).length≤cross c x+1)
+    (large : Fintype.card C * (Fintype.card M+1)^K * B < Fintype.card A) :
+    ∃ x, Fintype.card C*K≤time x := by
+  obtain ⟨x,hx⟩ := all_cuts_long_bounded words K B rank faithful large
+  refine ⟨x,?_⟩
+  calc
+    Fintype.card C*K = ∑ _c : C, K := by simp
+    _ ≤ ∑ c, cross c x := by
+      apply Finset.sum_le_sum
+      intro c _
+      have ha := hx c
+      have hb := lengthBound c x
+      omega
+    _ ≤ time x := charged x
+
+#print axioms all_cuts_long_bounded
+#print axioms same_run_lower_bounded
+end PNPMultiCutCrossing

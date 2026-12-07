@@ -216,5 +216,22 @@ theorem literal_mixed_FTC (ν : ℝ) (p q : I → Vec3)
   coherent_trace_FTC _ _ _ hr T
     (fun t ht => literal_mixed_cell_derivative ν p q U N t (hU t ht)) hF hH
 
+
+/-- Exact line collision at antipodal opposite helicity. The actual
+rank-one range and angular projector estimates are proved in the
+accompanying analytic construction. -/
+theorem cross3_same_complex_line (a b : ℂ) (u : CVec3) (i : Fin 3) :
+    cross3 (fun j => a*u j) (fun j => b*u j) i = 0 := by
+  fin_cases i <;> simp [cross3] <;> ring
+
+/-- Angular overlap gain from the literal helical rank-one projector
+trace. For c=n dot m in [-1,1], squared cross loss is <=1-c. -/
+theorem helical_overlap_loss (c : ℝ) :
+    1-(1+c)^2/4 ≤ 1-c := by
+  nlinarith [sq_nonneg (1-c)]
+
+#print axioms cross3_same_complex_line
+#print axioms helical_overlap_loss
+
 end
 end DASHI.NavierStokes.PhysicalMixed

@@ -344,4 +344,33 @@ theorem field_involution_scalar {F : Type*} [Field F] (x : F)
 #print axioms projected_commutator_excursion
 #print axioms field_involution_scalar
 
+
+/-- The scalar trace of A=a+bJ on the actual F-rank-20 block is
+20a. Together with the existing orientation encoder this gives a
+complete six-rational-coordinate decoder, not only a b-probe. -/
+def middleScalarTraceEncoder : Matrix (Fin 3) (Fin 3) ℚ :=
+  (20 : ℚ) • traceGram
+
+def middleScalarTraceDecoder : Matrix (Fin 3) (Fin 3) ℚ :=
+  (1/20 : ℚ) • traceDual
+
+theorem middleScalarTrace_roundTrip :
+    middleScalarTraceEncoder * middleScalarTraceDecoder = 1 ∧
+    middleScalarTraceDecoder * middleScalarTraceEncoder = 1 := by
+  constructor <;> ext i j <;> fin_cases i <;> fin_cases j <;> decide
+
+/-- If the actual recovered coefficient b has its cubic characteristic
+relation with nonzero constant, its inverse is a quadratic polynomial.
+This gives an explicit rational-polynomial inverse in the already
+realized scalar field, not a choice of an additional cycle. -/
+theorem cubic_coefficient_inverse {F : Type*} [Field F]
+    (b c2 c1 c0 : F)
+    (h : b^3+c2*b^2+c1*b+c0=0) (hc : c0 ≠ 0) :
+    b*(-(b^2+c2*b+c1)/c0)=1 := by
+  field_simp [hc]
+  linear_combination -h
+
+#print axioms middleScalarTrace_roundTrip
+#print axioms cubic_coefficient_inverse
+
 end DASHI.Hodge.CubicCM

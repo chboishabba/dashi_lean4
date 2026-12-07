@@ -882,3 +882,67 @@ theorem reference_sign_disjoint (x : ZMod 3) :
 #print axioms continuation_congr
 #print axioms reference_sign_disjoint
 end PNPPrimalSignedContraction
+
+
+/-! §102. Consumer-relative residual quotient: normalize future forms,
+union their forbidden values, and discard values impossible on a sign
+fibre. This is strictly different from retaining the raw linear image. -/
+namespace PNPConsumerResidual
+
+def sign (b : Bool) : ZMod 3 := if b then 2 else 1
+def support (x : ZMod 3) : Bool := decide (x ≠ 0)
+
+theorem sign_support (b : Bool) : support (sign b) = true := by
+  cases b <;> decide
+
+theorem sign_injective : Function.Injective sign := by
+  intro a b h
+  cases a <;> cases b <;> first | rfl | contradiction | decide at h
+
+theorem support_reflection (x : ZMod 3) : support (-x) = support x := by
+  fin_cases x <;> decide
+
+theorem sign_reflection (b : Bool) : sign (!b) = -sign b := by
+  cases b <;> decide
+
+theorem normalize_forbidden (s p t : ZMod 3) (hs : s ≠ 0) :
+    p + s*t ≠ 0 ↔ t ≠ -s*p := by
+  fin_cases s <;> fin_cases p <;> fin_cases t <;>
+    first | exact False.elim (hs rfl) | decide
+
+theorem union_forbidden {I : Type} (S : Finset I) (f : I → ZMod 3)
+    (x : ZMod 3) : (∀ i ∈ S, x ≠ f i) ↔ x ∉ S.image f := by
+  classical
+  constructor
+  · intro h hx
+    obtain ⟨i, hi, he⟩ := Finset.mem_image.mp hx
+    exact h i hi he.symm
+  · intro h i hi he
+    exact h (Finset.mem_image.mpr ⟨i,hi,he.symm⟩)
+
+theorem drop_zero_for_sign (x : ZMod 3) (hx : x ≠ 0)
+    (S : Finset (ZMod 3)) : x ∉ S.erase 0 ↔ x ∉ S := by
+  simp [Finset.mem_erase, hx]
+
+theorem forbidden_complete (S : Finset (ZMod 3))
+    (h : ∀ x : ZMod 3, x ≠ 0 → x ∈ S) (b : Bool) : sign b ∈ S := by
+  apply h
+  cases b <;> decide
+
+-- A row observer retains the actual independent linear forms;
+-- matching those values suffices for every row in their span.
+theorem retained_row_exact {I J : Type} [Fintype J]
+    (a : I → J → ZMod 3) (x y : J → ZMod 3)
+    (eq : ∀ i, ∑ j, a i j*x j = ∑ j, a i j*y j)
+    (K : Finset I) (c : I → ZMod 3) :
+    (∑ i ∈ K, c i * (∑ j, a i j*x j)) =
+    (∑ i ∈ K, c i * (∑ j, a i j*y j)) := by
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [eq i]
+
+#print axioms normalize_forbidden
+#print axioms union_forbidden
+#print axioms drop_zero_for_sign
+#print axioms retained_row_exact
+end PNPConsumerResidual

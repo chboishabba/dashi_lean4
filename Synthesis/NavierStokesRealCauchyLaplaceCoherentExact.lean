@@ -145,5 +145,40 @@ theorem integrated_trace_residual_bound
 #print axioms equal_rate_heat_merge
 #print axioms integrated_trace_residual_bound
 
+
+/-- The original fixed-output cells are merged only when their literal
+heat rates coincide. Empty groups are retained as zero. -/
+def rateGroupedCells {J : Type*} [DecidableEq J]
+    (g : I → J) (m : I → Coord → ℝ → ℝ) : J → Coord → ℝ → ℝ :=
+  fun j c t => ∑ i ∈ Finset.univ.filter (fun i => g i=j), m i c t
+
+theorem rate_grouped_heatFold {J : Type*} [Fintype J] [DecidableEq J]
+    (g : I → J) (r : J → ℝ) (m : I → Coord → ℝ → ℝ)
+    (t s : ℝ) (c : Coord) :
+    heatFold (fun i => r (g i)) m t s c =
+      heatFold r (rateGroupedCells g m) t s c := by
+  classical
+  unfold heatFold rateGroupedCells
+  simp_rw [Finset.mul_sum, Finset.sum_filter]
+  rw [Finset.sum_comm]
+  apply Finset.sum_congr rfl
+  intro i _
+  simp [mul_ite]
+
+theorem rate_grouped_Q {J : Type*} [Fintype J] [DecidableEq J]
+    (g : I → J) (r : J → ℝ) (m : I → Coord → ℝ → ℝ)
+    (hr : ∀ j, 0 < r j) (t : ℝ) :
+    Q (fun i => r (g i)) m t = Q r (rateGroupedCells g m) t := by
+  have hh : heatGram (fun i => r (g i)) m t =
+      heatGram r (rateGroupedCells g m) t := by
+    funext s
+    unfold heatGram
+    simp_rw [rate_grouped_heatFold g r m]
+  rw [Q_eq_heatGram_integral _ _ (fun i => hr (g i)) t,
+    Q_eq_heatGram_integral _ _ hr t, hh]
+
+#print axioms rate_grouped_heatFold
+#print axioms rate_grouped_Q
+
 end
 end DASHI.NavierStokes.RealCauchyTrace

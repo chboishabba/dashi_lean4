@@ -1166,3 +1166,42 @@ theorem pair_multiplicities :
 #print axioms unrestricted_image_iff
 #print axioms pair_multiplicities
 end PNPProjectiveColumnWitness
+
+
+/-! §106. The binary acceptance face becomes the Boolean zeta
+face under the original antipodal row complement. Six distinct
+projective columns cover a full rank-three ternary cube. -/
+namespace PNPBinaryCubeSaturation
+
+def accept (a b : Bool) : Bool := a || b
+def subsetBit (a b : Bool) : Bool := !a || b
+
+theorem rowComplement (a b : Bool) :
+    accept (!a) b = subsetBit a b := rfl
+
+def sign (a : Bool) : ZMod 3 := if a then 2 else 1
+
+theorem six_sign_section (x y z : ZMod 3) :
+    ∃ a b c d e f : Bool,
+      sign a + sign d + sign e = x ∧
+      sign b + sign d + sign f = y ∧
+      sign c + sign e + sign f = z := by
+  fin_cases x <;> fin_cases y <;> fin_cases z <;> decide
+
+-- Transport the six-column synthesis through an arbitrary linear map.
+-- No assertion about arbitrary sets of six directions.
+theorem transported_section {V : Type*} [AddCommGroup V]
+    [Module (ZMod 3) V] (u v w : V) (x y z : ZMod 3) :
+    ∃ a b c d e f : Bool,
+      (sign a • u + sign b • v + sign c • w) +
+        (sign d • (u+v) + sign e • (u+w) + sign f • (v+w)) =
+        x • u + y • v + z • w := by
+  obtain ⟨a,b,c,d,e,f,hx,hy,hz⟩ := six_sign_section x y z
+  refine ⟨a,b,c,d,e,f,?_⟩
+  rw [← hx, ← hy, ← hz]
+  simp only [smul_add, add_smul]
+  abel
+
+#print axioms six_sign_section
+#print axioms transported_section
+end PNPBinaryCubeSaturation

@@ -526,4 +526,27 @@ theorem relative_volume_pair_product {F : Type*} [Field F]
 
 #print axioms relative_volume_pair_product
 
+
+/-- Odd relative norm and two relative pair observations recover all
+three orientation signs. This is coefficient recovery, not algebraicity
+of the norm or pair tensors. -/
+theorem cubic_orientation_anchor {F : Type*} [Field F]
+    (a b c : F) (ha : a^2=1) (hb : b^2=1) (hc : c^2=1) :
+    (a*b*c)*(b*c)=a ∧
+    (a*b*c)*(a*c)=b ∧
+    (a*b*c)*(a*b)=c := by
+  constructor
+  · calc
+      (a*b*c)*(b*c) = a*b^2*c^2 := by ring
+      _ = a := by rw [hb,hc]; ring
+  · constructor
+    · calc
+        (a*b*c)*(a*c) = b*a^2*c^2 := by ring
+        _ = b := by rw [ha,hc]; ring
+    · calc
+        (a*b*c)*(a*b) = c*a^2*b^2 := by ring
+        _ = c := by rw [ha,hb]; ring
+
+#print axioms cubic_orientation_anchor
+
 end DASHI.Hodge.CubicCM

@@ -897,7 +897,9 @@ theorem sign_support (b : Bool) : support (sign b) = true := by
 
 theorem sign_injective : Function.Injective sign := by
   intro a b h
-  cases a <;> cases b <;> first | rfl | contradiction | decide at h
+  have hn : sign false ≠ sign true := by decide
+  cases a <;> cases b <;>
+    first | rfl | exact False.elim (hn h) | exact False.elim (hn h.symm)
 
 theorem support_reflection (x : ZMod 3) : support (-x) = support x := by
   fin_cases x <;> decide

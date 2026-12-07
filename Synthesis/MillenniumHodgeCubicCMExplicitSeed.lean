@@ -503,7 +503,15 @@ the alternating determinant coefficient, with its signed partner. -/
 theorem middle_determinant_normalization {F : Type*} [Field F]
     (g h t pi : F) (ht : t≠0) (hd : g*h=t^2*pi) :
     h*(g/t)=t*pi ∧ g*(-h/t)=-(t*pi) := by
-  constructor <;> field_simp [ht] <;> linear_combination hd
+  have hpos : h*(g/t)=t*pi := by
+    calc
+      h*(g/t) = (g*h)/t := by ring
+      _ = t*pi := by rw [hd]; field_simp [ht] <;> ring
+  constructor
+  · exact hpos
+  · calc
+      g*(-h/t) = -(h*(g/t)) := by ring
+      _ = -(t*pi) := by rw [hpos]
 
 #print axioms middle_determinant_normalization
 

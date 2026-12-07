@@ -5973,3 +5973,225 @@ theorem h2ClockRowMeter_bound (c p L J : Nat) (hc : 1≤c) (hJ : 1≤J) :
 #print axioms h2ClockRowMeter_bound
 end MCSP
 end PNPTerminalConsumerLeaves
+
+
+/-! §87: directly consume the original three terminal routes, not
+new terminal definitions. Johl Brown / DASHI agent-assisted.
+Classical finite descent, fooling sets and polynomial composition
+are prior art; existing original CNF and MCSP owners are reused. -/
+namespace PNPTerminalConsumerLeaves
+open PNPFixedSourceGain
+
+-- Multiplicity matters: retain every original clause occurrence.
+theorem terminalNoBreak_defect_le {n : Nat} (F : CNF n)
+    (x y : Assignment n)
+    (keep : ∀ c∈F, evalClause x c=true → evalClause y c=true) :
+    defectCount F y ≤ defectCount F x := by
+  induction F with
+  | nil => simp [defectCount]
+  | cons c cs ih =>
+    have tail := ih (fun z hz => keep z (List.mem_cons_of_mem _ hz))
+    cases hx : evalClause x c with
+    | true =>
+      have hy := keep c (by simp) hx
+      simpa [defectCount,hx,hy] using tail
+    | false =>
+      cases hy : evalClause y c <;>
+        simp [defectCount,hx,hy] at tail ⊢ <;> omega
+
+theorem terminalProductive_strict {n : Nat} (F : CNF n)
+    (x y : Assignment n) (move : productiveMove F x y) :
+    defectCount F y < defectCount F x := by
+  obtain ⟨keep,c,hc,hx,hy⟩ := move
+  induction F with
+  | nil => simp at hc
+  | cons d ds ih =>
+    have tk : ∀ z∈ds, evalClause x z=true → evalClause y z=true :=
+      fun z hz => keep z (List.mem_cons_of_mem _ hz)
+    rcases List.mem_cons.mp hc with eq | mem
+    · subst d
+      have tail := terminalNoBreak_defect_le ds x y tk
+      simp [defectCount,hx,hy] at tail ⊢
+      omega
+    · have tail := ih tk mem
+      cases hd : evalClause x d with
+      | true =>
+        have he := keep d (by simp) hd
+        simpa [defectCount,hd,he] using tail
+      | false =>
+        cases he : evalClause y d <;>
+          simp [defectCount,hd,he] at tail ⊢ <;> omega
+
+-- On an inhabited original source, the next productive query is
+-- inhabited at EVERY nonzero-defect incumbent, not just planted ones.
+theorem terminalProductive_exists {n : Nat} (F : CNF n)
+    (x w : Assignment n) (sat : Sat F w) (bad : 0<defectCount F x) :
+    productiveMove F x w := by
+  have notsat : ¬ Sat F x := fun h => by
+    have z := (defectCount_zero_iff F x).2 h
+    omega
+  have broken : ∃ c∈F, evalClause x c=false := by
+    classical
+    by_contra no
+    apply notsat
+    intro c hc
+    apply evalClause_witness.mp
+    cases e : evalClause x c with
+    | true => rfl
+    | false => exact False.elim (no ⟨c,hc,e⟩)
+  obtain ⟨c,hc,hx⟩ := broken
+  exact ⟨fun d hd _ => evalClause_witness.mpr (sat d hd),
+    c,hc,hx,evalClause_witness.mpr (sat c hc)⟩
+
+-- Bounded, executable semantic receiver. Refusal is NONE, not UNSAT.
+-- The query is the existing retainedAt ++ [repairAt] producer.
+def terminalRepairRun {n : Nat} (F : CNF n)
+    (acquire : Assignment n → Option (Assignment n)) :
+    Nat → Assignment n → Option (Assignment n)
+  | 0, x => if defectCount F x = 0 then some x else none
+  | fuel+1, x =>
+    if defectCount F x = 0 then some x
+    else (acquire x).bind (terminalRepairRun F acquire fuel)
+
+theorem terminalRepairRun_sound {n : Nat} (F : CNF n)
+    (acquire : Assignment n → Option (Assignment n))
+    (fuel : Nat) (x y : Assignment n)
+    (out : terminalRepairRun F acquire fuel x = some y) : Sat F y := by
+  induction fuel generalizing x with
+  | zero =>
+    by_cases h : defectCount F x=0
+    · have e : x=y := by simpa [terminalRepairRun,h] using out
+      subst y
+      exact (defectCount_zero_iff F x).1 h
+    · simp [terminalRepairRun,h] at out
+  | succ k ih =>
+    by_cases h : defectCount F x=0
+    · have e : x=y := by simpa [terminalRepairRun,h] using out
+      subst y
+      exact (defectCount_zero_iff F x).1 h
+    · cases e : acquire x with
+      | none => simp [terminalRepairRun,h,e] at out
+      | some z =>
+        apply ih z
+        simpa [terminalRepairRun,h,e] using out
+
+theorem terminalRepairRun_complete {n : Nat} (F : CNF n)
+    (acquire : Assignment n → Option (Assignment n))
+    (paidQuery : ∀ x, 0<defectCount F x →
+      ∃ y, acquire x=some y ∧ Sat (retainedAt F x ++ [repairAt F x]) y)
+    (fuel : Nat) (x : Assignment n) (cap : defectCount F x≤fuel) :
+    ∃ y, terminalRepairRun F acquire fuel x=some y ∧ Sat F y := by
+  induction fuel generalizing x with
+  | zero =>
+    have h : defectCount F x=0 := by omega
+    exact ⟨x,by simp [terminalRepairRun,h],(defectCount_zero_iff F x).1 h⟩
+  | succ k ih =>
+    by_cases h : defectCount F x=0
+    · exact ⟨x,by simp [terminalRepairRun,h],(defectCount_zero_iff F x).1 h⟩
+    · obtain ⟨z,ez,sz⟩ := paidQuery x (by omega)
+      have strict := terminalProductive_strict F x z
+        ((productiveSufficient_exact F x z).1 sz)
+      obtain ⟨y,ey,sy⟩ := ih z (by omega)
+      exact ⟨y,by simpa [terminalRepairRun,h,ez] using ey,sy⟩
+
+-- Direct S receiver: only the forward paid coverage is needed.
+-- Neither finite patch nor canonical realization is needed in this
+-- direction; no arbitrary failed diagnostic becomes an inhabited miss.
+theorem terminalCanonicalMisses_to_S {Code : Type} (run : Interpreter Code)
+    (raw : CanonicalRaw)
+    (covers : ∀ e c k, ∃ j L, ∀ F : Source, L ≤ grade F →
+      hit run e c k F → score (raw j F.1) F.2 = true)
+    (misses : CanonicalMisses raw) : S run := by
+  intro e c k L
+  obtain ⟨j,K,cover⟩ := covers e c k
+  obtain ⟨F,large,sat,miss⟩ := misses j (max L K)
+  refine ⟨F,(le_max_left L K).trans large,sat,?_⟩
+  intro h
+  have yes := cover F ((le_max_right L K).trans large) h
+  rw [miss] at yes
+  contradiction
+
+-- Reverse direction only requires actual canonical realization.
+theorem terminalS_to_CanonicalMisses {Code : Type} (run : Interpreter Code)
+    (raw : CanonicalRaw)
+    (realizes : ∀ j, ∃ e c k, ∀ F : Source,
+      score (raw j F.1) F.2=true → hit run e c k F)
+    (separate : S run) : CanonicalMisses raw := by
+  intro j L
+  obtain ⟨e,c,k,pull⟩ := realizes j
+  obtain ⟨F,large,sat,miss⟩ := separate e c k L
+  refine ⟨F,large,sat,?_⟩
+  cases h : score (raw j F.1) F.2 with
+  | false => rfl
+  | true => exact False.elim (miss (pull F h))
+
+namespace MCSP
+
+-- Actual same-run fooling set. A compressed cut code must retain the
+-- FULL configuration on these traces. If it has too few values then
+-- there is a genuine failure of the original machine at its clock.
+-- Neither existence of a sufficiently large source family nor an
+-- all-machine time-to-cut-capacity bound is supplied here.
+theorem terminalCutCapacity_failure {n : Nat} (mu : ℝ)
+    (M : Machine) (c k : Nat) {I K : Type} [Fintype I] [Fintype K]
+    (X : I → Table n) (Z : I → I → Table n) (t : I → Nat)
+    (code : I → K)
+    (low : ∀ i, Low n (threshold mu n) (X i))
+    (time : ∀ i, t i ≤ nearClock c n)
+    (before : ∀ i j, j<t i → (traceAt M (X i) j).cursor<k)
+    (after : ∀ i, k≤(traceAt M (X i) (t i)).cursor)
+    (left : ∀ i j (a : Fin (2^n)), a.val<k → Z i j a=X i a)
+    (right : ∀ i j (a : Fin (2^n)), k≤a.val → Z i j a=X j a)
+    (high : ∀ i j, i≠j → ¬ Low n (threshold mu n) (Z i j))
+    (faithful : ∀ i j, code i=code j →
+      traceAt M (X i) (t i)=traceAt M (X j) (t j))
+    (small : Fintype.card K<Fintype.card I) :
+    ∃ x : Table n, Failure mu M c n x := by
+  classical
+  by_contra no
+  have correct : ∀ x : Table n, ¬ Failure mu M c n x :=
+    fun x h => no ⟨x,h⟩
+  have accept : ∀ i, run M (nearClock c n) (X i)=some true := by
+    intro i
+    by_contra bad
+    exact correct (X i) ((failure_iff_three_arms mu M c n (X i)).2
+      (Or.inl ⟨low i,bad⟩))
+  have inject : Function.Injective code := by
+    intro i j eq
+    by_contra distinct
+    rcases le_total (t i) (t j) with h | h
+    · exact correct (Z i j) (midpoint_collision_failure mu M
+        (X i) (X j) (Z i j) c k (t i) (t j) h (time j)
+        (left i j) (right i j) (before i) (after j)
+        (faithful i j eq) (accept j) (high i j distinct))
+    · exact correct (Z j i) (midpoint_collision_failure mu M
+        (X j) (X i) (Z j i) c k (t j) (t i) h (time i)
+        (left j i) (right j i) (before j) (after i)
+        (faithful j i eq.symm) (accept i) (high j i (Ne.symm distinct)))
+  have bound := Fintype.card_le_of_injective code inject
+  omega
+
+-- Direct H2 composition: no new exponent depending on the denominator.
+theorem terminalAggregatePower (n s b d C N init U W work : Nat)
+    (hN : N=2^n) (hd : 3≤d) (hs : 1≤s) (hn : n+1≤s)
+    (hb : 100*d≤b) (root : s^b≤2^n)
+    (hi : init≤100*(b+1)*(n+s+1)^3)
+    (hu : U≤C*(n+s+1)^d) (hw : W≤C*(n+s+1)^d)
+    (total : work≤(2*n+4)*N+n*n+5*n+7+init+N*(U+4*W+4)+1) :
+    work^100 ≤ ((24+5*C+100*(b+1))*2^d)^100*2^(101*n) := by
+  subst N
+  have pos : 1≤(2:Nat)^n := by positivity
+  exact calibratedWorkPower n s d b (24+5*C+100*(b+1)) work hs hn hb root
+    (h2AggregateClock n s b d C (2^n) init U W work pos hd hi hu hw total)
+
+#print axioms terminalNoBreak_defect_le
+#print axioms terminalProductive_strict
+#print axioms terminalProductive_exists
+#print axioms terminalRepairRun_sound
+#print axioms terminalRepairRun_complete
+#print axioms terminalCanonicalMisses_to_S
+#print axioms terminalS_to_CanonicalMisses
+#print axioms terminalCutCapacity_failure
+#print axioms terminalAggregatePower
+end MCSP
+end PNPTerminalConsumerLeaves

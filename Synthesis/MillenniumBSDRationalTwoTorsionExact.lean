@@ -22,29 +22,35 @@ namespace Synthesis.Millennium.BSD
 def IsRationalTwoTorsion (P : RationalProjectivePoint) : Prop :=
   (2 : ℕ) • P = 0
 
-theorem rationalZeroTorsion_two_nsmul_zero :
-    (2 : ℕ) • rationalZeroTorsionPoint = 0 := by
+/-- The two other vertices of the literal torsion triangle cancel the
+chosen vertex twice.  Use actual group cancellation, rather than asking
+an arithmetic normalizer to infer a consequence of unused hypotheses. -/
+private theorem triangle_double_zero (a b c : RationalProjectivePoint)
+    (hab : a+b=c) (hac : a+c=b) : (2 : ℕ) • a = 0 := by
   rw [two_nsmul]
-  have h1 := rational_zero_add_one_torsion
-  have h2 := rational_zero_add_minusOne_torsion
-  rw [← h1] at h2
-  abel
+  apply add_right_cancel (b := b)
+  calc
+    (a+a)+b = a+(a+b) := add_assoc _ _ _
+    _ = a+c := congrArg (fun x => a+x) hab
+    _ = b := hac
+    _ = 0+b := (zero_add _).symm
+
+theorem rationalZeroTorsion_two_nsmul_zero :
+    (2 : ℕ) • rationalZeroTorsionPoint = 0 :=
+  triangle_double_zero _ _ _ rational_zero_add_one_torsion
+    rational_zero_add_minusOne_torsion
 
 theorem rationalOneTorsion_two_nsmul_zero :
-    (2 : ℕ) • rationalOneTorsionPoint = 0 := by
-  rw [two_nsmul]
-  have h1 := rational_zero_add_one_torsion
-  have h3 := rational_one_add_minusOne_torsion
-  rw [← h1] at h3
-  abel
+    (2 : ℕ) • rationalOneTorsionPoint = 0 :=
+  triangle_double_zero _ _ _
+    (by rw [add_comm]; exact rational_zero_add_one_torsion)
+    rational_one_add_minusOne_torsion
 
 theorem rationalMinusOneTorsion_two_nsmul_zero :
-    (2 : ℕ) • rationalMinusOneTorsionPoint = 0 := by
-  rw [two_nsmul]
-  have h2 := rational_zero_add_minusOne_torsion
-  have h3 := rational_one_add_minusOne_torsion
-  rw [← h2] at h3
-  abel
+    (2 : ℕ) • rationalMinusOneTorsionPoint = 0 :=
+  triangle_double_zero _ _ _
+    (by rw [add_comm]; exact rational_zero_add_minusOne_torsion)
+    (by rw [add_comm]; exact rational_one_add_minusOne_torsion)
 
 theorem rationalTwoTorsion_affine_eq_neg
     {x y : ℚ} (h : y ^ 2 = x ^ 3 - x)

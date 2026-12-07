@@ -6977,3 +6977,123 @@ theorem complementaryResidence_cost (x y : List Nat) (choose : List Bool)
 #print axioms complementaryResidence_cost
 end MCSP
 end PNPTerminalConsumerLeaves
+
+
+namespace PNPTerminalConsumerLeaves
+namespace MCSP
+
+-- Actual ordered residence schedule: the j-th segment selects one
+-- original donor, one region and its actual duration. No copying of
+-- data from an inactive donor's other regions.
+def residenceClock {I : Type} (owner : Nat → I) (times : I → Nat → Nat) :
+    Nat → Nat
+  | 0 => 0
+  | j+1 => residenceClock owner times j +
+      (times (owner j) (j+1)-times (owner j) j)
+
+theorem traceAt_add_exact {n : Nat} (M : Machine) (X : Table n) (a b : Nat) :
+    traceAt M X (a+b)=replay M X b (traceAt M X a) :=
+  replay_add_exact M X a b (initial M)
+
+-- Uniform induction on the actual ordered visit list (including
+-- reentries). Start-time controls agree at handoffs, not at the final
+-- halt, where the chosen donor's own outcome suffices.
+theorem orderedResidenceSplice {n : Nat} {I : Type} (M : Machine)
+    (X : I → Table n) (Z : Table n) (i0 : I)
+    (region : I → Int → Prop) (owner : Nat → I)
+    (times : I → Nat → Nat) (count : Nat)
+    (disjoint : ∀ i k p, i≠k → region i p → ¬region k p)
+    (start : ∀ i, times i 0=0)
+    (mono : ∀ i j, j<count → times i j≤times i (j+1))
+    (sync : ∀ j, j<count → ∀ i k,
+      ControlEq (traceAt M (X i) (times i j)) (traceAt M (X k) (times k j)))
+    (heads : ∀ i j, j<count → ∀ t, times i j≤t → t<times i (j+1) →
+      region (owner j) (traceAt M (X i) t).head)
+    (reads : ∀ j, j<count → ∀ t,
+      times (owner j) j≤t → t<times (owner j) (j+1) →
+      ∀ q, (traceAt M (X (owner j)) t).state=Sum.inr q →
+      inputAt Z (traceAt M (X (owner j)) t).cursor=
+        inputAt (X (owner j)) (traceAt M (X (owner j)) t).cursor)
+    (accept : ∀ i, run M (times i count) (X i)=some true) :
+    run M (residenceClock owner times count) Z=some true := by
+  classical
+  have inv : ∀ j, j≤count →
+      (∀ i p, region i p →
+        (traceAt M Z (residenceClock owner times j)).tape p=
+          (traceAt M (X i) (times i j)).tape p) ∧
+      (∃ i, ControlEq (traceAt M Z (residenceClock owner times j))
+        (traceAt M (X i) (times i j))) := by
+    intro j
+    induction j with
+    | zero =>
+      intro _
+      constructor
+      · intro i p hp
+        simp [residenceClock,start,traceAt,replay,initial]
+      · refine ⟨i0,?_⟩
+        rw [start]
+        exact ⟨rfl,rfl,rfl⟩
+    | succ j ih =>
+      intro hj
+      have lt : j<count := by omega
+      obtain ⟨mem,k,hk⟩ := ih (by omega)
+      let i := owner j
+      let d := times i (j+1)-times i j
+      let z := traceAt M Z (residenceClock owner times j)
+      let x := traceAt M (X i) (times i j)
+      have hd : times i j+d=times i (j+1) :=
+        Nat.add_sub_of_le (mono i j lt)
+      have headLocal : ∀ u, u<d → region i (replay M (X i) u x).head := by
+        intro u hu
+        change region i (replay M (X i) u (traceAt M (X i) (times i j))).head
+        rw [← traceAt_add_exact]
+        apply heads i j lt (times i j+u) (by omega)
+        omega
+      have readLocal : ∀ u, u<d → ∀ q, (replay M (X i) u x).state=Sum.inr q →
+          inputAt Z (replay M (X i) u x).cursor=
+            inputAt (X i) (replay M (X i) u x).cursor := by
+        intro u hu
+        dsimp [x]
+        rw [← traceAt_add_exact]
+        exact reads j lt (times i j+u) (by omega) (by omega)
+      obtain ⟨ctl,same,off⟩ := regionReplay_exact M (X i) Z (region i) d x z
+        (hk.trans (sync j lt k i)) (mem i) headLocal readLocal
+      have hz : traceAt M Z (residenceClock owner times (j+1))=replay M Z d z := by
+        exact traceAt_add_exact M Z (residenceClock owner times j) d
+      have hx : traceAt M (X i) (times i (j+1))=replay M (X i) d x := by
+        rw [← hd]
+        exact traceAt_add_exact M (X i) (times i j) d
+      constructor
+      · intro r p hp
+        by_cases eq : r=i
+        · subst r
+          rw [hz,hx]
+          exact same p hp
+        · have out : ¬region i p := disjoint r i p eq hp
+          let dr := times r (j+1)-times r j
+          have hr : times r j+dr=times r (j+1) :=
+            Nat.add_sub_of_le (mono r j lt)
+          have stay : ∀ u, u<dr →
+              ¬region r (replay M (X r) u (traceAt M (X r) (times r j))).head := by
+            intro u hu
+            rw [← traceAt_add_exact]
+            exact disjoint i r _ (Ne.symm eq)
+              (heads r j lt (times r j+u) (by omega) (by omega))
+          have untouched := replay_region_untouched M (X r) (region r) dr
+            (traceAt M (X r) (times r j)) stay p hp
+          rw [hz,off p out,mem r p hp,← untouched,← traceAt_add_exact,hr]
+      · refine ⟨i,?_⟩
+        rw [hz,hx]
+        exact ctl
+  obtain ⟨_,i,ctl⟩ := inv count le_rfl
+  have h := accept i
+  rw [run,runFrom_replay] at h ⊢
+  change outcome (traceAt M Z (residenceClock owner times count))=some true
+  change outcome (traceAt M (X i) (times i count))=some true at h
+  unfold outcome at h ⊢
+  rw [ctl.state]
+  exact h
+
+#print axioms orderedResidenceSplice
+end MCSP
+end PNPTerminalConsumerLeaves

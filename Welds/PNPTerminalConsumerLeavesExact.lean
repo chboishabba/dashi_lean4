@@ -5087,3 +5087,85 @@ theorem productiveDemand_seed (F : CNF n) (x w : Assignment n)
 #print axioms productiveDemand_seed
 end SupportDemand
 end PNPTerminalConsumerLeaves
+
+
+/-! §80: checked core transport, resolution of the common
+obstruction and change of incumbent. Original Sat, flipChart,
+supportLE and NoSupportExtension reused. Classical resolution and
+subsumption are prior art; Johl Brown / DASHI agent-assisted weld. -/
+namespace PNPTerminalConsumerLeaves
+open PNPFixedSourceGain
+section SupportCore
+variable {n : Nat}
+
+theorem supportCore_upward (H : CNF n) (x k s : Assignment n)
+    (dead : NoSupportExtension H x k) (inc : supportLE k s) :
+    NoSupportExtension H x s := by
+  intro w sw
+  exact dead w (fun i hi => sw i (inc i hi))
+
+-- Every originally true literal in c is disabled by k.
+-- For every initially false literal, its child obstruction can use
+-- only coordinates of k and that literal's own activation.
+-- This is the exact common-core resolution rule (not a minimum core).
+theorem supportCore_resolve (H : CNF n) (x k : Assignment n)
+    (c : List (Literal n)) (hc : c∈H)
+    (old : ∀ l∈c, x l.1=l.2 → k l.1=true)
+    (children : ∀ l∈c, x l.1≠l.2 →
+      ∃ child : Assignment n, NoSupportExtension H x child ∧
+        ∀ i, child i=true → i=l.1 ∨ k i=true) :
+    NoSupportExtension H x k := by
+  intro w kw sat
+  obtain ⟨l,hl,hw⟩ := sat c hc
+  by_cases eq : x l.1=l.2
+  · have active := kw l.1 (old l hl eq)
+    cases h : x l.1 <;> simp [flipChart,active,h] at hw eq <;> simp_all
+  · have active : w l.1=true := by
+      cases e : w l.1 with
+      | false => exact False.elim (eq (by simpa [flipChart,e] using hw))
+      | true => rfl
+    obtain ⟨child,dead,sub⟩ := children l hl eq
+    apply dead w _ sat
+    intro i hi
+    rcases sub i hi with same | inK
+    · simpa [same] using active
+    · exact kw i inK
+
+-- Guard clauses from the existing verified opposing-path replay
+-- are ordinary consequences of H. They are not arbitrary clauses
+-- supplied by the caller. This lemma consumes that soundness.
+theorem supportCore_of_consequence (H : CNF n) (x k : Assignment n)
+    (c : List (Literal n))
+    (sound : ∀ y, Sat H y → evalClause y c=true)
+    (guard : ∀ l∈c, x l.1=l.2 ∧ k l.1=true) :
+    NoSupportExtension H x k := by
+  intro w kw sat
+  obtain ⟨l,hl,hw⟩ := evalClause_witness.mp (sound _ sat)
+  obtain ⟨eq,hk⟩ := guard l hl
+  have active := kw l.1 hk
+  cases h : x l.1 <;> simp [flipChart,active,h] at hw eq <;> simp_all
+
+-- Source growth transport: previous satisfied clauses are kept.
+-- The original-coordinate consequence persists; an old activation
+-- mask by itself does NOT persist under a change of incumbent.
+theorem supportCore_source_growth (H J : CNF n) (x k : Assignment n)
+    (includes : ∀ c∈H, c∈J)
+    (dead : NoSupportExtension H x k) :
+    NoSupportExtension J x k := by
+  intro w kw sat
+  exact dead w kw (fun c hc => sat c (includes c hc))
+
+theorem supportGuard_source_growth (H J : CNF n)
+    (c : List (Literal n)) (includes : ∀ a∈H, a∈J)
+    (sound : ∀ y, Sat H y → evalClause y c=true) :
+    ∀ y, Sat J y → evalClause y c=true := by
+  intro y sat
+  exact sound y (fun a ha => sat a (includes a ha))
+
+#print axioms supportCore_upward
+#print axioms supportCore_resolve
+#print axioms supportCore_of_consequence
+#print axioms supportCore_source_growth
+#print axioms supportGuard_source_growth
+end SupportCore
+end PNPTerminalConsumerLeaves

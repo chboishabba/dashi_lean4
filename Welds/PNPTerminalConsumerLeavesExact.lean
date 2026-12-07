@@ -6583,3 +6583,57 @@ theorem sparseEntry_roundtrip {n : Nat} (M : Machine) (x : Table n)
 #print axioms sparseEntry_roundtrip
 end MCSP
 end PNPTerminalConsumerLeaves
+
+
+/-! §89: exact one-defect sufficient-query reverse witness on the
+original CNF, with its actual linear source grade. No new solver. -/
+namespace PNPTerminalConsumerLeaves
+open PNPFixedSourceGain
+
+theorem productiveDebtQuery_pull {n : Nat} (F : CNF n)
+    (seed : Assignment n) (y : Assignment (n+1))
+    (valid : Sat (retainedAt (debtCNF F) (debtLift seed false) ++
+      [repairAt (debtCNF F) (debtLift seed false)]) y) :
+    Sat F (debtPull y) := by
+  have move := (productiveSufficient_exact (debtCNF F)
+    (debtLift seed false) y).1 valid
+  have strict := terminalProductive_strict (debtCNF F) (debtLift seed false) y move
+  rw [debtSeed_one] at strict
+  have zero : defectCount (debtCNF F) y=0 := by omega
+  exact ((debtSat_iff F y).1 ((defectCount_zero_iff _ _).1 zero)).2
+
+theorem productiveDebtQuery_iff {n : Nat} (F : CNF n) (seed : Assignment n) :
+    (∃ y : Assignment (n+1),
+      Sat (retainedAt (debtCNF F) (debtLift seed false) ++
+        [repairAt (debtCNF F) (debtLift seed false)]) y) ↔
+    InhabitedSource ⟨n,F⟩ := by
+  constructor
+  · rintro ⟨y,hy⟩
+    exact ⟨debtPull y,productiveDebtQuery_pull F seed y hy⟩
+  · rintro ⟨w,hw⟩
+    have sat : Sat (debtCNF F) (debtLift w true) :=
+      (debtSat_iff F _).2 ⟨debtLift_switch w true, by
+        have eq : debtPull (debtLift w true)=w := by
+          funext i
+          exact debtLift_port w true i
+        rw [eq]
+        exact hw⟩
+    have bad : 0<defectCount (debtCNF F) (debtLift seed false) := by
+      rw [debtSeed_one]
+      decide
+    exact ⟨debtLift w true,(productiveSufficient_exact (debtCNF F)
+      (debtLift seed false) (debtLift w true)).2
+      (terminalProductive_exists _ _ _ sat bad)⟩
+
+theorem productiveDebtQuery_grade {n : Nat} (F : CNF n) (seed : Assignment n) :
+    grade ⟨n+1,retainedAt (debtCNF F) (debtLift seed false) ++
+      [repairAt (debtCNF F) (debtLift seed false)]⟩≤2*grade ⟨n,F⟩+4 := by
+  have a := productiveQuery_gradeBound (debtCNF F) (debtLift seed false)
+  have b := (debtSource_grade_bounds (⟨n,F⟩ : Source)).2
+  change grade ⟨n+1,debtCNF F⟩≤2*grade ⟨n,F⟩+3 at b
+  omega
+
+#print axioms productiveDebtQuery_pull
+#print axioms productiveDebtQuery_iff
+#print axioms productiveDebtQuery_grade
+end PNPTerminalConsumerLeaves

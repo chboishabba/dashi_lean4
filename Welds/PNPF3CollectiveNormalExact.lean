@@ -1011,3 +1011,91 @@ theorem future_injective {n : Nat} (A B : Fin n → Bool)
 #print axioms shift_union
 #print axioms future_injective
 end PNPSituatedResidual
+
+
+/-! §104: selected additive synthesis face, recursive value carry and
+complete boundary elimination. Tables are indexed by the full joint
+boundary, not by pairwise marginals. -/
+namespace PNPHyperfabricSynthesis
+
+def Face (a b c : ZMod 3) : Prop := c = a+b
+
+theorem face_unique (a b : ZMod 3) : ∃! c, Face a b c := by
+  exact ⟨a+b,rfl,fun c h => h⟩
+
+theorem pair_left_output (a c : ZMod 3) : ∃ b, Face a b c := by
+  refine ⟨c-a,?_⟩
+  unfold Face
+  ring
+
+theorem pair_right_output (b c : ZMod 3) : ∃ a, Face a b c := by
+  refine ⟨c-b,?_⟩
+  unfold Face
+  ring
+
+theorem pair_projections_not_joint : ¬ Face 0 0 1 := by decide
+
+theorem reassociate (a b c : ZMod 3) : (a+b)+c=a+(b+c) :=
+  add_assoc a b c
+
+-- Exact one-coordinate existential projection over the complete
+-- incident conjunction. The remaining factor is unchanged.
+theorem eliminate_exists {A B : Type} (p : A → B → Prop)
+    (q : B → Prop) (b : B) :
+    (∃ a, p a b ∧ q b) ↔ (∃ a, p a b) ∧ q b := by
+  constructor
+  · rintro ⟨a,h,k⟩
+    exact ⟨⟨a,h⟩,k⟩
+  · rintro ⟨⟨a,h⟩,k⟩
+    exact ⟨a,h,k⟩
+
+-- Weighted synthesis: disjoint interior assignments multiply,
+-- and alternative pivot values add. Independent surviving factors
+-- may be pulled out of the finite sum.
+theorem eliminate_weight {A : Type} [Fintype A]
+    (p : A → ℕ) (q : ℕ) :
+    (∑ a, p a * q) = (∑ a, p a)*q := by
+  rw [Finset.sum_mul]
+
+theorem unique_face_weight (a b : ZMod 3) (f : ZMod 3 → ℕ) :
+    (∑ c : ZMod 3, if Face a b c then f c else 0) = f (a+b) := by
+  classical
+  simp [Face]
+
+inductive SumTree where
+  | leaf : ZMod 3 → SumTree
+  | join : SumTree → SumTree → SumTree
+
+def value : SumTree → ZMod 3
+  | .leaf a => a
+  | .join a b => value a + value b
+
+-- A full assignment to the internal synthesis tree.
+inductive Lift : SumTree → ZMod 3 → Prop where
+  | leaf (a) : Lift (.leaf a) a
+  | join {a b x y} : Lift a x → Lift b y → Lift (.join a b) (x+y)
+
+theorem lift_exists (t : SumTree) : Lift t (value t) := by
+  induction t with
+  | leaf a => exact Lift.leaf a
+  | join a b ha hb => exact Lift.join ha hb
+
+theorem lift_exact {t : SumTree} {v : ZMod 3} (h : Lift t v) :
+    v=value t := by
+  induction h with
+  | leaf a => rfl
+  | join ha hb ihA ihB => simp [value,ihA,ihB]
+
+theorem lift_unique (t : SumTree) : ∃! v, Lift t v :=
+  ⟨value t,lift_exists t,fun _ h => lift_exact h⟩
+
+theorem tree_reassociate (a b c : SumTree) :
+    value (.join (.join a b) c)=value (.join a (.join b c)) := by
+  exact add_assoc _ _ _
+
+#print axioms face_unique
+#print axioms eliminate_exists
+#print axioms eliminate_weight
+#print axioms unique_face_weight
+#print axioms lift_unique
+end PNPHyperfabricSynthesis

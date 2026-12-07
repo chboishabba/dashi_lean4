@@ -6382,3 +6382,124 @@ theorem terminalRepairRun_clauseBudget {n : Nat} (F : CNF n)
 #print axioms productiveQuery_gradeBound
 #print axioms terminalRepairRun_clauseBudget
 end PNPTerminalConsumerLeaves
+
+
+/-! §89: sparse timestamped actual receipt, exact physical length.
+Johl Brown / DASHI agent-assisted; original online machine and
+crossing event owner retained. No all-machine lower bound inferred. -/
+namespace PNPTerminalConsumerLeaves
+namespace MCSP
+
+abbrev CrossingPayload (M : Machine) :=
+  Sum Bool (Fin (M.extraStates+1)) × Int × Nat
+
+noncomputable def sparseActualReceipt {n : Nat} (M : Machine)
+    (x : Table n) (cut : Int) : Nat → List (Nat × CrossingPayload M)
+  | 0 => []
+  | t+1 =>
+    match actualCutReceipt M x cut t with
+    | none => sparseActualReceipt M x cut t
+    | some r => (t,r)::sparseActualReceipt M x cut t
+
+theorem sparseActualReceipt_mem {n : Nat} (M : Machine) (x : Table n)
+    (cut : Int) (T t : Nat) (r : CrossingPayload M) :
+    (t,r)∈sparseActualReceipt M x cut T ↔
+      t<T ∧ actualCutReceipt M x cut t=some r := by
+  classical
+  induction T with
+  | zero => simp [sparseActualReceipt]
+  | succ k ih =>
+    cases e : actualCutReceipt M x cut k with
+    | none =>
+      simp only [sparseActualReceipt,e,ih]
+      constructor
+      · rintro ⟨ht,hr⟩
+        exact ⟨by omega,hr⟩
+      · rintro ⟨ht,hr⟩
+        have ne : t≠k := by
+          intro he
+          subst t
+          rw [e] at hr
+          contradiction
+        exact ⟨by omega,hr⟩
+    | some s =>
+      simp only [sparseActualReceipt,e,List.mem_cons,ih,Prod.mk.injEq]
+      constructor
+      · rintro (⟨ht,hr⟩ | ⟨ht,hr⟩)
+        · subst t
+          subst r
+          exact ⟨by omega,e⟩
+        · exact ⟨by omega,hr⟩
+      · rintro ⟨ht,hr⟩
+        by_cases he : t=k
+        · subst t
+          rw [e] at hr
+          exact Or.inl ⟨rfl,Option.some.inj hr.symm⟩
+        · exact Or.inr ⟨by omega,hr⟩
+
+theorem sparseActualReceipt_dense {n : Nat} (M : Machine)
+    (X Y : Table n) (cut : Int) (T : Nat)
+    (eq : sparseActualReceipt M X cut T=sparseActualReceipt M Y cut T) :
+    ∀ t, t<T → actualCutReceipt M X cut t=actualCutReceipt M Y cut t := by
+  intro t ht
+  cases hx : actualCutReceipt M X cut t with
+  | none =>
+    cases hy : actualCutReceipt M Y cut t with
+    | none => rfl
+    | some s =>
+      have m := (sparseActualReceipt_mem M Y cut T t s).2 ⟨ht,hy⟩
+      rw [← eq] at m
+      have bad := (sparseActualReceipt_mem M X cut T t s).1 m
+      rw [hx] at bad
+      simp at bad
+  | some s =>
+    have m := (sparseActualReceipt_mem M X cut T t s).2 ⟨ht,hx⟩
+    rw [eq] at m
+    exact ((sparseActualReceipt_mem M Y cut T t s).1 m).2.symm
+
+theorem sparseActualReceipt_length {n : Nat} (M : Machine)
+    (x : Table n) (cut : Int) (T : Nat) :
+    (sparseActualReceipt M x cut T).length =
+      PNPMultiCutCrossing.cutCount cut (actualCrossEvents M x T) := by
+  classical
+  induction T with
+  | zero => rfl
+  | succ t ih =>
+    have h := actualCrosses_event M x cut t
+    by_cases cross : actualCrosses M x cut t
+    · have ev := h.mp cross
+      simp [sparseActualReceipt,actualCutReceipt,cross,actualCrossEvents,
+        PNPMultiCutCrossing.cutCount,ev,ih]
+    · have ev : PNPMultiCutCrossing.crossingEvent (traceAt M x t).head
+          (traceAt M x (t+1)).head≠some cut := fun e => cross (h.mpr e)
+      simp [sparseActualReceipt,actualCutReceipt,cross,actualCrossEvents,
+        PNPMultiCutCrossing.cutCount,ev,ih]
+
+theorem sparseActualReceipt_charge {n : Nat} (M : Machine)
+    (x : Table n) (T : Nat) (cuts : Finset Int) :
+    (∑ cut ∈ cuts, (sparseActualReceipt M x cut T).length)≤T := by
+  simpa only [sparseActualReceipt_length] using
+    actualCrossEvents_charge M x T cuts
+
+-- Unlike the dense per-time array, these receipts have exactly one
+-- entry for each actual charged physical boundary crossing.
+theorem sparseActualReceipt_splice {n : Nat} (M : Machine) (X Y Z : Table n)
+    (cut : Int) (T : Nat)
+    (eq : sparseActualReceipt M X cut T=sparseActualReceipt M Y cut T)
+    (readL : ∀ t, t<T → (traceAt M X t).head≤cut →
+      ∀ q, (traceAt M X t).state=Sum.inr q →
+        inputAt Z (traceAt M X t).cursor=inputAt X (traceAt M X t).cursor)
+    (readR : ∀ t, t<T → cut<(traceAt M X t).head →
+      ∀ q, (traceAt M Y t).state=Sum.inr q →
+        inputAt Z (traceAt M Y t).cursor=inputAt Y (traceAt M Y t).cursor)
+    (hx : run M T X=some true) (hy : run M T Y=some true) :
+    run M T Z=some true :=
+  actualReceipt_splice M X Y Z cut T
+    (sparseActualReceipt_dense M X Y cut T eq) readL readR hx hy
+
+#print axioms sparseActualReceipt_dense
+#print axioms sparseActualReceipt_length
+#print axioms sparseActualReceipt_charge
+#print axioms sparseActualReceipt_splice
+end MCSP
+end PNPTerminalConsumerLeaves

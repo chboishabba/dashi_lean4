@@ -7667,3 +7667,55 @@ theorem functionalPortFamily_unique {I : Type} (a b c : I → Bool) :
 #print axioms privatePortPadding_exact
 #print axioms functionalPortFamily_unique
 end PNPTerminalConsumerLeaves
+
+
+/-! Source-bound proof replay for the pinned CSLib word-RAM DPLL
+preorder log (Refutation.lean, Matthew Doty, eb60e0d5). The executable
+adapter must additionally check that every leaf word is the address
+of an actual input clause and consume the whole log. -/
+namespace PNPTerminalConsumerLeaves
+namespace CSLibReplay
+
+inductive Tree (n : Nat) where
+  | leaf : List (Literal n) → Tree n
+  | branch : Fin n → Bool → Tree n → Tree n → Tree n
+
+def Valid {n : Nat} (F : CNF n) (pins : List (Literal n)) : Tree n → Prop
+  | .leaf c => c ∈ F ∧ ∀ l ∈ c, (l.1,!l.2) ∈ pins
+  | .branch v b left right =>
+    Valid F ((v,b)::pins) left ∧ Valid F ((v,!b)::pins) right
+
+theorem valid_sound {n : Nat} (F : CNF n) (x : Assignment n)
+    (t : Tree n) (pins : List (Literal n)) (h : Valid F pins t)
+    (agree : ∀ p ∈ pins, x p.1 = p.2) : ¬ Sat F x := by
+  induction t generalizing pins with
+  | leaf c =>
+    intro hs
+    obtain ⟨l,hl,he⟩ := hs c h.1
+    have ha := agree (l.1,!l.2) (h.2 l hl)
+    have e : l.2 = !l.2 := he.symm.trans ha
+    cases hb : l.2 <;> simp [hb] at e
+  | branch v b left right ihl ihr =>
+    by_cases he : x v = b
+    · apply ihl ((v,b)::pins) h.1
+      intro p hp
+      rcases List.mem_cons.mp hp with rfl | hp
+      · exact he
+      · exact agree p hp
+    · have he' : x v = !b := by
+        cases hx : x v <;> cases hb : b <;> simp_all
+      apply ihr ((v,!b)::pins) h.2
+      intro p hp
+      rcases List.mem_cons.mp hp with rfl | hp
+      · exact he'
+      · exact agree p hp
+
+theorem root_no_model {n : Nat} (F : CNF n) (t : Tree n)
+    (h : Valid F [] t) : ¬ ∃ x : Assignment n, Sat F x := by
+  rintro ⟨x,hx⟩
+  exact valid_sound F x t [] h (by simp) hx
+
+#print axioms valid_sound
+#print axioms root_no_model
+end CSLibReplay
+end PNPTerminalConsumerLeaves

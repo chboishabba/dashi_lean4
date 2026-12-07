@@ -3,6 +3,8 @@ import Synthesis.MillenniumBSDCMCongruentOneRankReductionExact
 import Synthesis.MillenniumBSDCMActualCentralMellinPositiveExact
 import Mathlib.Analysis.Analytic.Order
 import Mathlib.Analysis.Complex.CauchyIntegral
+import Mathlib.Analysis.SpecialFunctions.Gamma.Beta
+import Mathlib.Analysis.SpecialFunctions.Pow.Deriv
 
 /-!
 Original selected E32 rank closure, source-written pending native acceptance.
@@ -37,10 +39,10 @@ theorem cmOriginalCompletedL_analyticOrderAt_one_zero_pinnedJacobi :
   have h := cmActualCompletedL_pinnedJacobi_nonvanishingContinuation
   exact (h.2.1.analyticAt (1 : ℂ)).analyticOrderAt_eq_zero.mpr h.2.2.2
 
-/-- Selected original counted elliptic L-expression: rank zero,
+/-- Selected original completed elliptic L-expression: rank zero,
 actual initial-domain agreement, entire continuation and order zero.
-The separate Mathlib minimal-reduction/LFunction dictionary and the
-uncompleted nonvanishing-factor transport remain explicit scope checks. -/
+The initial expression uses the literal Mathlib LSeries; its existing
+minimal-reduction/coefficient proof chain requires native replay. -/
 theorem cmSelectedOriginalRankZero_and_completedLOrderZero :
     Module.rank ℤ RationalProjectivePoint = 0 ∧
     (∀ s : ℂ, (5 : ℝ) / 2 < s.re →
@@ -57,5 +59,84 @@ theorem cmSelectedOriginalRankZero_and_completedLOrderZero :
 #print axioms cmOriginalMordellWeil_ZRank_zero_pinnedFermat
 #print axioms cmOriginalCompletedL_analyticOrderAt_one_zero_pinnedJacobi
 #print axioms cmSelectedOriginalRankZero_and_completedLOrderZero
+
+
+/-- All original rational points, not merely a finite search, belong to
+the four-point set already classified by the actual torsion owner. -/
+theorem cmOriginalRationalPoints_four_pinnedFermat
+    (P : RationalProjectivePoint) :
+    P = 0 ∨ P = rationalZeroTorsionPoint ∨
+      P = rationalOneTorsionPoint ∨ P = rationalMinusOneTorsionPoint := by
+  apply (rationalTwoTorsion_classification P).mp
+  exact cmNoUnitAreaTriangle_forces_allRationalTwoTorsion
+    cmNoUnitAreaTriangle_pinnedFermat P
+
+/-- Remove the exact completion factor from the SAME existing function.
+Mathlib's reciprocal Gamma is entire, including at nonpositive integers;
+no division by a singular Gamma value in the initial-domain proof. -/
+noncomputable def cmOriginalUncompletedLContinuation (s : ℂ) : ℂ :=
+  (Complex.Gamma s)⁻¹ * ((cmEta32DecayRate : ℂ) ^ (-s))⁻¹ *
+    cmCompletedEllipticLContinuation s
+
+private theorem cmCompletionRate_ne_zero : (cmEta32DecayRate : ℂ) ≠ 0 :=
+  Complex.ofReal_ne_zero.mpr (ne_of_gt cmEta32DecayRate_pos)
+
+private theorem cmCompletionPower_ne_zero (s : ℂ) :
+    (cmEta32DecayRate : ℂ) ^ (-s) ≠ 0 :=
+  Complex.cpow_ne_zero_iff.mpr (Or.inl cmCompletionRate_ne_zero)
+
+theorem cmOriginalUncompletedLContinuation_entire :
+    Differentiable ℂ cmOriginalUncompletedLContinuation := by
+  have hp : Differentiable ℂ (fun s : ℂ => (cmEta32DecayRate : ℂ) ^ (-s)) :=
+    differentiable_neg.const_cpow (Or.inl cmCompletionRate_ne_zero)
+  exact (Complex.differentiable_one_div_Gamma.mul
+    (hp.inv cmCompletionPower_ne_zero)).mul cmCompletedEllipticLContinuation_entire
+
+/-- The initial series is the literal Mathlib LSeries of cmWeierstrass,
+not a replacement counted or formal series. -/
+theorem cmOriginalUncompletedLContinuation_agrees_mathlib
+    (s : ℂ) (hs : (5 : ℝ) / 2 < s.re) :
+    cmOriginalUncompletedLContinuation s = cmWeierstrass.LSeries s := by
+  have hg : Complex.Gamma s ≠ 0 :=
+    Complex.Gamma_ne_zero_of_re_pos (by linarith)
+  have hp := cmCompletionPower_ne_zero s
+  unfold cmOriginalUncompletedLContinuation
+  rw [cmActualCompletedL_agreesInitial_pinnedJacobi s hs]
+  unfold cmCompletedEllipticLInitial
+  rw [cmLSeries_is_literal_mathlib_LSeries]
+  field_simp [hg, hp]
+
+theorem cmOriginalUncompletedLContinuation_central_ne_zero :
+    cmOriginalUncompletedLContinuation 1 ≠ 0 := by
+  unfold cmOriginalUncompletedLContinuation
+  exact mul_ne_zero
+    (mul_ne_zero (inv_ne_zero (by rw [Complex.Gamma_one]; norm_num))
+      (inv_ne_zero (cmCompletionPower_ne_zero 1)))
+    cmCompletedEllipticLContinuation_central_ne_zero
+
+theorem cmOriginalUncompletedLContinuation_order_zero :
+    analyticOrderAt cmOriginalUncompletedLContinuation (1 : ℂ) = 0 :=
+  (cmOriginalUncompletedLContinuation_entire.analyticAt (1 : ℂ)).
+    analyticOrderAt_eq_zero.mpr cmOriginalUncompletedLContinuation_central_ne_zero
+
+/-- Selected weak BSD on the actual original rational point module and
+the entire continuation of the literal Mathlib elliptic LSeries.
+Both zero ranks are proved by existing original producers, not supplied
+as hypotheses. Native acceptance remains mandatory. -/
+theorem cmSelectedOriginalWeakBSD_rank_zero :
+    Module.rank ℤ RationalProjectivePoint = 0 ∧
+    (∀ s : ℂ, (5 : ℝ) / 2 < s.re →
+      cmOriginalUncompletedLContinuation s = cmWeierstrass.LSeries s) ∧
+    Differentiable ℂ cmOriginalUncompletedLContinuation ∧
+    analyticOrderAt cmOriginalUncompletedLContinuation (1 : ℂ) = 0 :=
+  ⟨cmOriginalMordellWeil_ZRank_zero_pinnedFermat,
+    cmOriginalUncompletedLContinuation_agrees_mathlib,
+    cmOriginalUncompletedLContinuation_entire,
+    cmOriginalUncompletedLContinuation_order_zero⟩
+
+#print axioms cmOriginalRationalPoints_four_pinnedFermat
+#print axioms cmOriginalUncompletedLContinuation_entire
+#print axioms cmOriginalUncompletedLContinuation_agrees_mathlib
+#print axioms cmSelectedOriginalWeakBSD_rank_zero
 
 end Synthesis.Millennium.BSD

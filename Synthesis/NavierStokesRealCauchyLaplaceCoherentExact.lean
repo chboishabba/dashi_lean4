@@ -246,5 +246,26 @@ theorem mixed_angular_shell_squared (h t : ℝ) (ht : 0<t) :
 #print axioms mixed_separated_shell_squared
 #print axioms mixed_angular_shell_squared
 
+
+/-- Critical energy allocations on the literal mixed triad with
+two comparable high radii. These are squared coefficient identities;
+the Waleffe and shell-summation premises are supplied separately. -/
+theorem critical_mixed_triad_shell_squared (p t : ℝ) (hp : 0<p) (ht : 0<t) :
+    p^5*t^2 = (p/t)^4*(p*t^3*t^3) ∧
+    p^5*t^2 = (p/t)^2*(t*p^3*t^3) := by
+  constructor <;> field_simp [ne_of_gt ht] <;> ring
+
+/-- Viscosity absorption for the actual mixed critical energy receiver.
+This does not assert the uniform joint occupancy hypothesis. -/
+theorem critical_joint_absorption (x y dx nu c theta b : ℝ)
+    (hy : 0 ≤ y) (hsmall : c*theta ≤ nu)
+    (h : dx+2*nu*y ≤ c*theta*y+b*x) :
+    dx+nu*y ≤ b*x := by
+  have h1 := mul_le_mul_of_nonneg_right hsmall hy
+  linarith
+
+#print axioms critical_mixed_triad_shell_squared
+#print axioms critical_joint_absorption
+
 end
 end DASHI.NavierStokes.RealCauchyTrace

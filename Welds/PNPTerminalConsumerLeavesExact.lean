@@ -6637,3 +6637,146 @@ theorem productiveDebtQuery_grade {n : Nat} (F : CNF n) (seed : Assignment n) :
 #print axioms productiveDebtQuery_iff
 #print axioms productiveDebtQuery_grade
 end PNPTerminalConsumerLeaves
+
+
+/-! §90: crossing-cursor boundary agreement is sufficient for the
+actual input read guard, even when the one-way input head stays.
+Original online machine, splice and sparse charge are reused.
+Johl Brown / DASHI, agent-assisted; crossing-sequence prior art. -/
+namespace PNPTerminalConsumerLeaves
+namespace MCSP
+
+theorem actualTrace_cursor_mono {n : Nat} (M : Machine) (X : Table n) :
+    Monotone (fun t : Nat => (traceAt M X t).cursor) := by
+  apply monotone_nat_of_le_succ
+  intro t
+  exact tick_cursor_ge M X (traceAt M X t)
+
+private theorem changeBetween (P : Nat → Prop) (a b : Nat)
+    (ab : a≤b) (different : ¬ (P a ↔ P b)) :
+    ∃ v, a≤v ∧ v<b ∧ ¬ (P v ↔ P (v+1)) := by
+  classical
+  induction b with
+  | zero =>
+    have e : a=0 := by omega
+    subst a
+    exact False.elim (different Iff.rfl)
+  | succ b ih =>
+    by_cases e : P b ↔ P (b+1)
+    · have h : a≤b := by
+        by_contra hn
+        have h' : a=b+1 := by omega
+        subst a
+        exact different Iff.rfl
+      obtain ⟨v,ha,hb,hv⟩ := ih h (fun h' => different (h'.trans e))
+      exact ⟨v,ha,by omega,hv⟩
+    · by_cases h : a≤b
+      · exact ⟨b,h,by omega,e⟩
+      · have h' : a=b+1 := by omega
+        subst a
+        exact False.elim (different Iff.rfl)
+
+private theorem actualSideChange {n : Nat} (M : Machine) (X : Table n)
+    (cut : Int) (a b : Nat) (ab : a≤b)
+    (different : ¬ ((traceAt M X a).head≤cut ↔ (traceAt M X b).head≤cut)) :
+    ∃ v, a≤v ∧ v<b ∧ actualCrosses M X cut v := by
+  obtain ⟨v,ha,hb,hv⟩ := changeBetween
+    (fun t => (traceAt M X t).head≤cut) a b ab different
+  refine ⟨v,ha,hb,?_⟩
+  unfold actualCrosses
+  by_cases h : (traceAt M X v).head≤cut
+  · left
+    exact ⟨h,lt_of_not_ge (fun hn => hv ⟨fun _ => hn,fun _ => h⟩)⟩
+  · right
+    refine ⟨lt_of_not_ge h,?_⟩
+    by_contra hn
+    exact hv ⟨fun hh => False.elim (h hh),fun hh => False.elim (hn hh)⟩
+
+-- If two donors see the same index from opposite sides, a crossing
+-- at that cursor is unavoidable. Equal arrival cursor is part of
+-- the ORIGINAL receipt; no equality of whole tape or read mask used.
+theorem oppositeRead_crossCursor {n : Nat} (M : Machine) (X Y : Table n)
+    (cut : Int) (T t u i : Nat)
+    (eq : ∀ v, v<T → actualCutReceipt M X cut v=actualCutReceipt M Y cut v)
+    (ht : t<T) (hu : u<T)
+    (left : (traceAt M X t).head≤cut)
+    (right : cut<(traceAt M Y u).head)
+    (xt : (traceAt M X t).cursor=i)
+    (yu : (traceAt M Y u).cursor=i) :
+    ∃ v, v<T ∧ actualCrosses M X cut v ∧
+      (traceAt M X (v+1)).cursor=i := by
+  have rx : ¬ (traceAt M X u).head≤cut := fun h =>
+    (not_le_of_gt right) ((actualReceipt_side M X Y u T cut eq (by omega)).1 h)
+  have mx := actualTrace_cursor_mono M X
+  have my := actualTrace_cursor_mono M Y
+  rcases le_total t u with h | h
+  · obtain ⟨v,hv,hvu,cross⟩ := actualSideChange M X cut t u h
+      (fun same => rx (same.mp left))
+    have vT : v<T := by omega
+    have ec := (actualReceipt_control M X Y cut v (eq v vT) cross).cursor
+    have lo := mx (show t≤v+1 by omega)
+    have hi := my (show v+1≤u by omega)
+    exact ⟨v,vT,cross,by omega⟩
+  · obtain ⟨v,hv,hvt,cross⟩ := actualSideChange M X cut u t h
+      (fun same => rx (same.mpr left))
+    have vT : v<T := by omega
+    have ec := (actualReceipt_control M X Y cut v (eq v vT) cross).cursor
+    have lo := my (show u≤v+1 by omega)
+    have hi := mx (show v+1≤t by omega)
+    exact ⟨v,vT,cross,by omega⟩
+
+def leftReadIndex {n : Nat} (M : Machine) (X : Table n)
+    (cut : Int) (T : Nat) (i : Fin (2^n)) : Prop :=
+  ∃ t, t<T ∧ (traceAt M X t).head≤cut ∧ (traceAt M X t).cursor=i.val
+
+noncomputable def boundaryHybrid {n : Nat} (M : Machine)
+    (X Y : Table n) (cut : Int) (T : Nat) : Table n := by
+  classical
+  exact fun i => if leftReadIndex M X cut T i then X i else Y i
+
+-- One Boolean at each crossing cursor suffices as overlap guard.
+-- At EOF the inputAt value is already fixed. All cursor-stay
+-- observations are covered, including observations before consumption.
+theorem boundaryHybrid_accept {n : Nat} (M : Machine) (X Y : Table n)
+    (cut : Int) (T : Nat)
+    (eq : sparseActualReceipt M X cut T=sparseActualReceipt M Y cut T)
+    (boundary : ∀ v, v<T → actualCrosses M X cut v →
+      ∀ i : Fin (2^n), (traceAt M X (v+1)).cursor=i.val → X i=Y i)
+    (hx : run M T X=some true) (hy : run M T Y=some true) :
+    run M T (boundaryHybrid M X Y cut T)=some true := by
+  classical
+  have dense := sparseActualReceipt_dense M X Y cut T eq
+  apply sparseActualReceipt_splice M X Y (boundaryHybrid M X Y cut T) cut T eq
+  · intro t ht hl q hq
+    unfold inputAt
+    split
+    · rename_i h
+      have e : leftReadIndex M X cut T ⟨(traceAt M X t).cursor,h⟩ :=
+        ⟨t,ht,hl,rfl⟩
+      simp [boundaryHybrid,e]
+    · rfl
+  · intro t ht hr q hq
+    unfold inputAt
+    split
+    · rename_i h
+      let i : Fin (2^n) := ⟨(traceAt M Y t).cursor,h⟩
+      change (if boundaryHybrid M X Y cut T i then (1:Fin 3) else 0) =
+        (if Y i then 1 else 0)
+      by_cases e : leftReadIndex M X cut T i
+      · obtain ⟨u,hu,hl,xi⟩ := e
+        have ry : cut<(traceAt M Y t).head :=
+          lt_of_not_ge (fun h' => (not_le_of_gt hr)
+            ((actualReceipt_side M X Y t T cut dense (by omega)).2 h'))
+        obtain ⟨v,hv,cross,vc⟩ := oppositeRead_crossCursor M X Y cut T u t i.val
+          dense hu ht hl ry xi rfl
+        have bit := boundary v hv cross i vc
+        simp [boundaryHybrid,e,bit]
+      · simp [boundaryHybrid,e]
+    · rfl
+  · exact hx
+  · exact hy
+
+#print axioms oppositeRead_crossCursor
+#print axioms boundaryHybrid_accept
+end MCSP
+end PNPTerminalConsumerLeaves

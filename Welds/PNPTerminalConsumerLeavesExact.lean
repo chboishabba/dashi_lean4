@@ -4925,7 +4925,8 @@ def productiveMove (F : CNF n) (x y : Assignment n) : Prop :=
 def retainedConfined (block : Fin n → Fin d)
     (F : CNF n) (x : Assignment n) : Prop :=
   ∀ c∈F, evalClause x c=true →
-    ∃ j, ∀ l∈c, block l.1=j
+    (∃ j, ∀ l∈c, block l.1=j) ∨
+      ∃ i, (i,true)∈c ∧ (i,false)∈c
 
 def singleAxis (block : Fin n → Fin d) (x y : Assignment n)
     (j : Fin d) : Assignment n :=
@@ -4946,13 +4947,17 @@ theorem productiveComponent_iff (block : Fin n → Fin d)
     let j := block l.1
     refine ⟨j,y,?_,c,hc,hfalse,?_⟩
     · intro D hD hx
-      obtain ⟨k,hk⟩ := confined D hD hx
-      obtain ⟨u,hu,hxu⟩ := evalClause_witness.mp hx
-      obtain ⟨v,hv,hyv⟩ := evalClause_witness.mp (retain D hD hx)
-      have stable : stableBlock block x y D :=
-        ⟨k,⟨u,hu,hk u hu,hxu⟩,⟨v,hv,hk v hv,hyv⟩⟩
-      exact (stableBlock_iff_allVertices block x y D).mp stable
-        (fun i => decide (i=j))
+      rcases confined D hD hx with ⟨k,hk⟩ | ⟨i,ht,hf⟩
+      · obtain ⟨u,hu,hxu⟩ := evalClause_witness.mp hx
+        obtain ⟨v,hv,hyv⟩ := evalClause_witness.mp (retain D hD hx)
+        have stable : stableBlock block x y D :=
+          ⟨k,⟨u,hu,hk u hu,hxu⟩,⟨v,hv,hk v hv,hyv⟩⟩
+        exact (stableBlock_iff_allVertices block x y D).mp stable
+          (fun i => decide (i=j))
+      · apply evalClause_witness.mpr
+        cases hi : singleAxis block x y j i with
+        | false => exact ⟨(i,false),hf,hi⟩
+        | true => exact ⟨(i,true),ht,hi⟩
     · apply evalClause_witness.mpr
       exact ⟨l,hl,by simp [singleAxis,repairVertex,j,hval]⟩
   · rintro ⟨j,y,h⟩

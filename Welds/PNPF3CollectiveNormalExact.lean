@@ -773,3 +773,43 @@ theorem chain_has_unique_lift (a : Bool) (bs : List Bool) :
 #print axioms chain_exact
 #print axioms chain_has_unique_lift
 end PNPFunctionalMotif
+
+
+namespace PNPFunctionalMotif
+
+-- A single nonzero reference homogenizes every affine row.
+-- The same reference is used by all rows and all source coordinates.
+theorem homogeneous_row {n : Nat} (a b : Fin n → ZMod 3)
+    (t h : ZMod 3) (hh : h≠0) :
+    (∑ i, a i*(h*(1+b i))) = h*(t+∑ i, a i) ↔
+      (∑ i, a i*b i)=t := by
+  classical
+  have e : (∑ i, a i*(h*(1+b i))) =
+      h*((∑ i, a i)+(∑ i, a i*b i)) := by
+    rw [← Finset.sum_add_distrib,Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro i hi
+    ring
+  rw [e]
+  constructor
+  · intro he
+    have hz : h*((∑ i, a i*b i)-t)=0 := by
+      linear_combination he
+    exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left hh)
+  · intro he
+    rw [he,add_comm t]
+
+theorem signed_bit_reopen (h : ZMod 3) (b : Bool) (hh : h≠0) :
+    h*(1+bit b)≠0 ∧ h*(h*(1+bit b))-1=bit b := by
+  fin_cases h <;> cases b <;> first | exact False.elim (hh rfl) | decide
+
+-- Use a case split on the three actual residues; no extension field
+-- Frobenius or a new scalar codec is introduced.
+theorem full_support_bit_unique (h y : ZMod 3) (hh : h≠0) (hy : y≠0) :
+    ∃! b : Bool, y=h*(1+bit b) := by
+  fin_cases h <;> fin_cases y <;> first | exact False.elim (hh rfl) | exact False.elim (hy rfl) | decide
+
+#print axioms homogeneous_row
+#print axioms signed_bit_reopen
+#print axioms full_support_bit_unique
+end PNPFunctionalMotif

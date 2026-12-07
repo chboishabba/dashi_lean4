@@ -1,0 +1,7 @@
+import Synthesis.MillenniumHodgeDicksonOriginalDegreeZeroChartValuesExact
+
+#print axioms DASHI.Hodge.DicksonCoupled.originalChartDenominatorUnit_spec
+#print axioms DASHI.Hodge.DicksonCoupled.originalChartDegreeZeroValue_zero
+#print axioms DASHI.Hodge.DicksonCoupled.originalChartDegreeZeroValue_cone_zero
+#print axioms DASHI.Hodge.DicksonCoupled.originalChartDegreeZeroValue_generator
+#print axioms DASHI.Hodge.DicksonCoupled.originalChartDegreeZeroValue_mul

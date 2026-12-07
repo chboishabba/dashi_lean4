@@ -1,0 +1,5 @@
+import Synthesis.MillenniumHodgeDicksonGenericProjectionDegreeExact
+
+#print axioms DASHI.Hodge.DicksonCoupled.fold_seventh_injective
+#print axioms DASHI.Hodge.DicksonCoupled.coupledProjection_injective
+#print axioms DASHI.Hodge.DicksonCoupled.fiveDeckEquiv

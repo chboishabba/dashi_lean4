@@ -1253,3 +1253,71 @@ theorem saturation_preserved {V : Type*} [AddGroup V] (v : V) :
 #print axioms dual_step
 #print axioms fill_single_hole
 end PNPKernelSpan
+
+
+/-! §108. Disjoint source witnesses compose by additive conservation.
+Pairwise projections alone do not establish cyclic compatibility. -/
+namespace PNPDyadicContribution
+
+theorem conserved_iff_antipode {V : Type*} [AddCommGroup V] (a b : V) :
+    a+b=0 ↔ a = -b := by
+  constructor
+  · intro h
+    calc
+      a = (a+b)-b := by abel
+      _ = -b := by rw [h]; simp
+  · intro h
+    rw [h]
+    simp
+
+theorem disjoint_join {A B V : Type*} [AddCommGroup V]
+    (f : A → V) (g : B → V) (t : V) :
+    (∃ a b, f a + g b = t) ↔
+      ∃ x y, (∃ a, f a=x) ∧ (∃ b, g b=y) ∧ x+y=t := by
+  constructor
+  · rintro ⟨a,b,h⟩
+    exact ⟨f a,g b,⟨a,rfl⟩,⟨b,rfl⟩,h⟩
+  · rintro ⟨x,y,⟨a,ha⟩,⟨b,hb⟩,h⟩
+    exact ⟨a,b,by rw [ha,hb]; exact h⟩
+
+def compose {A B C : Type*} (R : A → B → Prop) (S : B → C → Prop)
+    (a : A) (c : C) : Prop := ∃ b, R a b ∧ S b c
+
+theorem compose_assoc {A B C D : Type*}
+    (R : A → B → Prop) (S : B → C → Prop) (T : C → D → Prop)
+    (a : A) (d : D) :
+    compose (compose R S) T a d ↔ compose R (compose S T) a d := by
+  constructor
+  · rintro ⟨c,⟨b,hR,hS⟩,hT⟩
+    exact ⟨b,hR,⟨c,hS,hT⟩⟩
+  · rintro ⟨b,hR,⟨c,hS,hT⟩⟩
+    exact ⟨c,⟨b,hR,hS⟩,hT⟩
+
+theorem cycle_cut {A B C : Type*}
+    (R : A → B → Prop) (S : B → C → Prop) (T : C → A → Prop) :
+    (∃ a b c, R a b ∧ S b c ∧ T c a) ↔
+      ∃ a, compose (compose R S) T a a := by
+  constructor
+  · rintro ⟨a,b,c,hr,hs,ht⟩
+    exact ⟨a,c,⟨b,hr,hs⟩,ht⟩
+  · rintro ⟨a,c,⟨b,hr,hs⟩,ht⟩
+    exact ⟨a,b,c,hr,hs,ht⟩
+
+theorem component_split {A B : Type*} (p : A → Prop) (q : B → Prop) :
+    (∃ a b, p a ∧ q b) ↔ (∃ a,p a) ∧ (∃ b,q b) := by
+  constructor
+  · rintro ⟨a,b,ha,hb⟩
+    exact ⟨⟨a,ha⟩,⟨b,hb⟩⟩
+  · rintro ⟨⟨a,ha⟩,⟨b,hb⟩⟩
+    exact ⟨a,b,ha,hb⟩
+
+-- All unary projections are inhabited on both Boolean signs, yet
+-- the three-cycle equality/equality/antipode has no section.
+theorem frustrated_cycle :
+    ¬ ∃ a b c : Bool, a=b ∧ b=c ∧ c=(!a) := by decide
+
+#print axioms disjoint_join
+#print axioms compose_assoc
+#print axioms cycle_cut
+#print axioms frustrated_cycle
+end PNPDyadicContribution

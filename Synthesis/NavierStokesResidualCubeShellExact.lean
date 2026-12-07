@@ -258,4 +258,21 @@ theorem heat_rate_gap (ν pp qq pq kk : ℝ)
 #print axioms heat_quadratic_nonresonant_correction
 #print axioms heat_rate_gap
 
+
+/-- Literal integer sphere coordinate for one fixed output and heat
+gap. The doubled lattice retains parity rather than aliasing it. -/
+theorem heat_gap_shifted_sphere (px py pz kx ky kz : ℤ) :
+    (2*px-kx)^2+(2*py-ky)^2+(2*pz-kz)^2 =
+    kx^2+ky^2+kz^2-4*(px*(kx-px)+py*(ky-py)+pz*(kz-pz)) := by
+  ring
+
+/-- A nonnegative squared sum cannot exceed its fibre count times the
+squared sum of its entries, in the two-entry base case. Full divisor
+counting and finite summation are in the accompanying analytic proof. -/
+theorem resonant_two_entry_count_bound (a b : ℝ) :
+    (a+b)^2 ≤ 2*(a^2+b^2) := by
+  nlinarith [sq_nonneg (a-b)]
+
+#print axioms heat_gap_shifted_sphere
+
 end DASHI.NavierStokes.ResidualCube

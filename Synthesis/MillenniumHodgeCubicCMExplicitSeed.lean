@@ -515,4 +515,15 @@ theorem middle_determinant_normalization {F : Type*} [Field F]
 
 #print axioms middle_determinant_normalization
 
+
+/-- The determinant-pairing square is a metric Gram determinant.
+This determines the unoriented tensor square, not a signed
+algebraic volume generator. -/
+theorem relative_volume_pair_product {F : Type*} [Field F]
+    (A D B : Matrix (Fin 6) (Fin 6) F) :
+    (A.transpose * D * B).det = A.det * D.det * B.det := by
+  rw [Matrix.det_mul, Matrix.det_mul, Matrix.det_transpose]
+
+#print axioms relative_volume_pair_product
+
 end DASHI.Hodge.CubicCM

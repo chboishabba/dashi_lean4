@@ -218,5 +218,16 @@ theorem distant_cubic_count_budget (H L p : ℝ)
 
 #print axioms distant_cubic_count_budget
 
+
+/-- Actual distant angular mask: output fifth-power count can be
+charged to the fourth power of a comparable input radius. -/
+theorem distant_angular_count_budget (h L p : ℝ)
+    (hL : 0<L) (hp : L^4*h^5 ≤ 16*p^4) :
+    h^5 ≤ 16*p^4/L^4 := by
+  apply (le_div_iff₀ (pow_pos hL 4)).2
+  nlinarith only [hp]
+
+#print axioms distant_angular_count_budget
+
 end
 end DASHI.NavierStokes.RealCauchyTrace

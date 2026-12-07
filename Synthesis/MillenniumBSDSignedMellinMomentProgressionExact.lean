@@ -246,7 +246,7 @@ theorem squared_root_relative_error (m a w tail κ : ℝ)
     (1-κ)*a*|w| ≤ |m| ∧ |a*w+m| ≤ κ*a*|w| := by
   have hsum : a*w = -m-tail := by linarith
   have htri : |a*w| ≤ |m|+|tail| := by
-    rw [hsum, ← neg_add, abs_neg]
+    rw [hsum, show -m-tail = -(m+tail) by ring, abs_neg]
     exact abs_add_le _ _
   rw [abs_mul, abs_of_pos ha] at htri
   constructor

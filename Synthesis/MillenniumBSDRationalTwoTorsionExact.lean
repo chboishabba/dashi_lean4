@@ -113,14 +113,14 @@ theorem rationalTwoTorsion_classification
     · exact rationalOneTorsion_two_nsmul_zero
     · exact rationalMinusOneTorsion_two_nsmul_zero
 
-def rationalTwoTorsionSubgroup : Subgroup RationalProjectivePoint where
+def rationalTwoTorsionSubgroup : AddSubgroup RationalProjectivePoint where
   carrier := {P | IsRationalTwoTorsion P}
-  one_mem' := by simp [IsRationalTwoTorsion]
-  mul_mem' := by
+  zero_mem' := by simp [IsRationalTwoTorsion]
+  add_mem' := by
     intro P Q hP hQ
     change (2 : ℕ) • (P + Q) = 0
     rw [nsmul_add, hP, hQ, zero_add]
-  inv_mem' := by
+  neg_mem' := by
     intro P hP
     change (2 : ℕ) • (-P) = 0
     rw [nsmul_neg, hP, neg_zero]

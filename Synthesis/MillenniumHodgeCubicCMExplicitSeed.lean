@@ -411,4 +411,27 @@ theorem complementary_intertwiner_transfer {R : Type*} [Ring R]
 
 #print axioms complementary_intertwiner_transfer
 
+
+/-- In the actual totally real scalar field the square of the
+skew part is a nonpositive scalar. No oriented sign is needed to
+test nonscalar action; reconstruction still requires orientation. -/
+theorem middle_orientation_square {F : Type*} [Field F] [CharZero F]
+    (a b j p : F) (hj : j*j = -p) :
+    ((a+b*j)-(a-b*j))^2 = -4*p*b^2 := by
+  calc
+    _ = 4*b^2*(j*j) := by ring
+    _ = _ := by rw [hj]; ring
+
+theorem middle_orientation_energy_zero_iff (p b : ℝ) (hp : 0<p) :
+    4*p*b^2=0 ↔ b=0 := by
+  constructor
+  · intro h
+    have hb : b^2=0 := (mul_eq_zero.mp h).resolve_left (by positivity)
+    exact (mul_eq_zero.mp (by simpa [pow_two] using hb : b*b=0)).elim id id
+  · intro h
+    simp [h]
+
+#print axioms middle_orientation_square
+#print axioms middle_orientation_energy_zero_iff
+
 end DASHI.Hodge.CubicCM

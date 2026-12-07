@@ -5521,10 +5521,23 @@ theorem thresholdAdd_exact (a b : List Bool) (c : Bool)
     | nil => simp at len
     | cons y ys =>
       simp only [List.length_cons,Nat.succ.injEq] at len
-      have h := ih ys (thresholdAdder x y c).2 len
-      have hbit := thresholdAdder_exact x y c
-      simp only [thresholdAdd,archiveAddressValue,List.length_cons,pow_succ,bitNat] at *
-      omega
+      let p := thresholdAdder x y c
+      let r := thresholdAdd xs ys p.2
+      have h : archiveAddressValue r.1 + 2^xs.length*bitNat r.2 =
+          archiveAddressValue xs + archiveAddressValue ys + bitNat p.2 :=
+        ih ys p.2 len
+      have hbit : bitNat p.1+2*bitNat p.2=bitNat x+bitNat y+bitNat c :=
+        thresholdAdder_exact x y c
+      change bitNat p.1+2*archiveAddressValue r.1+
+          2^(xs.length+1)*bitNat r.2 =
+        bitNat x+2*archiveAddressValue xs+
+          (bitNat y+2*archiveAddressValue ys)+bitNat c
+      rw [pow_succ]
+      calc
+        bitNat p.1+2*archiveAddressValue r.1+
+            (2^xs.length*2)*bitNat r.2 =
+          bitNat p.1+2*(archiveAddressValue r.1+2^xs.length*bitNat r.2) := by ring
+        _ = _ := by rw [h]; omega
 
 def repeatedThresholdAdd (p : Nat) : Nat → Nat
   | 0 => 0

@@ -205,4 +205,36 @@ theorem signed_squared_fixed_point_iff
     apply (eq_div_iff ha).mpr
     linear_combination h
 
+
+/-- Reuse the actual unbounded-degree moment progression: once a
+positive-index moment is nonnegative, every strictly later one is
+positive. The original integrated positivity remains the source premise. -/
+theorem signedMoment_positive_tail (a b : ℝ) (M : ℕ → ℝ)
+    (ha : 0<a) (hb : 0<b) (hz : M 0=0)
+    (hp : ∀ n, 0 < h a b n*M (n+2) -
+      h a b (n+1)*M (n+1) + (a*b)^(n+1)*M 0)
+    (n : ℕ) (hn : 0 ≤ M (n+1)) (k : ℕ) :
+    0 < M (n+2+k) := by
+  induction k with
+  | zero =>
+    simpa using next_moment_pos ha hb n hz hn (hp n)
+  | succ k ih =>
+    have hh := next_moment_pos ha hb (n+1+k) hz
+      (show 0 ≤ M ((n+1+k)+1) by
+        convert ih.le using 1 <;> omega) (hp (n+1+k))
+    convert hh using 1 <;> omega
+
+/-- Negative constant and positive higher coefficient give a strict
+increase after dividing by the first positive power on x>0. This
+scalar leaf is used by the real-axis uniqueness proof, not by a
+numerical assertion that the central moment vanishes. -/
+theorem signed_negative_power_increases (c x y : ℝ)
+    (hc : c<0) (hx : 0<x) (hxy : x<y) :
+    c/x < c/y := by
+  apply (div_lt_div_iff₀ hx (lt_trans hx hxy)).2
+  exact mul_lt_mul_of_neg_left hxy hc
+
+#print axioms signedMoment_positive_tail
+#print axioms signed_negative_power_increases
+
 end DASHI.BSD.SignedCrossing

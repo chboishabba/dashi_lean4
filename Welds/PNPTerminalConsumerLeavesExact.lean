@@ -5901,3 +5901,75 @@ theorem h2OdometerCount_exact (radix d : Nat) :
 #print axioms h2OdometerCount_exact
 end MCSP
 end PNPTerminalConsumerLeaves
+
+
+/-! §86: exact arithmetic meter of the original Cartesian clock rows.
+Johl Brown / DASHI agent-assisted. The source-level row derivation is in
+the terminal roadmap. This arithmetic is not itself the emitted-machine
+simulation or the calibrated H lower bound. -/
+namespace PNPTerminalConsumerLeaves
+namespace MCSP
+
+-- Counts lower-coordinate wraps, including the terminal overflow.
+def h2ClockWraps (radix : Nat) : Nat → Nat → Nat
+  | 0, _ => 0
+  | d+1, J => J/radix + h2ClockWraps radix d (J/radix)
+
+theorem h2ClockWraps_bound (radix d J : Nat) :
+    h2ClockWraps radix d J ≤ d*J := by
+  induction d generalizing J with
+  | zero => simp [h2ClockWraps]
+  | succ d ih =>
+    have h : J/radix ≤ J := Nat.div_le_self _ _
+    calc
+      h2ClockWraps radix (d+1) J
+          = J/radix + h2ClockWraps radix d (J/radix) := rfl
+      _ ≤ J + d*J :=
+        Nat.add_le_add h ((ih (J/radix)).trans (Nat.mul_le_mul_left d h))
+      _ = (d+1)*J := by ring
+
+-- J = (L+1)^p. No host indexed skips are subtracted.
+def h2ClockRowMeter (c p L J : Nat) : Nat :=
+  L+3 + J*(c+L+3) + (J-1)*(L+5) + c*J*J +
+    (2*L+3)*h2ClockWraps (L+1) p J
+
+theorem h2ClockRowMeter_bound (c p L J : Nat) (hc : 1≤c) (hJ : 1≤J) :
+    h2ClockRowMeter c p L J ≤ 20*(p+1)*(L+c*J+2)*(c*J+1) := by
+  let T := c*J
+  let B := L+T+2
+  have hJT : J≤T := by
+    dsimp [T]
+    simpa using Nat.mul_le_mul_right J hc
+  have hcT : c≤T := by
+    dsimp [T]
+    simpa using Nat.mul_le_mul_left c hJ
+  have hTB : T≤B := by dsimp [B]; omega
+  have h1 : L+3≤2*B := by dsimp [B]; omega
+  have h2 : c+L+3≤2*B := by dsimp [B]; omega
+  have h3 : L+5≤3*B := by dsimp [B]; omega
+  have h4 : 2*L+3≤2*B := by dsimp [B]; omega
+  have a : J*(c+L+3)≤T*(2*B) := Nat.mul_le_mul hJT h2
+  have b : (J-1)*(L+5)≤T*(3*B) :=
+    Nat.mul_le_mul ((Nat.sub_le _ _).trans hJT) h3
+  have c' : c*J*J≤T*B :=
+    Nat.mul_le_mul_left T (hJT.trans hTB)
+  have w : h2ClockWraps (L+1) p J≤p*T :=
+    (h2ClockWraps_bound (L+1) p J).trans (Nat.mul_le_mul_left p hJT)
+  have e : (2*L+3)*h2ClockWraps (L+1) p J≤(2*B)*(p*T) :=
+    Nat.mul_le_mul h4 w
+  calc
+    h2ClockRowMeter c p L J ≤ 2*B+T*(2*B)+T*(3*B)+T*B+(2*B)*(p*T) := by
+      unfold h2ClockRowMeter
+      omega
+    _ ≤ 20*(p+1)*B*(T+1) := by
+      have eq : 20*(p+1)*B*(T+1) =
+          (2*B+T*(2*B)+T*(3*B)+T*B+(2*B)*(p*T)) +
+          (20*p*B+18*p*B*T+18*B+14*B*T) := by ring
+      rw [eq]
+      exact Nat.le_add_right _ _
+    _ = _ := rfl
+
+#print axioms h2ClockWraps_bound
+#print axioms h2ClockRowMeter_bound
+end MCSP
+end PNPTerminalConsumerLeaves

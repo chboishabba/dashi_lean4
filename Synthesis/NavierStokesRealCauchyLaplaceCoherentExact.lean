@@ -206,5 +206,17 @@ theorem masked_positive_trace_young (a b ε : ℝ) (hε : 0 < ε) :
 #print axioms masked_positive_trace_budget
 #print axioms masked_positive_trace_young
 
+
+/-- The output-ball cubic count can be charged to an actual input
+square at the critical distant-input threshold. No extra power of
+the output radius is required. -/
+theorem distant_cubic_count_budget (H L p : ℝ)
+    (hH : 0 ≤ H) (hL : 0 < L) (hp : L^2*H^3 ≤ 4*p^2) :
+    H^3 ≤ 4*p^2/L^2 := by
+  apply (le_div_iff₀ (sq_pos_of_pos hL)).2
+  nlinarith only [hp]
+
+#print axioms distant_cubic_count_budget
+
 end
 end DASHI.NavierStokes.RealCauchyTrace

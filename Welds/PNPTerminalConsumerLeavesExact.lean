@@ -4973,3 +4973,117 @@ theorem productiveComponent_preservesOutside (block : Fin n → Fin d)
 #print axioms productiveComponent_preservesOutside
 end ProductiveComponents
 end PNPTerminalConsumerLeaves
+
+
+/-! §79: incumbent-relative support demand on the ORIGINAL ordered CNF.
+Classical Horn closure and disjunctive branching, integrated with the
+productive repair cube. The antipodal chart is a Boolean involution,
+not a claim of a 3-adic contraction of SAT search. Johl Brown / DASHI,
+agent-assisted. No total affordable acquisition assumption. -/
+namespace PNPTerminalConsumerLeaves
+open PNPFixedSourceGain
+section SupportDemand
+variable {n : Nat}
+
+def flipChart (x z : Assignment n) : Assignment n :=
+  fun i => if z i then !x i else x i
+
+theorem flipChart_involutive (x z : Assignment n) :
+    flipChart (flipChart x z) z=x := by
+  funext i
+  cases h : z i <;> cases e : x i <;> simp [flipChart,h,e]
+
+def supportLE (z w : Assignment n) : Prop :=
+  ∀ i, z i=true → w i=true
+
+def activate (z : Assignment n) (i : Fin n) : Assignment n :=
+  fun j => if j=i then true else z j
+
+theorem activate_le {z w : Assignment n} {i : Fin n}
+    (le : supportLE z w) (hi : w i=true) :
+    supportLE (activate z i) w := by
+  intro j hj
+  by_cases h : j=i
+  · subst j
+    exact hi
+  · exact le j (by simpa [activate,h] using hj)
+
+-- A satisfying extension of a currently broken clause must choose
+-- an initially false literal not yet activated. This is the precise
+-- branch-cover lemma; it is not a bound on the number of branches.
+theorem supportDemand_branch (x z w : Assignment n)
+    (c : List (Literal n)) (le : supportLE z w)
+    (broken : evalClause (flipChart x z) c=false)
+    (repaired : evalClause (flipChart x w) c=true) :
+    ∃ l∈c, x l.1≠l.2 ∧ z l.1=false ∧ w l.1=true := by
+  obtain ⟨l,hl,hw⟩ := evalClause_witness.mp repaired
+  have hz : flipChart x z l.1≠l.2 := by
+    intro h
+    have bad := evalClause_witness.mpr ⟨l,hl,h⟩
+    rw [broken] at bad
+    contradiction
+  cases e : z l.1 with
+  | true =>
+    have e' := le l.1 e
+    exact False.elim (hz (by simpa [flipChart,e,e'] using hw))
+  | false =>
+    have old : x l.1≠l.2 := by simpa [flipChart,e] using hz
+    cases t : w l.1 with
+    | false => exact False.elim (old (by simpa [flipChart,t] using hw))
+    | true => exact ⟨l,hl,old,e,t⟩
+
+def NoSupportExtension (H : CNF n) (x z : Assignment n) : Prop :=
+  ∀ w, supportLE z w → ¬ Sat H (flipChart x w)
+
+-- Bottom-up replay of a closed demand node. Every alternative must
+-- have a refuted child, including the empty alternative terminal.
+theorem supportDemand_refute (H : CNF n) (x z : Assignment n)
+    (c : List (Literal n)) (hc : c∈H)
+    (broken : evalClause (flipChart x z) c=false)
+    (children : ∀ l∈c, x l.1≠l.2 → z l.1=false →
+      NoSupportExtension H x (activate z l.1)) :
+    NoSupportExtension H x z := by
+  intro w le sat
+  have trueC : evalClause (flipChart x w) c=true :=
+    evalClause_witness.mpr (sat c hc)
+  obtain ⟨l,hl,old,absent,chosen⟩ :=
+    supportDemand_branch x z w c le broken trueC
+  exact children l hl old absent w (activate_le le chosen) sat
+
+-- A single distinct replacement variable yields a forced activation
+-- in EVERY extension. In the Horn relative chart this is all that is
+-- needed, though the general source may have arbitrarily many branches.
+theorem supportDemand_forced (x z w : Assignment n)
+    (c : List (Literal n)) (i : Fin n) (le : supportLE z w)
+    (broken : evalClause (flipChart x z) c=false)
+    (repaired : evalClause (flipChart x w) c=true)
+    (unique : ∀ l∈c, x l.1≠l.2 → l.1=i) :
+    w i=true := by
+  obtain ⟨l,hl,old,_,chosen⟩ :=
+    supportDemand_branch x z w c le broken repaired
+  simpa [unique l hl old] using chosen
+
+-- All productive endpoints choose a seed from a formerly false
+-- clause. This is the root-cover receiver of the negative DAG.
+theorem productiveDemand_seed (F : CNF n) (x w : Assignment n)
+    (move : productiveMove F x (flipChart x w)) :
+    ∃ c∈F, evalClause x c=false ∧
+      ∃ l∈c, x l.1≠l.2 ∧ w l.1=true := by
+  obtain ⟨_,c,hc,old,new⟩ := move
+  obtain ⟨l,hl,hv⟩ := evalClause_witness.mp new
+  have hfalse : x l.1≠l.2 := by
+    intro h
+    have bad := evalClause_witness.mpr ⟨l,hl,h⟩
+    rw [old] at bad
+    contradiction
+  cases h : w l.1 with
+  | false => exact False.elim (hfalse (by simpa [flipChart,h] using hv))
+  | true => exact ⟨c,hc,old,l,hl,hfalse,h⟩
+
+#print axioms flipChart_involutive
+#print axioms supportDemand_branch
+#print axioms supportDemand_refute
+#print axioms supportDemand_forced
+#print axioms productiveDemand_seed
+end SupportDemand
+end PNPTerminalConsumerLeaves

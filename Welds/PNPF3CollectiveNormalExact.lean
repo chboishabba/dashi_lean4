@@ -464,3 +464,101 @@ theorem unique_high_preimage {R : Type} (otherDegree : R → Nat)
 #print axioms unsafe_exact
 #print axioms unique_high_preimage
 end PNPReducedPC3Filtration
+
+
+/-! §98: signed edge differences, tree reconstruction and strict
+linear substitution. The source graph-homomorphism owner is reused
+on the Agda side. Classical chromatic/tension correspondence. -/
+namespace PNPColourTension
+
+def delta (a b : ZMod 3) : ZMod 3 := b-a
+
+theorem edge_nonzero (a b : ZMod 3) : delta a b ≠ 0 ↔ a ≠ b := by
+  fin_cases a <;> fin_cases b <;> decide
+
+theorem edge_polynomial (a b : ZMod 3) : (b-a)^2-1=0 ↔ a≠b := by
+  fin_cases a <;> fin_cases b <;> decide
+
+def walkEnd {V : Type*} (u : V) : List V → V
+  | [] => u
+  | v::vs => walkEnd v vs
+
+def walkDelta {V : Type*} (x : V → ZMod 3) (u : V) : List V → ZMod 3
+  | [] => 0
+  | v::vs => delta (x u) (x v) + walkDelta x v vs
+
+theorem walk_telescope {V : Type*} (x : V → ZMod 3) (u : V)
+    (vs : List V) : walkDelta x u vs = x (walkEnd u vs)-x u := by
+  induction vs generalizing u with
+  | nil => simp [walkDelta,walkEnd]
+  | cons v vs ih =>
+    simp only [walkDelta,walkEnd,ih,delta]
+    ring
+
+theorem root_reopen {V : Type*} (x : V → ZMod 3) (u : V)
+    (vs : List V) : x u+walkDelta x u vs=x (walkEnd u vs) := by
+  rw [walk_telescope]
+  ring
+
+theorem chord_residual {V : Type*} (x : V → ZMod 3) (root u v : V)
+    (p q : List V) (hp : walkEnd root p=u) (hq : walkEnd root q=v) :
+    delta (x u) (x v) - (walkDelta x root q-walkDelta x root p)=0 := by
+  rw [walk_telescope,walk_telescope,hp,hq]
+  unfold delta
+  ring
+
+theorem cubic_sub {R : Type*} [CommRing R] [CharP R 3] (a b : R) :
+    (a-b)^3-(a-b)=(a^3-a)-(b^3-b) := by
+  have h3 : (3:R)=0 := CharP.cast_eq_zero R 3
+  calc
+    _ = (a^3-a)-(b^3-b)+3*(a*b^2-a^2*b) := by ring
+    _ = _ := by rw [h3]; ring
+
+theorem cubic_add {R : Type*} [CommRing R] [CharP R 3] (a b : R) :
+    (a+b)^3-(a+b)=(a^3-a)+(b^3-b) := by
+  have h3 : (3:R)=0 := CharP.cast_eq_zero R 3
+  calc
+    _ = (a^3-a)+(b^3-b)+3*(a^2*b+a*b^2) := by ring
+    _ = _ := by rw [h3]; ring
+
+-- A source mulX in the chart expands into admitted variable products.
+-- Degree payment uses the original strict rule, not a quotient axiom.
+open MvPolynomial
+open PNPStrictPC3Filtration
+
+abbrev Poly (I : Type) := MvPolynomial I (ZMod 3)
+abbrev D {I : Type} (F : Poly I → Prop) (B : Nat) :=
+  Derivable F MvPolynomial.totalDegree (fun j p => X j*p) B
+
+theorem sum_derived {I J : Type} (F : Poly I → Prop) (B : Nat)
+    (s : Finset J) (p : J → Poly I) (h : ∀ j∈s, D F B (p j)) :
+    D F B (∑ j∈s, p j) := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simpa using (Derivable.zero : D F B 0)
+  | @insert j s hj ih =>
+    rw [Finset.sum_insert hj]
+    exact Derivable.add (h j (Finset.mem_insert_self _ _))
+      (ih (fun k hk => h k (Finset.mem_insert_of_mem hk)))
+
+theorem linear_mul_derived {I : Type} (F : Poly I → Prop) (B : Nat)
+    (p : Poly I) (hp : D F B p) (hd : p.totalDegree+1≤B)
+    (s : Finset I) (a : I → ZMod 3) :
+    D F B ((∑ i∈s, a i • X i)*p) := by
+  classical
+  rw [Finset.sum_mul]
+  apply sum_derived F B s
+  intro i hi
+  have hdeg : (X i*p).totalDegree≤B := by
+    have h := MvPolynomial.totalDegree_mul (X i : Poly I) p
+    rw [MvPolynomial.totalDegree_X] at h
+    omega
+  have hmul : D F B (X i*p) := Derivable.mul i hp hdeg
+  simpa [smul_mul_assoc] using
+    (Derivable.smul (a i) hmul : D F B (a i • (X i*p)))
+
+#print axioms root_reopen
+#print axioms chord_residual
+#print axioms cubic_sub
+#print axioms linear_mul_derived
+end PNPColourTension

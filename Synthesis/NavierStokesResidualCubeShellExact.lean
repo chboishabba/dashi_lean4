@@ -73,4 +73,52 @@ theorem local_mixed_shell_budget (e f d g m : ℝ)
 #print axioms localized_waleffe_face
 #print axioms local_mixed_shell_budget
 
+
+/-- Full R102 low-minority coefficient including the positive Waleffe
+denominator. Here d, Q, s are the actual nonnegative majority radius
+difference, four-area, and signed radius-sum magnitude. -/
+theorem low_minority_full_waleffe_gain (l p h Q d s : ℝ)
+    (hl : 0 < l) (hp : 0 < p) (hh : 0 < h)
+    (hQ0 : 0 ≤ Q) (hd0 : 0 ≤ d) (hs0 : 0 ≤ s)
+    (hQ : Q ≤ 2*l*p) (hd : d ≤ l) (hs : s ≤ 2*h) :
+    2*l*d*(Q*s/(4*l*p*h)) ≤ 2*l*l := by
+  rw [← mul_div_assoc]
+  apply (div_le_iff₀ (by positivity : 0 < 4*l*p*h)).2
+  have h1 := mul_le_mul hd hQ hQ0 hl.le
+  have h2 := mul_le_mul h1 hs hs0 (by positivity : 0 ≤ l*(2*l*p))
+  have h3 := mul_le_mul_of_nonneg_left h2 (by positivity : 0 ≤ 2*l)
+  convert h3 using 1 <;> ring
+
+/-- Full high-minority coefficient. The actual triangular signed
+radius-sum magnitude s<=2*l, not just an arbitrary high-rate bound,
+supplies the low/high suppression. Other high leg by permutation. -/
+theorem high_minority_full_waleffe_gain (l p h Q d s : ℝ)
+    (hl : 0 < l) (hp : 0 < p) (hh : 0 < h)
+    (hQ0 : 0 ≤ Q) (hd0 : 0 ≤ d) (hs0 : 0 ≤ s)
+    (hQ : Q ≤ 2*l*h) (hd : d ≤ h) (hs : s ≤ 2*l) :
+    2*p*d*(Q*s/(4*l*p*h)) ≤ 2*l*h := by
+  rw [← mul_div_assoc]
+  apply (div_le_iff₀ (by positivity : 0 < 4*l*p*h)).2
+  have h1 := mul_le_mul hd hQ hQ0 hh.le
+  have h2 := mul_le_mul h1 hs hs0 (by positivity : 0 ≤ h*(2*l*h))
+  have h3 := mul_le_mul_of_nonneg_left h2 (by positivity : 0 ≤ 2*p)
+  convert h3 using 1 <;> ring
+
+/-- With l,h the positive square roots of shell scales L,H, the
+literal Bernstein-weighted block coefficient L^(5/2)*H has exact
+two-gap or one-gap allocation to critical and dissipative weights.
+The physical Fourier shell aggregation remains an analytic theorem. -/
+theorem low_leg_critical_shell_factor (l h : ℝ) (hh : h ≠ 0) :
+    l^5*h^2 = (l/h)^4*(l*h^3*h^3) := by
+  field_simp [hh] <;> ring
+
+theorem high_leg_critical_shell_factor (l h : ℝ) (hh : h ≠ 0) :
+    l^5*h^2 = (l/h)^2*(h*l^3*h^3) := by
+  field_simp [hh] <;> ring
+
+#print axioms low_minority_full_waleffe_gain
+#print axioms high_minority_full_waleffe_gain
+#print axioms low_leg_critical_shell_factor
+#print axioms high_leg_critical_shell_factor
+
 end DASHI.NavierStokes.ResidualCube

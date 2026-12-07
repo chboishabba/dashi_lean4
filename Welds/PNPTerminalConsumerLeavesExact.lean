@@ -6998,6 +6998,92 @@ theorem traceAt_add_exact {n : Nat} (M : Machine) (X : Table n) (a b : Nat) :
 -- Uniform induction on the actual ordered visit list (including
 -- reentries). Start-time controls agree at handoffs, not at the final
 -- halt, where the chosen donor's own outcome suffices.
+theorem orderedResidenceMatch {n : Nat} {I : Type} (M : Machine)
+    (X : I → Table n) (Z : Table n) (i0 : I)
+    (region : I → Int → Prop) (owner : Nat → I)
+    (times : I → Nat → Nat) (count : Nat)
+    (disjoint : ∀ i k p, i≠k → region i p → ¬region k p)
+    (start : ∀ i, times i 0=0)
+    (mono : ∀ i j, j<count → times i j≤times i (j+1))
+    (sync : ∀ j, j<count → ∀ i k,
+      ControlEq (traceAt M (X i) (times i j)) (traceAt M (X k) (times k j)))
+    (heads : ∀ i j, j<count → ∀ t, times i j≤t → t<times i (j+1) →
+      region (owner j) (traceAt M (X i) t).head)
+    (reads : ∀ j, j<count → ∀ t,
+      times (owner j) j≤t → t<times (owner j) (j+1) →
+      ∀ q, (traceAt M (X (owner j)) t).state=Sum.inr q →
+      inputAt Z (traceAt M (X (owner j)) t).cursor=
+        inputAt (X (owner j)) (traceAt M (X (owner j)) t).cursor)
+    : ∀ j, j≤count →
+      (∀ i p, region i p →
+        (traceAt M Z (residenceClock owner times j)).tape p=
+          (traceAt M (X i) (times i j)).tape p) ∧
+      (∃ i, ControlEq (traceAt M Z (residenceClock owner times j))
+        (traceAt M (X i) (times i j))) := by
+  classical
+  intro j
+  induction j with
+  | zero =>
+    intro _
+    constructor
+    · intro i p hp
+      simp [residenceClock,start,traceAt,replay,initial]
+    · refine ⟨i0,?_⟩
+      rw [start]
+      exact ⟨rfl,rfl,rfl⟩
+  | succ j ih =>
+    intro hj
+    have lt : j<count := by omega
+    obtain ⟨mem,k,hk⟩ := ih (by omega)
+    let i := owner j
+    let d := times i (j+1)-times i j
+    let z := traceAt M Z (residenceClock owner times j)
+    let x := traceAt M (X i) (times i j)
+    have hd : times i j+d=times i (j+1) :=
+      Nat.add_sub_of_le (mono i j lt)
+    have headLocal : ∀ u, u<d → region i (replay M (X i) u x).head := by
+      intro u hu
+      change region i (replay M (X i) u (traceAt M (X i) (times i j))).head
+      rw [← traceAt_add_exact]
+      apply heads i j lt (times i j+u) (by omega)
+      omega
+    have readLocal : ∀ u, u<d → ∀ q, (replay M (X i) u x).state=Sum.inr q →
+        inputAt Z (replay M (X i) u x).cursor=
+          inputAt (X i) (replay M (X i) u x).cursor := by
+      intro u hu
+      dsimp [x]
+      rw [← traceAt_add_exact]
+      exact reads j lt (times i j+u) (by omega) (by omega)
+    obtain ⟨ctl,same,off⟩ := regionReplay_exact M (X i) Z (region i) d x z
+      (hk.trans (sync j lt k i)) (mem i) headLocal readLocal
+    have hz : traceAt M Z (residenceClock owner times (j+1))=replay M Z d z := by
+      exact traceAt_add_exact M Z (residenceClock owner times j) d
+    have hx : traceAt M (X i) (times i (j+1))=replay M (X i) d x := by
+      rw [← hd]
+      exact traceAt_add_exact M (X i) (times i j) d
+    constructor
+    · intro r p hp
+      by_cases eq : r=i
+      · subst r
+        rw [hz,hx]
+        exact same p hp
+      · have out : ¬region i p := disjoint r i p eq hp
+        let dr := times r (j+1)-times r j
+        have hr : times r j+dr=times r (j+1) :=
+          Nat.add_sub_of_le (mono r j lt)
+        have stay : ∀ u, u<dr →
+            ¬region r (replay M (X r) u (traceAt M (X r) (times r j))).head := by
+          intro u hu
+          rw [← traceAt_add_exact]
+          exact disjoint i r _ (Ne.symm eq)
+            (heads r j lt (times r j+u) (by omega) (by omega))
+        have untouched := replay_region_untouched M (X r) (region r) dr
+          (traceAt M (X r) (times r j)) stay p hp
+        rw [hz,off p out,mem r p hp,← untouched,← traceAt_add_exact,hr]
+    · refine ⟨i,?_⟩
+      rw [hz,hx]
+      exact ctl
+
 theorem orderedResidenceSplice {n : Nat} {I : Type} (M : Machine)
     (X : I → Table n) (Z : Table n) (i0 : I)
     (region : I → Int → Prop) (owner : Nat → I)
@@ -7017,74 +7103,8 @@ theorem orderedResidenceSplice {n : Nat} {I : Type} (M : Machine)
     (accept : ∀ i, run M (times i count) (X i)=some true) :
     run M (residenceClock owner times count) Z=some true := by
   classical
-  have inv : ∀ j, j≤count →
-      (∀ i p, region i p →
-        (traceAt M Z (residenceClock owner times j)).tape p=
-          (traceAt M (X i) (times i j)).tape p) ∧
-      (∃ i, ControlEq (traceAt M Z (residenceClock owner times j))
-        (traceAt M (X i) (times i j))) := by
-    intro j
-    induction j with
-    | zero =>
-      intro _
-      constructor
-      · intro i p hp
-        simp [residenceClock,start,traceAt,replay,initial]
-      · refine ⟨i0,?_⟩
-        rw [start]
-        exact ⟨rfl,rfl,rfl⟩
-    | succ j ih =>
-      intro hj
-      have lt : j<count := by omega
-      obtain ⟨mem,k,hk⟩ := ih (by omega)
-      let i := owner j
-      let d := times i (j+1)-times i j
-      let z := traceAt M Z (residenceClock owner times j)
-      let x := traceAt M (X i) (times i j)
-      have hd : times i j+d=times i (j+1) :=
-        Nat.add_sub_of_le (mono i j lt)
-      have headLocal : ∀ u, u<d → region i (replay M (X i) u x).head := by
-        intro u hu
-        change region i (replay M (X i) u (traceAt M (X i) (times i j))).head
-        rw [← traceAt_add_exact]
-        apply heads i j lt (times i j+u) (by omega)
-        omega
-      have readLocal : ∀ u, u<d → ∀ q, (replay M (X i) u x).state=Sum.inr q →
-          inputAt Z (replay M (X i) u x).cursor=
-            inputAt (X i) (replay M (X i) u x).cursor := by
-        intro u hu
-        dsimp [x]
-        rw [← traceAt_add_exact]
-        exact reads j lt (times i j+u) (by omega) (by omega)
-      obtain ⟨ctl,same,off⟩ := regionReplay_exact M (X i) Z (region i) d x z
-        (hk.trans (sync j lt k i)) (mem i) headLocal readLocal
-      have hz : traceAt M Z (residenceClock owner times (j+1))=replay M Z d z := by
-        exact traceAt_add_exact M Z (residenceClock owner times j) d
-      have hx : traceAt M (X i) (times i (j+1))=replay M (X i) d x := by
-        rw [← hd]
-        exact traceAt_add_exact M (X i) (times i j) d
-      constructor
-      · intro r p hp
-        by_cases eq : r=i
-        · subst r
-          rw [hz,hx]
-          exact same p hp
-        · have out : ¬region i p := disjoint r i p eq hp
-          let dr := times r (j+1)-times r j
-          have hr : times r j+dr=times r (j+1) :=
-            Nat.add_sub_of_le (mono r j lt)
-          have stay : ∀ u, u<dr →
-              ¬region r (replay M (X r) u (traceAt M (X r) (times r j))).head := by
-            intro u hu
-            rw [← traceAt_add_exact]
-            exact disjoint i r _ (Ne.symm eq)
-              (heads r j lt (times r j+u) (by omega) (by omega))
-          have untouched := replay_region_untouched M (X r) (region r) dr
-            (traceAt M (X r) (times r j)) stay p hp
-          rw [hz,off p out,mem r p hp,← untouched,← traceAt_add_exact,hr]
-      · refine ⟨i,?_⟩
-        rw [hz,hx]
-        exact ctl
+  have inv := orderedResidenceMatch M X Z i0 region owner times count
+    disjoint start mono sync heads reads
   obtain ⟨_,i,ctl⟩ := inv count le_rfl
   have h := accept i
   rw [run,runFrom_replay] at h ⊢
@@ -7095,5 +7115,106 @@ theorem orderedResidenceSplice {n : Nat} {I : Type} (M : Machine)
   exact h
 
 #print axioms orderedResidenceSplice
+end MCSP
+end PNPTerminalConsumerLeaves
+
+
+/-! §92: receipt-only input ownership. No per-donor mask search.
+The final residence has no artificial common end cursor. -/
+namespace PNPTerminalConsumerLeaves
+namespace MCSP
+
+def lastArrivalOwner {I : Type} (initialOwner : I) (owner : Nat → I)
+    (cursor : Nat → Nat) (p : Nat) : Nat → I
+  | 0 => initialOwner
+  | k+1 => if cursor k≤p then owner k
+      else lastArrivalOwner initialOwner owner cursor p k
+
+theorem lastArrivalOwner_exact {I : Type} (initialOwner : I)
+    (owner : Nat → I) (cursor : Nat → Nat) (p j count : Nat)
+    (hj : j<count) (lo : cursor j≤p)
+    (hi : ∀ k, j<k → k<count → p<cursor k) :
+    lastArrivalOwner initialOwner owner cursor p count=owner j := by
+  induction count with
+  | zero => omega
+  | succ k ih =>
+    by_cases e : j=k
+    · subst j
+      simp [lastArrivalOwner,lo]
+    · have jk : j<k := by omega
+      have nk : ¬cursor k≤p := by
+        have h := hi k jk (by omega)
+        omega
+      simpa [lastArrivalOwner,nk] using ih jk (fun v hv vk => hi v hv (by omega))
+
+-- Matching actual arrival cursors plus one guarded bit at each
+-- handoff suffice for all original inputAt observations, even stays.
+theorem arrivalOwner_reads {n : Nat} {I : Type} (M : Machine)
+    (X : I → Table n) (i0 : I) (owner : Nat → I)
+    (times : I → Nat → Nat) (count : Nat)
+    (cursor : Nat → Nat)
+    (monoTime : ∀ i j, j<count → times i j≤times i (j+1))
+    (monoCursor : Monotone cursor)
+    (arrival : ∀ i j, j<count → (traceAt M (X i) (times i j)).cursor=cursor j)
+    (guard : ∀ j, 0<j → j<count → ∀ (p : Fin (2^n)), cursor j=p.val →
+      ∀ i k, X i p=X k p)
+    (j t : Nat) (hj : j<count)
+    (ht : times (owner j) j≤t) (ht' : t<times (owner j) (j+1)) :
+    inputAt (fun p => X (lastArrivalOwner i0 owner cursor p.val count) p)
+        (traceAt M (X (owner j)) t).cursor =
+      inputAt (X (owner j)) (traceAt M (X (owner j)) t).cursor := by
+  classical
+  let p := (traceAt M (X (owner j)) t).cursor
+  have lo : cursor j≤p := by
+    have h := actualTrace_cursor_mono M (X (owner j)) ht
+    rw [arrival (owner j) j hj] at h
+    exact h
+  by_cases inRange : p<2^n
+  · change inputAt (fun i => X (lastArrivalOwner i0 owner cursor i.val count) i) p =
+        inputAt (X (owner j)) p
+    simp only [inputAt,dif_pos inRange]
+    let v : Fin (2^n) := ⟨p,inRange⟩
+    by_cases overlap : ∃ k, 0<k ∧ k<count ∧ cursor k=p
+    · obtain ⟨k,kpos,hk,eq⟩ := overlap
+      have same := guard k kpos hk v eq (lastArrivalOwner i0 owner cursor p count) (owner j)
+      rw [same]
+    · have hi : ∀ k, j<k → k<count → p<cursor k := by
+        intro k jk hk
+        have next : j+1<count := by omega
+        have h := actualTrace_cursor_mono M (X (owner j)) (show t≤times (owner j) (j+1) by omega)
+        rw [arrival (owner j) (j+1) next] at h
+        have h' := monoCursor (show j+1≤k by omega)
+        have le : p≤cursor k := h.trans h'
+        by_contra bad
+        exact overlap ⟨k,by omega,hk,by omega⟩
+      rw [lastArrivalOwner_exact i0 owner cursor p j count hj lo hi]
+  · simp [inputAt,p,inRange]
+
+theorem guardedOrderedResidence_accept {n : Nat} {I : Type} (M : Machine)
+    (X : I → Table n) (i0 : I) (region : I → Int → Prop)
+    (owner : Nat → I) (times : I → Nat → Nat) (count : Nat)
+    (cursor : Nat → Nat)
+    (disjoint : ∀ i k p, i≠k → region i p → ¬region k p)
+    (start : ∀ i, times i 0=0)
+    (mono : ∀ i j, j<count → times i j≤times i (j+1))
+    (sync : ∀ j, j<count → ∀ i k,
+      ControlEq (traceAt M (X i) (times i j)) (traceAt M (X k) (times k j)))
+    (heads : ∀ i j, j<count → ∀ t, times i j≤t → t<times i (j+1) →
+      region (owner j) (traceAt M (X i) t).head)
+    (monoCursor : Monotone cursor)
+    (arrival : ∀ i j, j<count → (traceAt M (X i) (times i j)).cursor=cursor j)
+    (guard : ∀ j, 0<j → j<count → ∀ (p : Fin (2^n)), cursor j=p.val →
+      ∀ i k, X i p=X k p)
+    (accept : ∀ i, run M (times i count) (X i)=some true) :
+    run M (residenceClock owner times count)
+      (fun p => X (lastArrivalOwner i0 owner cursor p.val count) p)=some true := by
+  apply orderedResidenceSplice M X _ i0 region owner times count
+    disjoint start mono sync heads
+  · intro j hj t ht ht' q hq
+    exact arrivalOwner_reads M X i0 owner times count cursor mono monoCursor
+      arrival guard j t hj ht ht'
+  · exact accept
+
+#print axioms guardedOrderedResidence_accept
 end MCSP
 end PNPTerminalConsumerLeaves

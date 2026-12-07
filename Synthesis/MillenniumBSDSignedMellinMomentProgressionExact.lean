@@ -319,4 +319,25 @@ theorem strict_quotient_receiver (g dg k dk : ℝ)
 #print axioms crossing_wronskian_derivative
 #print axioms strict_quotient_receiver
 
+
+/-- The actual crossing recurrence propagates positivity of the
+second difference after it has become positive. -/
+theorem crossing_moment_difference_step (a b m0 m1 m2 H : ℝ)
+    (h : m2-(a+b)*m1+a*b*m0=H) :
+    m2-b*m1=a*(m1-b*m0)+H := by
+  linarith only [h]
+
+theorem crossing_moment_positive_step (a b m0 m1 m2 H : ℝ)
+    (ha : 0≤a) (hb : 0≤b) (hm : 0≤m1)
+    (hd : 0≤m1-b*m0) (hH : 0<H)
+    (h : m2-(a+b)*m1+a*b*m0=H) :
+    0<m2-b*m1 ∧ 0<m2 := by
+  have hd' : 0<m2-b*m1 := by
+    rw [crossing_moment_difference_step a b m0 m1 m2 H h]
+    exact add_pos_of_nonneg_of_pos (mul_nonneg ha hd) hH
+  exact ⟨hd', by linarith [mul_nonneg hb hm]⟩
+
+#print axioms crossing_moment_difference_step
+#print axioms crossing_moment_positive_step
+
 end DASHI.BSD.SignedCrossing

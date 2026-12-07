@@ -107,3 +107,59 @@ theorem dominated_guard {ι : Type*} (v a b : ι → ℤ)
   fun hb i => (h i).trans (hb i)
 
 end PNPGuardedTranslation
+
+
+/-! Strict-degree PC3 versus reduced function arithmetic. The pinned
+PEqualNP.ProofComplexity.PC3Derivable (4db4bf95) tests unreduced degree.
+For the single-variable system x²+1, x³-x over F₃, cap 2 excludes
+the field axiom. The coefficient model below is the exact remaining
+cap-2 rule fragment, not an import of the external inductive type. -/
+namespace PNPStrictPC3Boundary
+
+abbrev Coeff2 := ZMod 3 × ZMod 3 × ZMod 3
+
+def add (p q : Coeff2) : Coeff2 :=
+  (p.1+q.1,p.2.1+q.2.1,p.2.2+q.2.2)
+def scale (a : ZMod 3) (p : Coeff2) : Coeff2 :=
+  (a*p.1,a*p.2.1,a*p.2.2)
+def mulX (p : Coeff2) : Coeff2 := (0,p.1,p.2.1)
+def reducedMulX (p : Coeff2) : Coeff2 := (0,p.1+p.2.2,p.2.1)
+
+inductive StrictTwo : Coeff2 → Prop
+  | ax : StrictTwo (1,0,1)
+  | zero : StrictTwo (0,0,0)
+  | plus {p q} : StrictTwo p → StrictTwo q → StrictTwo (add p q)
+  | scalar (a) {p} : StrictTwo p → StrictTwo (scale a p)
+  | timesX {p} : StrictTwo p → p.2.2 = 0 → StrictTwo (mulX p)
+
+theorem strict_invariant {p : Coeff2} (h : StrictTwo p) :
+    p.2.1 = 0 ∧ p.1 = p.2.2 := by
+  induction h with
+  | ax => exact ⟨rfl,rfl⟩
+  | zero => exact ⟨rfl,rfl⟩
+  | plus hp hq ihp ihq =>
+    simp [add,ihp.1,ihq.1,ihp.2,ihq.2]
+  | scalar a hp ih =>
+    simp [scale,ih.1,ih.2]
+  | timesX hp hd ih =>
+    simp [mulX,ih.1,ih.2,hd]
+
+theorem strict_no_refutation : ¬ StrictTwo (1,0,0) := by
+  intro h
+  have e := (strict_invariant h).2
+  change (1 : ZMod 3) = 0 at e
+  exact one_ne_zero e
+
+theorem reduced_derivation :
+    reducedMulX (1,0,1) = (0,2,0) ∧
+    scale 2 (reducedMulX (1,0,1)) = (0,1,0) ∧
+    reducedMulX (0,1,0) = (0,0,1) ∧
+    add (1,0,1) (scale 2 (0,0,1)) = (1,0,0) := by
+  decide
+
+theorem no_root (x : ZMod 3) : x*x+1 ≠ 0 := by
+  fin_cases x <;> decide
+
+#print axioms strict_no_refutation
+#print axioms reduced_derivation
+end PNPStrictPC3Boundary

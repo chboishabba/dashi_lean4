@@ -305,4 +305,40 @@ theorem middleOrientationTrace_roundTrip :
 #print axioms traceGram_eq_companion_trace
 #print axioms middleOrientationTrace_roundTrip
 
+
+/-- The original projected scalar algebra cannot generate its missing
+orientation by commuting inside the projected carrier.  Ambient
+correspondences may nevertheless carry a nonzero excursion through
+the complementary projector.  Keep that actual face residual. -/
+theorem projected_commutator_excursion {R : Type*} [Ring R]
+    (P A B : R) (hP : P*P=P) :
+    P*(A*B-B*A)*P -
+      ((P*A*P)*(P*B*P)-(P*B*P)*(P*A*P)) =
+      P*A*(1-P)*B*P-P*B*(1-P)*A*P := by
+  calc
+    _ = P*(A*B-B*A)*P -
+      (P*A*(P*P)*B*P-P*B*(P*P)*A*P) := by noncomm_ring
+    _ = _ := by rw [hP]; noncomm_ring
+
+theorem projected_commuting_corner_excursion {R : Type*} [Ring R]
+    (P A B : R) (hP : P*P=P)
+    (hc : (P*A*P)*(P*B*P)=(P*B*P)*(P*A*P)) :
+    P*(A*B-B*A)*P = P*A*(1-P)*B*P-P*B*(1-P)*A*P := by
+  have h := projected_commutator_excursion P A B hP
+  rw [hc, sub_self, sub_zero] at h
+  exact h
+
+/-- Inside the nonsplit field itself an involutive action is only
+plus or minus the identity.  No orientation generator follows from
+merely adjoining more involutions in that commutative field. -/
+theorem field_involution_scalar {F : Type*} [Field F] (x : F)
+    (hx : x*x=1) : x=1 ∨ x= -1 := by
+  have h : (x-1)*(x+1)=0 := by nlinarith only [hx]
+  rcases mul_eq_zero.mp h with h | h
+  · exact Or.inl (sub_eq_zero.mp h)
+  · exact Or.inr (eq_neg_of_add_eq_zero_left h)
+
+#print axioms projected_commutator_excursion
+#print axioms field_involution_scalar
+
 end DASHI.Hodge.CubicCM

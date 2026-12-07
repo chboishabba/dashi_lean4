@@ -4766,3 +4766,144 @@ theorem recurrentLocalClock_sum (U W : Nat) (costs : List Nat)
 
 end MCSP
 end PNPTerminalConsumerLeaves
+
+
+/-! §78: productive repair cube on the original ordered CNF owner.
+GovernedIndexedResidualCubeExact.CommutingActions (Agda PR #1559
+0c1ec49b) motivates endpoint coherence; the consumer-preservation
+criterion below is stronger than commuting coordinate assignments.
+Johl Brown / DASHI agent-assisted. No uniform endpoint acquisition
+or algorithm-independent lower bound is supplied by this lemma. -/
+namespace PNPTerminalConsumerLeaves
+open PNPFixedSourceGain
+
+section RepairCube
+variable {n d : Nat}
+
+def repairVertex (block : Fin n → Fin d) (x y : Assignment n)
+    (sel : Fin d → Bool) : Assignment n :=
+  fun i => if sel (block i) then y i else x i
+
+def blockSupports (block : Fin n → Fin d) (x : Assignment n)
+    (c : List (Literal n)) (j : Fin d) : Prop :=
+  ∃ l ∈ c, block l.1 = j ∧ x l.1 = l.2
+
+def stableBlock (block : Fin n → Fin d) (x y : Assignment n)
+    (c : List (Literal n)) : Prop :=
+  ∃ j, blockSupports block x c j ∧ blockSupports block y c j
+
+theorem evalClause_witness {x : Assignment n} {c : List (Literal n)} :
+    evalClause x c=true ↔ ∃ l∈c, x l.1=l.2 := by
+  simp [evalClause,List.any_eq_true]
+
+-- This is an exact converse. All old-supporting blocks are moved
+-- and every other block is left alone to obtain a bad vertex when
+-- no stable block exists. No exponential path enumeration.
+theorem stableBlock_iff_allVertices (block : Fin n → Fin d)
+    (x y : Assignment n) (c : List (Literal n)) :
+    stableBlock block x y c ↔
+      ∀ sel, evalClause (repairVertex block x y sel) c=true := by
+  classical
+  constructor
+  · rintro ⟨j,⟨l,hl,hj,hx⟩,⟨m,hm,hk,hy⟩⟩ sel
+    apply evalClause_witness.mpr
+    cases hs : sel j with
+    | false => exact ⟨l,hl,by simp [repairVertex,hj,hs,hx]⟩
+    | true => exact ⟨m,hm,by simp [repairVertex,hk,hs,hy]⟩
+  · intro all
+    by_contra no
+    let sel : Fin d → Bool := fun j => decide (blockSupports block x c j)
+    obtain ⟨l,hl,hv⟩ := evalClause_witness.mp (all sel)
+    by_cases old : blockSupports block x c (block l.1)
+    · have hy : y l.1=l.2 := by simpa [repairVertex,sel,old] using hv
+      exact no ⟨block l.1,old,⟨l,hl,rfl,hy⟩⟩
+    · have hx : x l.1=l.2 := by simpa [repairVertex,sel,old] using hv
+      exact old ⟨l,hl,rfl,hx⟩
+
+def selectorLE (a b : Fin d → Bool) : Prop :=
+  ∀ j, a j=true → b j=true
+
+theorem initiallyFalseClause_mono (block : Fin n → Fin d)
+    (x y : Assignment n) (c : List (Literal n))
+    (a b : Fin d → Bool) (le : selectorLE a b)
+    (initial : evalClause x c=false)
+    (made : evalClause (repairVertex block x y a) c=true) :
+    evalClause (repairVertex block x y b) c=true := by
+  obtain ⟨l,hl,hv⟩ := evalClause_witness.mp made
+  cases h : a (block l.1) with
+  | false =>
+    have hx : x l.1=l.2 := by simpa [repairVertex,h] using hv
+    have impossible : evalClause x c=true := evalClause_witness.mpr ⟨l,hl,hx⟩
+    rw [initial] at impossible
+    contradiction
+  | true =>
+    have hy : y l.1=l.2 := by simpa [repairVertex,h] using hv
+    exact evalClause_witness.mpr ⟨l,hl,by simp [repairVertex,le _ h,hy]⟩
+
+theorem repairCube_clauseMono (block : Fin n → Fin d)
+    (x y : Assignment n) (c : List (Literal n))
+    (safe : evalClause x c=true → stableBlock block x y c)
+    (a b : Fin d → Bool) (le : selectorLE a b) :
+    evalClause (repairVertex block x y a) c=true →
+      evalClause (repairVertex block x y b) c=true := by
+  intro ha
+  cases hc : evalClause x c with
+  | false => exact initiallyFalseClause_mono block x y c a b le hc ha
+  | true => exact (stableBlock_iff_allVertices block x y c).mp (safe hc) b
+
+theorem repairCube_defectMono (block : Fin n → Fin d)
+    (x y : Assignment n) (F : CNF n)
+    (safe : ∀ c∈F, evalClause x c=true → stableBlock block x y c)
+    (a b : Fin d → Bool) (le : selectorLE a b) :
+    defectCount F (repairVertex block x y b) ≤
+      defectCount F (repairVertex block x y a) := by
+  induction F with
+  | nil => simp [defectCount]
+  | cons c cs ih =>
+    have headSafe := safe c (by simp)
+    have tailSafe : ∀ z∈cs, evalClause x z=true → stableBlock block x y z :=
+      fun z hz => safe z (List.mem_cons_of_mem _ hz)
+    have tail := ih tailSafe
+    have mono := repairCube_clauseMono block x y c headSafe a b le
+    cases ha : evalClause (repairVertex block x y a) c <;>
+      cases hb : evalClause (repairVertex block x y b) c <;>
+      simp [defectCount,ha,hb] at tail ⊢ <;> simp_all <;> omega
+
+-- Exact coarsening transport: if a stable block exists before merging
+-- axes, its image supports both sheets after merging. No minimum
+-- partition or affordable construction of the endpoint is asserted.
+theorem stableBlock_coarsen {e : Nat} (block : Fin n → Fin d)
+    (coarse : Fin d → Fin e) (x y : Assignment n)
+    (c : List (Literal n)) (h : stableBlock block x y c) :
+    stableBlock (coarse ∘ block) x y c := by
+  obtain ⟨j,⟨l,hl,he,hx⟩,⟨m,hm,hf,hy⟩⟩ := h
+  exact ⟨coarse j,⟨l,hl,congrArg coarse he,hx⟩,⟨m,hm,congrArg coarse hf,hy⟩⟩
+
+-- Exact multiplicity receiver on the original false clause support:
+-- each occurrence becomes true precisely when at least one of its
+-- repairing blocks is activated. Duplicate clauses remain occurrences.
+theorem repairCoverage_exact (block : Fin n → Fin d)
+    (x y : Assignment n) (c : List (Literal n))
+    (initial : evalClause x c=false) (sel : Fin d → Bool) :
+    evalClause (repairVertex block x y sel) c=true ↔
+      ∃ j, sel j=true ∧ blockSupports block y c j := by
+  constructor
+  · intro h
+    obtain ⟨l,hl,hv⟩ := evalClause_witness.mp h
+    cases hs : sel (block l.1) with
+    | false =>
+      have hx : x l.1=l.2 := by simpa [repairVertex,hs] using hv
+      have bad : evalClause x c=true := evalClause_witness.mpr ⟨l,hl,hx⟩
+      rw [initial] at bad
+      contradiction
+    | true =>
+      exact ⟨block l.1,hs,⟨l,hl,rfl,by simpa [repairVertex,hs] using hv⟩⟩
+  · rintro ⟨j,hs,l,hl,hj,hy⟩
+    exact evalClause_witness.mpr ⟨l,hl,by simp [repairVertex,hj,hs,hy]⟩
+
+#print axioms stableBlock_iff_allVertices
+#print axioms repairCube_defectMono
+#print axioms stableBlock_coarsen
+#print axioms repairCoverage_exact
+end RepairCube
+end PNPTerminalConsumerLeaves

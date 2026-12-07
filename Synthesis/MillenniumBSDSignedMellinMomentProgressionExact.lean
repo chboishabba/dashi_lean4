@@ -237,4 +237,23 @@ theorem signed_negative_power_increases (c x y : ℝ)
 #print axioms signedMoment_positive_tail
 #print axioms signed_negative_power_increases
 
+
+/-- Relative, rather than merely absolute, error for the actual
+signed squared-root fixed point. No nonzero assumption on m. -/
+theorem squared_root_relative_error (m a w tail κ : ℝ)
+    (ha : 0<a) (hk : 0 ≤ κ) (hk1 : κ<1)
+    (he : m+a*w+tail=0) (ht : |tail| ≤ κ*a*|w|) :
+    (1-κ)*a*|w| ≤ |m| ∧ |a*w+m| ≤ κ*a*|w| := by
+  have hsum : a*w = -m-tail := by linarith
+  have htri : |a*w| ≤ |m|+|tail| := by
+    rw [hsum, ← neg_add, abs_neg]
+    exact abs_add_le _ _
+  rw [abs_mul, abs_of_pos ha] at htri
+  constructor
+  · nlinarith only [htri,ht]
+  · rw [show a*w+m = -tail by linarith, abs_neg]
+    exact ht
+
+#print axioms squared_root_relative_error
+
 end DASHI.BSD.SignedCrossing

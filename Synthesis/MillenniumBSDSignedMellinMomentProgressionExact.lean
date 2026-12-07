@@ -256,4 +256,26 @@ theorem squared_root_relative_error (m a w tail κ : ℝ)
 
 #print axioms squared_root_relative_error
 
+
+/-- Imaginary-axis evaluation of the actual even signed Mellin
+transform bounds the unobserved first moment.  Here p contains all
+retained Taylor terms except the linear term in the squared variable,
+and e is the certified Taylor remainder. -/
+theorem first_moment_imaginary_axis_budget
+    (m t p f e V R : ℝ) (ht : 0<t)
+    (he : f=p-m*t^2/2+e) (hf : |f|≤V) (hr : |e|≤R) :
+    |m-2*p/t^2| ≤ 2*(V+R)/t^2 := by
+  have ht2 : 0<t^2 := sq_pos_of_pos ht
+  apply (le_div_iff₀ ht2).2
+  rw [← abs_of_pos ht2, ← abs_mul]
+  have h : (m-2*p/t^2)*t^2=2*(e-f) := by
+    field_simp [ne_of_gt ht2] <;> nlinarith [he]
+  rw [h,abs_mul]
+  norm_num
+  have hab : |e-f|≤|e|+|f| := by
+    simpa [sub_eq_add_neg,abs_neg] using abs_add_le e (-f)
+  linarith
+
+#print axioms first_moment_imaginary_axis_budget
+
 end DASHI.BSD.SignedCrossing

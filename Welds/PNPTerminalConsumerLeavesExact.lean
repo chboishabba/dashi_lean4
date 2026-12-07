@@ -5169,3 +5169,164 @@ theorem supportGuard_source_growth (H J : CNF n)
 #print axioms supportGuard_source_growth
 end SupportCore
 end PNPTerminalConsumerLeaves
+
+
+/-! §81: exact antichain coverage, guarded state publication and
+factored extension boundary. Classical subsumption and existential
+projection; Johl Brown / DASHI agent-assisted integration. -/
+namespace PNPTerminalConsumerLeaves
+open PNPFixedSourceGain
+section SupportAntichain
+variable {n : Nat}
+
+def coreCovers (L : List (Assignment n)) (s : Assignment n) : Prop :=
+  ∃ k∈L, supportLE k s
+
+theorem supportLE_trans {a b c : Assignment n}
+    (ab : supportLE a b) (bc : supportLE b c) : supportLE a c :=
+  fun i h => bc i (ab i h)
+
+theorem coreCovers_subsumed (L : List (Assignment n)) (k l : Assignment n)
+    (hl : l∈L) (sub : supportLE l k) (s : Assignment n) :
+    coreCovers (k::L) s ↔ coreCovers L s := by
+  constructor
+  · rintro ⟨a,ha,hs⟩
+    rcases List.mem_cons.mp ha with rfl | ha
+    · exact ⟨l,hl,supportLE_trans sub hs⟩
+    · exact ⟨a,ha,hs⟩
+  · rintro ⟨a,ha,hs⟩
+    exact ⟨a,List.mem_cons_of_mem _ ha,hs⟩
+
+-- Retire exactly those old cores containing the newly admitted one.
+-- Original proof identifiers are not deleted by this list operation.
+noncomputable def coreRetain (k : Assignment n)
+    (L : List (Assignment n)) : List (Assignment n) := by
+  classical
+  exact L.filter (fun l => !decide (supportLE k l))
+
+theorem coreCovers_retire (L : List (Assignment n)) (k s : Assignment n) :
+    coreCovers (k::coreRetain k L) s ↔ coreCovers (k::L) s := by
+  classical
+  constructor
+  · rintro ⟨a,ha,hs⟩
+    rcases List.mem_cons.mp ha with rfl | ha
+    · exact ⟨a,by simp,hs⟩
+    · have ha' : a∈L.filter (fun l => !decide (supportLE k l)) := by simpa [coreRetain] using ha
+      have orig : a∈L := (List.mem_filter.mp ha').1
+      exact ⟨a,List.mem_cons_of_mem _ orig,hs⟩
+  · rintro ⟨a,ha,hs⟩
+    rcases List.mem_cons.mp ha with rfl | ha
+    · exact ⟨a,by simp,hs⟩
+    · by_cases sub : supportLE k a
+      · exact ⟨k,by simp,supportLE_trans sub hs⟩
+      · exact ⟨a,List.mem_cons_of_mem _ (by simp [coreRetain,ha,sub]),hs⟩
+
+theorem coreCovers_sound (H : CNF n) (x : Assignment n)
+    (L : List (Assignment n))
+    (sound : ∀ k∈L, NoSupportExtension H x k)
+    (s : Assignment n) (covered : coreCovers L s) :
+    NoSupportExtension H x s := by
+  obtain ⟨k,hk,sub⟩ := covered
+  exact supportCore_upward H x k s (sound k hk) sub
+
+-- A factor-projection receiver has to preserve the original
+-- existential relation, not merely its truth value on seen masks.
+def extensionRelation (H : CNF n) (x z : Assignment n) : Prop :=
+  ∃ y, Sat H y ∧ ∀ i, z i=true → y i≠x i
+
+theorem extensionRelation_iff (H : CNF n) (x z : Assignment n) :
+    extensionRelation H x z ↔
+      ∃ w, supportLE z w ∧ Sat H (flipChart x w) := by
+  constructor
+  · rintro ⟨y,hy,pins⟩
+    let w : Assignment n := fun i => decide (y i≠x i)
+    have eq : flipChart x w=y := by
+      funext i
+      cases h : x i <;> cases e : y i <;> simp [flipChart,w,h,e]
+    refine ⟨w,fun i hi => by simp [w,pins i hi],?_⟩
+    rw [eq]
+    exact hy
+  · rintro ⟨w,le,hw⟩
+    refine ⟨flipChart x w,hw,?_⟩
+    intro i hi
+    have h := le i hi
+    cases e : x i <;> simp [flipChart,h,e]
+
+theorem obstructionProjection_exact (H : CNF n) (x z : Assignment n) :
+    NoSupportExtension H x z ↔ ¬ extensionRelation H x z := by
+  rw [extensionRelation_iff]
+  constructor
+  · rintro h ⟨w,le,sat⟩
+    exact h w le sat
+  · intro h w le sat
+    exact h ⟨w,le,sat⟩
+
+-- Guard-before-write specification. A failed reservation has exactly
+-- the prior semantic state, while costs spent planning need not be
+-- refunded. This does not assert crash-durable physical publication.
+def guardedCorePublish (enough : Bool) (old next : List (Assignment n)) :
+    List (Assignment n) := if enough then next else old
+
+theorem guardedCorePublish_fault (old next : List (Assignment n)) :
+    guardedCorePublish false old next=old := rfl
+
+theorem guardedCorePublish_success (old next : List (Assignment n)) :
+    guardedCorePublish true old next=next := rfl
+
+#print axioms coreCovers_retire
+#print axioms coreCovers_sound
+#print axioms obstructionProjection_exact
+end SupportAntichain
+
+-- Reverse family: each group has three coordinates (a,b,t).
+-- A model obeys a=>t, b=>t, and at least one t is false.
+-- This is the same relation as the explicit 2k+1 CNF clauses.
+section TripleFrontier
+variable {k : Nat}
+abbrev TripleMask (k : Nat) := Fin k → Fin 3 → Bool
+
+def tripleHit (z : TripleMask k) (i : Fin k) : Prop :=
+  ∃ j, z i j=true
+
+def tripleModel (y : TripleMask k) : Prop :=
+  (∀ i, y i 0=true → y i 2=true) ∧
+  (∀ i, y i 1=true → y i 2=true) ∧
+  ∃ i, y i 2=false
+
+def tripleExtends (z y : TripleMask k) : Prop :=
+  ∀ i j, z i j=true → y i j=true
+
+theorem tripleFrontier_exact (z : TripleMask k) :
+    (¬ ∃ y, tripleExtends z y ∧ tripleModel y) ↔ ∀ i, tripleHit z i := by
+  classical
+  constructor
+  · intro no i
+    by_contra missing
+    let y : TripleMask k := fun h j => if j=2 then decide (tripleHit z h) else z h j
+    apply no
+    refine ⟨y,?_,?_,?_,i,?_⟩
+    · intro h j hj
+      by_cases e : j=2
+      · simp [y,e,tripleHit]; exact ⟨j,hj⟩
+      · simp [y,e,hj]
+    · intro h ha
+      have hz : z h 0=true := by simpa [y] using ha
+      simp [y,tripleHit]; exact ⟨0,hz⟩
+    · intro h hb
+      have hz : z h 1=true := by simpa [y] using hb
+      simp [y,tripleHit]; exact ⟨1,hz⟩
+    · simp [y,missing]
+  · rintro hit ⟨y,extend,ha,hb,i,hi⟩
+    obtain ⟨j,hj⟩ := hit i
+    have truth := extend i j hj
+    have h : y i 2=true := by
+      fin_cases j
+      · exact ha i truth
+      · exact hb i truth
+      · exact truth
+    rw [hi] at h
+    contradiction
+
+#print axioms tripleFrontier_exact
+end TripleFrontier
+end PNPTerminalConsumerLeaves

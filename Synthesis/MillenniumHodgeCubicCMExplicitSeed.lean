@@ -426,12 +426,42 @@ theorem middle_orientation_energy_zero_iff (p b : ℝ) (hp : 0<p) :
     4*p*b^2=0 ↔ b=0 := by
   constructor
   · intro h
-    have hb : b^2=0 := (mul_eq_zero.mp h).resolve_left (by positivity)
+    have hb : b^2=0 := (mul_eq_zero.mp h).resolve_left (ne_of_gt (by positivity : 0 < 4*p))
     exact (mul_eq_zero.mp (by simpa [pow_two] using hb : b*b=0)).elim id id
   · intro h
     simp [h]
 
 #print axioms middle_orientation_square
 #print axioms middle_orientation_energy_zero_iff
+
+
+/-- Trace of (2-theta)b^2 on the actual cubic basis. This exact
+triangular factorization gives the minimal scalar zero-test for the
+orientation coefficient; it is not a reconstruction of its sign. -/
+def middleOrientationEnergy (x y z : ℚ) : ℚ :=
+  7*x^2+14*y^2+42*z^2-14*x*y+28*x*z-42*y*z
+
+theorem middleOrientationEnergy_squares (x y z : ℚ) :
+    middleOrientationEnergy x y z =
+      7*((x-y+2*z)^2+(y-z)^2+z^2) := by
+  unfold middleOrientationEnergy
+  ring
+
+theorem middleOrientationEnergy_zero_iff (x y z : ℚ) :
+    middleOrientationEnergy x y z = 0 ↔ x=0 ∧ y=0 ∧ z=0 := by
+  rw [middleOrientationEnergy_squares]
+  constructor
+  · intro h
+    have hz : z=0 := by nlinarith [sq_nonneg (x-y+2*z),sq_nonneg (y-z),sq_nonneg z]
+    rw [hz] at h
+    have hy : y=0 := by nlinarith [sq_nonneg (x-y)]
+    rw [hy] at h
+    have hx : x=0 := by nlinarith
+    exact ⟨hx,hy,hz⟩
+  · rintro ⟨rfl,rfl,rfl⟩
+    norm_num
+
+#print axioms middleOrientationEnergy_squares
+#print axioms middleOrientationEnergy_zero_iff
 
 end DASHI.Hodge.CubicCM

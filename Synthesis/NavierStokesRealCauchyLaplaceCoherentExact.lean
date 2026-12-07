@@ -278,5 +278,22 @@ theorem mixed_low_energy_shell_squared (p h : ℝ) (hh : h≠0) :
 
 #print axioms mixed_low_energy_shell_squared
 
+
+/-- Squared coefficient budgets after the original signed area/radius
+gain and fixed-output incidence count. The incidence count is a
+separate geometric estimate, not assumed in this identity. -/
+theorem angular_incidence_shell_squared (l h s : ℝ) (hh : h ≠ 0) :
+    (l*h*s)^2*l*(1+l*s)^2 =
+      (l^3*s^2*(1+l*s)^2/h^4)*h^6 := by
+  field_simp [hh] <;> ring
+
+theorem equal_majority_shell_squared (h d : ℝ) (hh : h ≠ 0) :
+    (h*d)^2*h^2*(1+d) =
+      (d^2*(1+d)/h^2)*h^6 := by
+  field_simp [hh] <;> ring
+
+#print axioms angular_incidence_shell_squared
+#print axioms equal_majority_shell_squared
+
 end
 end DASHI.NavierStokes.RealCauchyTrace

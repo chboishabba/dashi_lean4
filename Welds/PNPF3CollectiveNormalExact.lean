@@ -358,3 +358,63 @@ end Closure
 #print axioms low_filter_exact
 #print axioms closed_contains
 end PNPStrictPC3Filtration
+
+
+/-! §97: pointwise correctness of the original signed Boolean CNF
+encoding. Boolean guards are indispensable: the prime field itself
+contains a third value. The expanded polynomial receiver is separate
+from the original source-counting syndrome folds. -/
+namespace PNPStrictPC3BooleanSource
+
+def embed (b : Bool) : ZMod 3 := if b then 1 else 0
+
+theorem guard_iff (x : ZMod 3) : x^2-x=0 ↔ x=0 ∨ x=1 := by
+  fin_cases x <;> decide
+
+def falseFactor (sign value : Bool) : ZMod 3 :=
+  if sign then 1-embed value else embed value
+
+theorem factor_zero_iff (sign value : Bool) :
+    falseFactor sign value=0 ↔ sign=value := by
+  cases sign <;> cases value <;> decide
+
+def clauseProduct : List (Bool × Bool) → ZMod 3
+  | [] => 1
+  | (s,v)::ls => falseFactor s v * clauseProduct ls
+
+theorem clause_zero_iff (ls : List (Bool × Bool)) :
+    clauseProduct ls=0 ↔ ∃ l ∈ ls, l.1=l.2 := by
+  induction ls with
+  | nil => simp [clauseProduct]
+  | cons a ls ih =>
+    rcases a with ⟨s,v⟩
+    simp [clauseProduct,mul_eq_zero,factor_zero_iff,ih]
+
+def encodedClause {n : Nat} (x : Fin n → Bool)
+    (c : List (Fin n × Bool)) : ZMod 3 :=
+  clauseProduct (c.map fun l => (l.2,x l.1))
+
+theorem encodedClause_exact {n : Nat} (x : Fin n → Bool)
+    (c : List (Fin n × Bool)) :
+    encodedClause x c=0 ↔ ∃ l ∈ c, x l.1=l.2 := by
+  rw [encodedClause,clause_zero_iff]
+  constructor
+  · rintro ⟨p,hp,eq⟩
+    obtain ⟨l,hl,rfl⟩ := List.mem_map.mp hp
+    exact ⟨l,hl,eq.symm⟩
+  · rintro ⟨l,hl,eq⟩
+    exact ⟨(l.2,x l.1),List.mem_map.mpr ⟨l,hl,rfl⟩,eq.symm⟩
+
+theorem source_exact {n : Nat} (x : Fin n → Bool)
+    (F : List (List (Fin n × Bool))) :
+    (∀ c ∈ F, encodedClause x c=0) ↔
+      (∀ c ∈ F, ∃ l ∈ c, x l.1=l.2) := by
+  constructor
+  · intro h c hc
+    exact (encodedClause_exact x c).mp (h c hc)
+  · intro h c hc
+    exact (encodedClause_exact x c).mpr (h c hc)
+
+#print axioms guard_iff
+#print axioms source_exact
+end PNPStrictPC3BooleanSource

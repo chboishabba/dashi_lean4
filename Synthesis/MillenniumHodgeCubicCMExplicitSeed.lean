@@ -394,4 +394,21 @@ theorem orientation_trace_cyclic_obstruction {R S : Type*}
 
 #print axioms orientation_trace_cyclic_obstruction
 
+
+/-- Actual complementary correspondence transfer: a left inverse
+on the selected object transports a genuine intertwiner from the
+ambient image. Neither the inverse nor the target cycle is assumed
+algebraic by this ring identity. -/
+theorem complementary_intertwiner_transfer {R : Type*} [Ring R]
+    (P J S T A : R) (hP : P*J=J) (hTS : T*S=P)
+    (hAS : A*S=S*J) :
+    T*A*S=J := by
+  calc
+    T*A*S = T*(A*S) := by rw [mul_assoc]
+    _ = T*(S*J) := by rw [hAS]
+    _ = (T*S)*J := by rw [mul_assoc]
+    _ = J := by rw [hTS,hP]
+
+#print axioms complementary_intertwiner_transfer
+
 end DASHI.Hodge.CubicCM

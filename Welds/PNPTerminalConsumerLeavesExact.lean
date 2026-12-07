@@ -1,4 +1,5 @@
 import Mathlib
+import Welds.PNPMultiCutCrossingExact
 import Welds.PNPFixedSourceGainExact
 import Welds.PNPOptimalOwnerTailGainExact
 
@@ -6193,5 +6194,147 @@ theorem terminalAggregatePower (n s b d C N init U W work : Nat)
 #print axioms terminalS_to_CanonicalMisses
 #print axioms terminalCutCapacity_failure
 #print axioms terminalAggregatePower
+end MCSP
+end PNPTerminalConsumerLeaves
+
+
+/-! §88: original actual online tape: crossing receipts and physical
+charge, not full-configuration equality. Johl Brown / DASHI agent-assisted.
+Classical crossing sequences and counting prior art. -/
+namespace PNPTerminalConsumerLeaves
+namespace MCSP
+
+def actualCrosses {n : Nat} (M : Machine) (x : Table n) (b : Int) (t : Nat) : Prop :=
+  ((traceAt M x t).head≤b ∧ b<(traceAt M x (t+1)).head) ∨
+  (b<(traceAt M x t).head ∧ (traceAt M x (t+1)).head≤b)
+
+-- Sparse timestamped receipt. The head coordinate is retained for
+-- explicit ControlEq, not charged as a full tape snapshot.
+noncomputable def actualCutReceipt {n : Nat} (M : Machine) (x : Table n)
+    (b : Int) (t : Nat) :
+    Option (Sum Bool (Fin (M.extraStates+1)) × Int × Nat) := by
+  classical
+  exact if actualCrosses M x b t then
+    some ((traceAt M x (t+1)).state,
+      (traceAt M x (t+1)).head,(traceAt M x (t+1)).cursor)
+  else none
+
+theorem actualReceipt_crosses {n : Nat} (M : Machine) (X Y : Table n)
+    (b : Int) (t : Nat)
+    (eq : actualCutReceipt M X b t=actualCutReceipt M Y b t) :
+    actualCrosses M X b t ↔ actualCrosses M Y b t := by
+  classical
+  by_cases hx : actualCrosses M X b t <;>
+    by_cases hy : actualCrosses M Y b t <;>
+    simp [actualCutReceipt,hx,hy] at eq ⊢
+
+theorem actualReceipt_control {n : Nat} (M : Machine) (X Y : Table n)
+    (b : Int) (t : Nat)
+    (eq : actualCutReceipt M X b t=actualCutReceipt M Y b t)
+    (cross : actualCrosses M X b t) :
+    ControlEq (traceAt M X (t+1)) (traceAt M Y (t+1)) := by
+  classical
+  have hy := (actualReceipt_crosses M X Y b t eq).1 cross
+  have e : ((traceAt M X (t+1)).state,
+      (traceAt M X (t+1)).head,(traceAt M X (t+1)).cursor) =
+      ((traceAt M Y (t+1)).state,
+      (traceAt M Y (t+1)).head,(traceAt M Y (t+1)).cursor) := by
+    simpa [actualCutReceipt,cross,hy] using eq
+  exact ⟨congrArg Prod.fst e,congrArg (fun z => z.2.1) e,
+    congrArg (fun z => z.2.2) e⟩
+
+-- Side synchronization follows from actual matched crossing events
+-- and the original common initial head, not a separate oracle.
+theorem actualReceipt_side {n : Nat} (M : Machine) (X Y : Table n)
+    (b T : Nat) (cut : Int)
+    (eq : ∀ t, t<T → actualCutReceipt M X cut t=actualCutReceipt M Y cut t)
+    (hb : b≤T) :
+    (traceAt M X b).head≤cut ↔ (traceAt M Y b).head≤cut := by
+  induction b with
+  | zero => rfl
+  | succ t ih =>
+    have prev := ih (by omega)
+    have crossing := actualReceipt_crosses M X Y cut t (eq t (by omega))
+    unfold actualCrosses at crossing
+    by_cases a : (traceAt M X t).head≤cut <;>
+      by_cases c : (traceAt M X (t+1)).head≤cut <;>
+      by_cases d : (traceAt M Y t).head≤cut <;>
+      by_cases e : (traceAt M Y (t+1)).head≤cut <;>
+      simp_all [not_le]
+
+theorem actualReceipt_splice {n : Nat} (M : Machine) (X Y Z : Table n)
+    (cut : Int) (T : Nat)
+    (eq : ∀ t, t<T → actualCutReceipt M X cut t=actualCutReceipt M Y cut t)
+    (readL : ∀ t, t<T → (traceAt M X t).head≤cut →
+      ∀ q, (traceAt M X t).state=Sum.inr q →
+        inputAt Z (traceAt M X t).cursor=inputAt X (traceAt M X t).cursor)
+    (readR : ∀ t, t<T → cut<(traceAt M X t).head →
+      ∀ q, (traceAt M Y t).state=Sum.inr q →
+        inputAt Z (traceAt M Y t).cursor=inputAt Y (traceAt M Y t).cursor)
+    (hx : run M T X=some true) (hy : run M T Y=some true) :
+    run M T Z=some true := by
+  apply online_splice_accept M X Y Z cut T
+  · intro t ht
+    exact actualReceipt_side M X Y t T cut eq ht
+  · intro t ht crossing
+    exact actualReceipt_control M X Y cut t (eq t ht) crossing
+  · exact readL
+  · exact readR
+  · exact hx
+  · exact hy
+
+-- Actual one event per physical step (including frozen terminal ticks,
+-- which yield no event). No inferred logical graph-edge charge.
+def actualCrossEvents {n : Nat} (M : Machine) (x : Table n) : Nat → List (Option Int)
+  | 0 => []
+  | t+1 => PNPMultiCutCrossing.crossingEvent
+      (traceAt M x t).head (traceAt M x (t+1)).head :: actualCrossEvents M x t
+
+theorem actualCrossEvents_length {n : Nat} (M : Machine) (x : Table n) (T : Nat) :
+    (actualCrossEvents M x T).length=T := by
+  induction T with
+  | zero => rfl
+  | succ t ih => simp [actualCrossEvents,ih]
+
+theorem actualCrossEvents_charge {n : Nat} (M : Machine) (x : Table n)
+    (T : Nat) (cuts : Finset Int) :
+    (∑ cut ∈ cuts, PNPMultiCutCrossing.cutCount cut (actualCrossEvents M x T))≤T := by
+  rw [← actualCrossEvents_length M x T]
+  exact PNPMultiCutCrossing.disjoint_cut_charge cuts (actualCrossEvents M x T)
+
+theorem actualTick_unit {n : Nat} (M : Machine) (x : Table n) (z : Config M) :
+    (tick M x z).head=z.head-1 ∨
+    (tick M x z).head=z.head ∨ (tick M x z).head=z.head+1 := by
+  cases h : z.state with
+  | inl v => simp [tick,h]
+  | inr q =>
+    simp only [tick,h]
+    unfold advance
+    rcases hd : M.delta q (z.tape z.head) (inputAt x z.cursor) with ⟨st,w,mv,k⟩
+    cases mv <;> simp [hd]
+
+theorem actualCrosses_event {n : Nat} (M : Machine) (x : Table n)
+    (b : Int) (t : Nat) :
+    actualCrosses M x b t ↔
+      PNPMultiCutCrossing.crossingEvent (traceAt M x t).head
+        (traceAt M x (t+1)).head=some b := by
+  have unit := actualTick_unit M x (traceAt M x t)
+  change (traceAt M x (t+1)).head=(traceAt M x t).head-1 ∨
+    (traceAt M x (t+1)).head=(traceAt M x t).head ∨
+    (traceAt M x (t+1)).head=(traceAt M x t).head+1 at unit
+  unfold actualCrosses
+  rcases unit with h | h | h
+  · rw [h,PNPMultiCutCrossing.left_event]
+    simp only [Option.some.injEq]
+    omega
+  · rw [h,PNPMultiCutCrossing.stay_event]
+    simp
+  · rw [h,PNPMultiCutCrossing.right_event]
+    simp only [Option.some.injEq]
+    omega
+
+#print axioms actualReceipt_splice
+#print axioms actualCrossEvents_charge
+#print axioms actualCrosses_event
 end MCSP
 end PNPTerminalConsumerLeaves

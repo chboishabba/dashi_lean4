@@ -340,4 +340,14 @@ theorem crossing_moment_positive_step (a b m0 m1 m2 H : ℝ)
 #print axioms crossing_moment_difference_step
 #print axioms crossing_moment_positive_step
 
+
+/-- Exact strict disk-margin receiver for the actual reduced completed
+L-function after separating its constant and linear terms in h². -/
+theorem reduced_jet_disk_margin (a b r tail : ℝ)
+    (h : |a| + tail < b*r) :
+    0 < b*r - |a| - tail := by
+  linarith
+
+#print axioms reduced_jet_disk_margin
+
 end DASHI.BSD.SignedCrossing

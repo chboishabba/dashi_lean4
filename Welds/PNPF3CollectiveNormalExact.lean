@@ -163,3 +163,67 @@ theorem no_root (x : ZMod 3) : x*x+1 ≠ 0 := by
 #print axioms strict_no_refutation
 #print axioms reduced_derivation
 end PNPStrictPC3Boundary
+
+
+/-! §96: a reduced coordinate multiplication pays an explicit
+Frobenius carry. Algebraic identity over any commutative ring; degree
+ledger refers to unreduced monomial multipliers, not function degree.
+The full PC3 donor inductive import remains separate. -/
+namespace PNPFrobeniusDegreeDebt
+
+theorem base_frobenius (x : ZMod 3) : x^3=x := by
+  fin_cases x <;> decide
+
+theorem coordinate_frobenius {r : Nat} (x : Fin r → ZMod 3) :
+    (fun i => (x i)^3) = x := by
+  funext i
+  exact base_frobenius (x i)
+
+theorem monomial_carry {R : Type*} [CommRing R] (a x : R) (k : Nat) :
+    a*x^(k+3) - a*x^(k+1) = a*x^k*(x^3-x) := by
+  rw [pow_add x k 3, pow_add x k 1, pow_one]
+  ring
+
+theorem coordinate_carry {R : Type*} [CommRing R] (a b x : R) :
+    x*(a*x^2+b) = a*x+b*x+a*(x^3-x) := by ring
+
+-- The arbitrary number of degree-limited correction terms does not
+-- increase the peak degree: addition combines, never multiplies them.
+theorem carries_sum {R : Type*} [CommRing R] {I : Type*}
+    (s : Finset I) (a b x : I → R) :
+    (∑ i ∈ s, x i*(a i*(x i)^2+b i)) =
+      (∑ i ∈ s, (a i*x i+b i*x i)) +
+      (∑ i ∈ s, a i*((x i)^3-x i)) := by
+  classical
+  calc
+    _ = ∑ i ∈ s, (a i*x i+b i*x i+a i*((x i)^3-x i)) := by
+      apply Finset.sum_congr rfl
+      intro i hi
+      exact coordinate_carry (a i) (b i) (x i)
+    _ = _ := Finset.sum_add_distrib
+
+theorem carry_degree (B h : Nat) (source : h+2≤B) :
+    h+3≤B+1 ∧ h+1≤B+1 := by omega
+
+theorem multiplier_prefix_degree (B h k : Nat) (source : h+2≤B)
+    (prefix : k≤h) : k+3≤B+1 := by omega
+
+-- Precise linearized receipt: raw product = reduced result + sum
+-- of scalar-monomial field axioms. Degree of the multiplied source
+-- monomial is h+3; every step deriving the correction has degree
+-- at most this. This is not a bound on the number of source terms.
+theorem paid_carry {R : Type*} [CommRing R] (a x : R) (h B : Nat)
+    (bound : h+2≤B) :
+    a*x^(h+3) - a*x^h*(x^3-x) = a*x^(h+1) ∧
+      (∀ k≤h, k+3≤B+1) := by
+  constructor
+  · have e := monomial_carry a x h
+    calc
+      a*x^(h+3) - a*x^h*(x^3-x) = a*x^(h+3) - (a*x^(h+3)-a*x^(h+1)) := by rw [← e]
+      _ = a*x^(h+1) := by ring
+  · intro k hk
+    exact multiplier_prefix_degree B h k bound hk
+
+#print axioms base_frobenius
+#print axioms paid_carry
+end PNPFrobeniusDegreeDebt

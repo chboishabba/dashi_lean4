@@ -290,4 +290,13 @@ theorem first_moment_damped_budget (m p a e V R : ℝ)
 
 #print axioms first_moment_damped_budget
 
+
+/-- Original rank-four cusp-tail exponential budget after bounding
+log(t)^2 by 3 sqrt(t). The scalar square is exact for all signs. -/
+theorem cusp_exponential_square_budget (s lam : ℝ) :
+    3*lam*s ≤ s^2/200+450*lam^2 := by
+  nlinarith [sq_nonneg (s-300*lam)]
+
+#print axioms cusp_exponential_square_budget
+
 end DASHI.BSD.SignedCrossing

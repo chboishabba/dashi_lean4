@@ -562,3 +562,80 @@ theorem linear_mul_derived {I : Type} (F : Poly I → Prop) (B : Nat)
 #print axioms cubic_sub
 #print axioms linear_mul_derived
 end PNPColourTension
+
+
+/-! §99: the collective boundary is a representation parameter, not
+a lower bound on arbitrary computation. The balanced bipartite edge
+cut has a growing graphic-rank intersection; identical neighbourhoods
+supply an exact representative quotient independently of that width. -/
+namespace PNPCollectiveWidth
+
+-- Merging two nontrivial component rank budgets can only increase
+-- the square envelope for the number of bipartite edges.
+theorem component_square_merge (a b : ℤ) (ha : 1≤a) (hb : 1≤b) :
+    (a+1)^2+(b+1)^2≤(a+b+1)^2 := by
+  have h : 0≤(a-1)*(b-1) := mul_nonneg (by omega) (by omega)
+  nlinarith
+
+theorem bipartite_component_edges (l r : ℤ) :
+    4*(l*r)≤(l+r)^2 := by nlinarith [sq_nonneg (l-r)]
+
+theorem balanced_rank_bound (k a : ℤ) (hk : 1≤k) (ha : 0≤a)
+    (edgeEnvelope : 4*k^2≤3*(a+1)^2) : 9*k≤8*(a+1) := by
+  by_contra! h
+  have pos : 0 < (9*k-8*(a+1))*(9*k+8*(a+1)) :=
+    mul_pos (by omega) (by omega)
+  nlinarith [sq_nonneg k]
+
+theorem bipartite_width_bound (k a b : ℤ) (hk : 1≤k)
+    (ha : 0≤a) (hb : 0≤b)
+    (cutA : 4*k^2≤3*(a+1)^2)
+    (cutB : 4*k^2≤3*(b+1)^2) :
+    k≤4*(a+b-(2*k-1)+1) := by
+  have h1 := balanced_rank_bound k a hk ha cutA
+  have h2 := balanced_rank_bound k b hk hb cutB
+  omega
+
+theorem crown_rank_bound (k a : ℤ) (hk : 2≤k) (ha : 0≤a)
+    (edgeEnvelope : 4*k*(k-1)≤3*(a+1)^2) : 9*k≤8*(a+2) := by
+  by_contra! h
+  have pos : 0 < (9*k-8-8*(a+1))*(9*k-8+8*(a+1)) :=
+    mul_pos (by omega) (by omega)
+  nlinarith [sq_nonneg k]
+
+theorem crown_width_bound (k a b : ℤ) (hk : 2≤k)
+    (ha : 0≤a) (hb : 0≤b)
+    (cutA : 4*k*(k-1)≤3*(a+1)^2)
+    (cutB : 4*k*(k-1)≤3*(b+1)^2) :
+    k≤4*(a+b-(2*k-1)+3) := by
+  have h1 := crown_rank_bound k a hk ha cutA
+  have h2 := crown_rank_bound k b hk hb cutB
+  omega
+
+-- Exact support-class witness: choosing one representative of each
+-- nonempty used-colour set respects every complete interclass edge.
+theorem support_witness {I : Type} (used : I → Finset (Fin 3))
+    (choose : I → Fin 3) (mem : ∀ i, choose i ∈ used i)
+    (adj : I → I → Prop)
+    (disjoint : ∀ i j, adj i j → Disjoint (used i) (used j)) :
+    ∀ i j, adj i j → choose i ≠ choose j := by
+  intro i j h eq
+  have hj : choose i ∈ used j := by rw [eq]; exact mem j
+  exact (Finset.disjoint_left.mp (disjoint i j h)) (mem i) hj
+
+-- Exact representative retraction on the original undirected graph.
+theorem same_neighbour_recolour {V : Type} (adj : V → V → Prop)
+    (symm : ∀ u v, adj u v → adj v u) (rep : V → V)
+    (same : ∀ u v, adj u v ↔ adj (rep u) v)
+    (x : V → Fin 3) (proper : ∀ u v, adj u v → x u ≠ x v) :
+    ∀ u v, adj u v → x (rep u) ≠ x (rep v) := by
+  intro u v h
+  have h1 := (same u v).mp h
+  have h2 := (same v (rep u)).mp (symm _ _ h1)
+  exact proper _ _ (symm _ _ h2)
+
+#print axioms component_square_merge
+#print axioms bipartite_width_bound
+#print axioms crown_width_bound
+#print axioms same_neighbour_recolour
+end PNPCollectiveWidth

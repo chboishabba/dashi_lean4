@@ -373,4 +373,25 @@ theorem cubic_coefficient_inverse {F : Type*} [Field F]
 #print axioms middleScalarTrace_roundTrip
 #print axioms cubic_coefficient_inverse
 
+
+/-- Cyclic trace identifies the orientation-sensitive commutator
+query. A candidate ambient action commuting with the supported
+orientation cannot pay this query, regardless of its size. -/
+theorem orientation_trace_cyclic_obstruction {R S : Type*}
+    [Ring R] [AddCommGroup S] (tr : R →+ S)
+    (cyclic : ∀ x y : R, tr (x*y)=tr (y*x))
+    (j a b : R) (h : j*a=a*j) :
+    tr (j*(a*b-b*a))=0 := by
+  rw [mul_sub, map_sub]
+  have hh : tr (j*(a*b))=tr (j*(b*a)) := by
+    calc
+      tr (j*(a*b))=tr ((j*a)*b) := by rw [mul_assoc]
+      _=tr ((a*j)*b) := by rw [h]
+      _=tr (a*(j*b)) := by rw [mul_assoc]
+      _=tr ((j*b)*a) := cyclic _ _
+      _=tr (j*(b*a)) := by rw [mul_assoc]
+  rw [hh, sub_self]
+
+#print axioms orientation_trace_cyclic_obstruction
+
 end DASHI.Hodge.CubicCM

@@ -6843,3 +6843,137 @@ theorem receiptClassHybrid_accept {n : Nat} (M : Machine) (A : Table n → Prop)
 #print axioms receiptClassHybrid_accept
 end MCSP
 end PNPTerminalConsumerLeaves
+
+
+/-! §91: finite ordered event history, independent physical residence
+segments. Hennie crossing-sequence prior art; Johl Brown / DASHI,
+agent-assisted extension to separate one-way input and actual tape.
+No global all-machine small-threshold discrepancy assumed. -/
+namespace PNPTerminalConsumerLeaves
+namespace MCSP
+
+theorem replay_add_exact {n : Nat} (M : Machine) (X : Table n)
+    (a b : Nat) (z : Config M) :
+    replay M X (a+b) z = replay M X b (replay M X a z) := by
+  induction b with
+  | zero => rfl
+  | succ b ih =>
+    change tick M X (replay M X (a+b) z) =
+      tick M X (replay M X b (replay M X a z))
+    rw [ih]
+
+-- Replay ONE actual donor residence segment at an arbitrary global
+-- start time. Only its own work region is copied; the other regions
+-- remain untouched. The final transition may leave the region.
+theorem regionReplay_exact {n : Nat} (M : Machine) (X Z : Table n)
+    (inside : Int → Prop) (k : Nat) (x z : Config M)
+    (entry : ControlEq z x)
+    (tape : ∀ p, inside p → z.tape p=x.tape p)
+    (heads : ∀ j, j<k → inside (replay M X j x).head)
+    (reads : ∀ j, j<k → ∀ q, (replay M X j x).state=Sum.inr q →
+      inputAt Z (replay M X j x).cursor=inputAt X (replay M X j x).cursor) :
+    ControlEq (replay M Z k z) (replay M X k x) ∧
+      (∀ p, inside p → (replay M Z k z).tape p=(replay M X k x).tape p) ∧
+      (∀ p, ¬inside p → (replay M Z k z).tape p=z.tape p) := by
+  induction k with
+  | zero => exact ⟨entry,tape,fun _ _ => rfl⟩
+  | succ k ih =>
+    obtain ⟨ctl,mem,off⟩ := ih
+      (fun j hj => heads j (by omega)) (fun j hj => reads j (by omega))
+    let a := replay M Z k z
+    let d := replay M X k x
+    have hd : inside d.head := heads k (by omega)
+    have hm : a.tape a.head=d.tape d.head := by
+      rw [ctl.head]
+      exact mem d.head hd
+    have hr : ∀ q, a.state=Sum.inr q → inputAt Z a.cursor=inputAt X d.cursor := by
+      intro q hq
+      rw [ctl.cursor]
+      exact reads k (by omega) q (ctl.state.symm.trans hq)
+    obtain ⟨next,same⟩ := tick_agree M Z X a d ctl hm hr
+    change ControlEq (tick M Z a) (tick M X d) ∧
+      (∀ p, inside p → (tick M Z a).tape p=(tick M X d).tape p) ∧
+      (∀ p, ¬inside p → (tick M Z a).tape p=z.tape p)
+    refine ⟨next,fun p hp => same p (mem p hp),?_⟩
+    intro p hp
+    have ne : p≠a.head := by
+      intro e
+      apply hp
+      rw [e,ctl.head]
+      exact hd
+    rw [tick_tape_off M Z a p ne]
+    exact off p hp
+
+-- A donor's next visit to a region starts with precisely the tape
+-- it left there, regardless of how long its other visits took.
+theorem replay_region_untouched {n : Nat} (M : Machine) (X : Table n)
+    (inside : Int → Prop) (k : Nat) (x : Config M)
+    (heads : ∀ j, j<k → ¬inside (replay M X j x).head) :
+    ∀ p, inside p → (replay M X k x).tape p=x.tape p := by
+  induction k with
+  | zero => intro p hp; rfl
+  | succ k ih =>
+    intro p hp
+    have ne : p≠(replay M X k x).head := by
+      intro e
+      apply heads k (by omega)
+      simpa [← e] using hp
+    change (tick M X (replay M X k x)).tape p=x.tape p
+    rw [tick_tape_off M X _ p ne]
+    exact ih (fun j hj => heads j (by omega)) p hp
+
+-- Clock failure includes timeout. An eventual accepting HIGH hybrid
+-- cannot be a correct rejection at the original cap, even when its
+-- physical splice takes longer than either individual donor.
+theorem eventualHighAccept_failure {n : Nat} (mu : ℝ) (M : Machine)
+    (c t : Nat) (Z : Table n)
+    (accept : run M t Z=some true)
+    (high : ¬ Low n (threshold mu n) Z) :
+    Failure mu M c n Z := by
+  have noReject : run M (nearClock c n) Z≠some false := by
+    intro reject
+    rcases le_total t (nearClock c n) with h | h
+    · have ex := runFrom_extend M Z t (nearClock c n-t) (initial M) true accept
+      rw [Nat.add_sub_of_le h] at ex
+      change run M (nearClock c n) Z=some true at ex
+      rw [reject] at ex
+      contradiction
+    · have ex := runFrom_extend M Z (nearClock c n) (t-nearClock c n)
+        (initial M) false reject
+      rw [Nat.add_sub_of_le h] at ex
+      change run M t Z=some false at ex
+      rw [accept] at ex
+      contradiction
+  cases h : run M (nearClock c n) Z with
+  | none => simp [Failure,h]
+  | some v =>
+    cases v
+    · exact False.elim (noReject h)
+    · exact acceptsHigh_failure mu M c n Z h high
+
+-- Two complementary selections partition exactly the source residence
+-- segments. This is a time sum, not a charge for artificial timestamps.
+theorem complementaryResidence_cost (x y : List Nat) (choose : List Bool)
+    (hx : x.length=choose.length) (hy : y.length=choose.length) :
+    (List.zipWith (fun p b => if b then p.1 else p.2) (x.zip y) choose).sum +
+    (List.zipWith (fun p b => if b then p.2 else p.1) (x.zip y) choose).sum =
+      x.sum+y.sum := by
+  induction choose generalizing x y with
+  | nil => cases x <;> cases y <;> simp_all
+  | cons b bs ih =>
+    cases x with
+    | nil => simp at hx
+    | cons a as =>
+      cases y with
+      | nil => simp at hy
+      | cons d ds =>
+        have h := ih as ds (by simpa using hx) (by simpa using hy)
+        cases b <;> simp only [List.zip_cons_cons,List.zipWith_cons_cons,
+          List.sum_cons,if_true,if_false] <;> omega
+
+#print axioms regionReplay_exact
+#print axioms replay_region_untouched
+#print axioms eventualHighAccept_failure
+#print axioms complementaryResidence_cost
+end MCSP
+end PNPTerminalConsumerLeaves

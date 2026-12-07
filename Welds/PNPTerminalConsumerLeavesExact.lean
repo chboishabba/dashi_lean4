@@ -7565,3 +7565,44 @@ theorem selectedEvent_uniqueCut {n : Nat} (M : Machine) (X : Table n)
 #print axioms selectedEvent_uniqueCut
 end MCSP
 end PNPTerminalConsumerLeaves
+
+
+/-! §93: exact private path realization of a ternary port clause.
+Classical existential clause splitting; DASHI/Johl Brown agent-assisted
+application to the existing local binary port receiver. -/
+namespace PNPTerminalConsumerLeaves
+
+def privatePortPath (a b c u v : Bool) : Bool :=
+  (a || u) && (b || !u || v) && (c || !v)
+
+theorem privatePortPath_lift (a b c : Bool) :
+    privatePortPath a b c (!a) (!a && !b) = (a || b || c) := by
+  cases a <;> cases b <;> cases c <;> rfl
+
+theorem privatePortPath_reverse (a b c u v : Bool)
+    (h : privatePortPath a b c u v = true) :
+    (a || b || c) = true := by
+  cases a <;> cases b <;> cases c <;> cases u <;> cases v <;>
+    simp [privatePortPath] at h ⊢
+
+theorem privatePortPath_exact (a b c : Bool) :
+    (∃ u v : Bool, privatePortPath a b c u v = true) ↔
+      (a || b || c) = true := by
+  constructor
+  · rintro ⟨u, v, h⟩
+    exact privatePortPath_reverse a b c u v h
+  · intro h
+    exact ⟨!a, !a && !b, (privatePortPath_lift a b c).trans h⟩
+
+theorem privatePortPath_not_majority_closed :
+    privatePortPath true false false false false = true ∧
+    privatePortPath false true false true false = true ∧
+    privatePortPath false false true true true = true ∧
+    ¬ (∃ u v : Bool, privatePortPath false false false u v = true) := by
+  refine ⟨rfl, rfl, rfl, ?_⟩
+  rw [privatePortPath_exact]
+  decide
+
+#print axioms privatePortPath_exact
+#print axioms privatePortPath_not_majority_closed
+end PNPTerminalConsumerLeaves

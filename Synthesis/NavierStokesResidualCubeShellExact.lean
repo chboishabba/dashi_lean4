@@ -275,4 +275,27 @@ theorem resonant_two_entry_count_bound (a b : ℝ) :
 
 #print axioms heat_gap_shifted_sphere
 
+
+/-- Actual finite fibre count Cauchy bound using pinned Mathlib's
+sum_mul_sq_le_sq_mul_sq, including an empty physical fibre. -/
+theorem heat_gap_fibre_count_Cauchy {ι : Type*} (s : Finset ι)
+    (f : ι → ℝ) :
+    (∑ i ∈ s, f i)^2 ≤ (s.card : ℝ) * ∑ i ∈ s, (f i)^2 := by
+  simpa using Finset.sum_mul_sq_le_sq_mul_sq s (fun _ : ι => (1 : ℝ)) f
+
+/-- Scalar reciprocal-square tail majorant: exact telescoping leaf,
+valid for nonzero integer heat gaps represented as real addresses. -/
+theorem heat_gap_reciprocal_tail_leaf (x : ℝ) (hx : 1<x) :
+    1/x^2 ≤ 1/(x-1)-1/x := by
+  have hx0 : 0<x := by linarith
+  have hx1 : 0<x-1 := by linarith
+  have he : 1/(x-1)-1/x=1/(x*(x-1)) := by
+    field_simp [ne_of_gt hx0,ne_of_gt hx1] <;> ring
+  rw [he]
+  apply (div_le_div_iff₀ (sq_pos_of_pos hx0) (mul_pos hx0 hx1)).2
+  nlinarith
+
+#print axioms heat_gap_fibre_count_Cauchy
+#print axioms heat_gap_reciprocal_tail_leaf
+
 end DASHI.NavierStokes.ResidualCube

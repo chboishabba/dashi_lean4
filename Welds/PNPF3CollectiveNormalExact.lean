@@ -418,3 +418,49 @@ theorem source_exact {n : Nat} (x : Fin n → Bool)
 #print axioms guard_iff
 #print axioms source_exact
 end PNPStrictPC3BooleanSource
+
+
+/-! The reduced multiplication filtration is coordinate-specific.
+A canonical exponent is 0,1,2; multiplication sends it to 1,2,1.
+Among admitted monomials the forbidden output has exactly one
+possible preimage (the rest of the exponents is unchanged).
+Consequently cancellations cannot hide an unsafe coefficient. -/
+namespace PNPReducedPC3Filtration
+
+def nextExponent : Fin 3 → Nat
+  | ⟨0,_⟩ => 1
+  | ⟨1,_⟩ => 2
+  | ⟨2,_⟩ => 1
+
+theorem unsafe_exact (B other : Nat) (e : Fin 3)
+    (admitted : other+e.val≤B) :
+    B<other+nextExponent e ↔ other+e.val=B ∧ e.val<2 := by
+  fin_cases e <;> simp [nextExponent] at * <;> omega
+
+theorem unsafe_injective (B other : Nat) (e f : Fin 3)
+    (he : other+e.val≤B) (hf : other+f.val≤B)
+    (hu : B<other+nextExponent e)
+    (eq : nextExponent e=nextExponent f) : e=f := by
+  fin_cases e <;> fin_cases f <;> simp [nextExponent] at * <;> omega
+
+-- Nonnegative monomial inventories; two candidate lists with the
+-- same other coordinates have the same other-degree. This is the
+-- actual high-output uniqueness, not an assumption of independence.
+theorem unique_high_preimage {R : Type} (otherDegree : R → Nat)
+    (B : Nat) (a b : R × Fin 3)
+    (ha : otherDegree a.1+a.2.val≤B)
+    (hb : otherDegree b.1+b.2.val≤B)
+    (high : B<otherDegree a.1+nextExponent a.2)
+    (eq : (a.1,nextExponent a.2)=(b.1,nextExponent b.2)) : a=b := by
+  rcases a with ⟨r,e⟩
+  rcases b with ⟨s,f⟩
+  have hrs : r=s := congrArg Prod.fst eq
+  subst s
+  have hef : nextExponent e=nextExponent f := congrArg Prod.snd eq
+  have h := unsafe_injective B (otherDegree r) e f ha hb high hef
+  subst f
+  rfl
+
+#print axioms unsafe_exact
+#print axioms unique_high_preimage
+end PNPReducedPC3Filtration

@@ -7606,3 +7606,64 @@ theorem privatePortPath_not_majority_closed :
 #print axioms privatePortPath_exact
 #print axioms privatePortPath_not_majority_closed
 end PNPTerminalConsumerLeaves
+
+
+/-! §94: functional private extension. Classical definitional CNF extension;
+DASHI/Johl Brown application to the actual greedy port geometry.
+Unlike the path extension, the full source fibre has at most one inhabitant. -/
+namespace PNPTerminalConsumerLeaves
+
+def privatePortFunctional (a b c u : Bool) : Bool :=
+  (a || u) && (!a || !u) && (b || c || !u)
+
+theorem privatePortFunctional_exact (a b c u : Bool) :
+    privatePortFunctional a b c u = true ↔
+      (a || b || c) = true ∧ u = !a := by
+  cases a <;> cases b <;> cases c <;> cases u <;>
+    simp [privatePortFunctional]
+
+theorem privatePortFunctional_unique (a b c : Bool) :
+    (∃! u : Bool, privatePortFunctional a b c u = true) ↔
+      (a || b || c) = true := by
+  constructor
+  · rintro ⟨u, h, _⟩
+    exact ((privatePortFunctional_exact a b c u).mp h).1
+  · intro h
+    refine ⟨!a, (privatePortFunctional_exact a b c (!a)).mpr ⟨h, rfl⟩, ?_⟩
+    intro u hu
+    exact ((privatePortFunctional_exact a b c u).mp hu).2
+
+def privatePortPadding (p r s : Bool) : Bool :=
+  (p || r || s) && r && !s
+
+theorem privatePortPadding_exact (p r s : Bool) :
+    privatePortPadding p r s = true ↔ r = true ∧ s = false := by
+  cases p <;> cases r <;> cases s <;> simp [privatePortPadding]
+
+-- Same original port assignment; no independent private model choices.
+theorem functionalPortFamily_exact {I : Type} (a b c u : I → Bool) :
+    (∀ i, privatePortFunctional (a i) (b i) (c i) (u i) = true) ↔
+      (∀ i, (a i || b i || c i) = true) ∧ u = (fun i => !a i) := by
+  constructor
+  · intro h
+    refine ⟨fun i => ((privatePortFunctional_exact (a i) (b i) (c i) (u i)).mp (h i)).1, ?_⟩
+    funext i
+    exact ((privatePortFunctional_exact (a i) (b i) (c i) (u i)).mp (h i)).2
+  · rintro ⟨h, rfl⟩ i
+    exact (privatePortFunctional_exact (a i) (b i) (c i) (!a i)).mpr ⟨h i, rfl⟩
+
+theorem functionalPortFamily_unique {I : Type} (a b c : I → Bool) :
+    (∃! u : I → Bool, ∀ i, privatePortFunctional (a i) (b i) (c i) (u i) = true) ↔
+      ∀ i, (a i || b i || c i) = true := by
+  constructor
+  · rintro ⟨u, h, _⟩
+    exact ((functionalPortFamily_exact a b c u).mp h).1
+  · intro h
+    refine ⟨(fun i => !a i), (functionalPortFamily_exact a b c _).mpr ⟨h, rfl⟩, ?_⟩
+    intro u hu
+    exact ((functionalPortFamily_exact a b c u).mp hu).2
+
+#print axioms privatePortFunctional_exact
+#print axioms privatePortPadding_exact
+#print axioms functionalPortFamily_unique
+end PNPTerminalConsumerLeaves

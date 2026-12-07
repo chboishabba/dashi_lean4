@@ -227,3 +227,134 @@ theorem paid_carry {R : Type*} [CommRing R] (a x : R) (h B : Nat)
 #print axioms base_frobenius
 #print axioms paid_carry
 end PNPFrobeniusDegreeDebt
+
+
+/-! §97: exact filtration lemma for the strict-PC3 echelon receiver.
+Coordinates are monomials ordered by increasing total degree (ties
+arbitrary); a high pivot cannot cancel against any later row.
+Classical Gaussian elimination / Clegg–Edmonds–Impagliazzo proof search.
+Johl Brown / DASHI: original proof-preserving receiver. -/
+namespace PNPStrictPC3Filtration
+
+abbrev Coefficients := Nat → ZMod 3
+
+structure WeightedRow where
+  pivot : Nat
+  row : Coefficients
+  weight : ZMod 3
+
+def sumRows : List WeightedRow → Coefficients
+  | [] => fun _ => 0
+  | a :: as => fun i => a.weight * a.row i + sumRows as i
+
+def RowOK (a : WeightedRow) : Prop :=
+  a.row a.pivot = 1 ∧ ∀ i, a.pivot < i → a.row i = 0
+
+def Ordered : List WeightedRow → Prop
+  | [] => True
+  | a :: as => RowOK a ∧ (∀ b ∈ as, b.pivot < a.pivot) ∧ Ordered as
+
+def Low (cut : Nat) (p : Coefficients) : Prop :=
+  ∀ i, cut ≤ i → p i = 0
+
+theorem sum_above (as : List WeightedRow) (i : Nat)
+    (h : ∀ a ∈ as, RowOK a ∧ a.pivot < i) :
+    sumRows as i = 0 := by
+  induction as with
+  | nil => rfl
+  | cons a as ih =>
+    have ha := h a (by simp)
+    have ht : ∀ b ∈ as, RowOK b ∧ b.pivot < i :=
+      fun b hb => h b (List.mem_cons_of_mem _ hb)
+    simp [sumRows, ha.1.2 i ha.2, ih ht]
+
+theorem ordered_row {as : List WeightedRow} (h : Ordered as)
+    (a : WeightedRow) (ha : a ∈ as) : RowOK a := by
+  induction as with
+  | nil => simp at ha
+  | cons b bs ih =>
+    rcases List.mem_cons.mp ha with rfl | ht
+    · exact h.1
+    · exact ih h.2.2 ht
+
+-- Every low-degree linear combination is already a combination of
+-- the low-pivot rows. This is why the queue must be degree-first.
+theorem low_weights_zero (as : List WeightedRow) (cut : Nat)
+    (ord : Ordered as) (low : Low cut (sumRows as)) :
+    ∀ a ∈ as, cut ≤ a.pivot → a.weight = 0 := by
+  induction as with
+  | nil => simp
+  | cons a as ih =>
+    have ha := ord.1
+    have ho := ord.2.2
+    have htail : ∀ b ∈ as, RowOK b ∧ b.pivot < a.pivot :=
+      fun b hb => ⟨ordered_row ho b hb, ord.2.1 b hb⟩
+    by_cases hc : cut ≤ a.pivot
+    · have hz := low a.pivot hc
+      have hw : a.weight = 0 := by
+        simpa [sumRows, ha.1, sum_above as a.pivot htail] using hz
+      have hl : Low cut (sumRows as) := by
+        intro i hi
+        simpa [sumRows,hw] using low i hi
+      intro b hb hbp
+      rcases List.mem_cons.mp hb with rfl | hb
+      · exact hw
+      · exact ih ho hl b hb hbp
+    · intro b hb hbp
+      rcases List.mem_cons.mp hb with rfl | hb
+      · exact False.elim (hc hbp)
+      · have ht := ord.2.1 b hb
+        omega
+
+theorem low_filter_exact (as : List WeightedRow) (cut : Nat)
+    (ord : Ordered as) (low : Low cut (sumRows as)) :
+    sumRows (as.filter fun a => decide (a.pivot < cut)) = sumRows as := by
+  have z := low_weights_zero as cut ord low
+  have aux : ∀ bs : List WeightedRow,
+      (∀ a ∈ bs, cut ≤ a.pivot → a.weight = 0) →
+      sumRows (bs.filter fun a => decide (a.pivot < cut)) = sumRows bs := by
+    intro bs
+    induction bs with
+    | nil => intro; rfl
+    | cons b bs ih =>
+      intro hb
+      have ht := ih (fun a ha => hb a (List.mem_cons_of_mem _ ha))
+      by_cases h : b.pivot < cut
+      · simp [List.filter_cons,h,sumRows,ht]
+      · have hw := hb b (by simp) (by omega)
+        simp [List.filter_cons,h,sumRows,hw,ht]
+  exact aux as z
+
+-- Exact rule-interface invariant. Once the retained subspace is
+-- closed under every admitted variable multiplication, induction
+-- on the strict source calculus excludes any absent consequence.
+section Closure
+variable {P I : Type} [AddCommMonoid P] [SMul (ZMod 3) P]
+variable (F : P → Prop) (degree : P → Nat) (mulX : I → P → P) (B : Nat)
+
+inductive Derivable : P → Prop
+  | ax {p} : F p → degree p ≤ B → Derivable p
+  | zero : Derivable 0
+  | add {p q} : Derivable p → Derivable q → Derivable (p+q)
+  | smul (c : ZMod 3) {p} : Derivable p → Derivable (c • p)
+  | mul (j : I) {p} : Derivable p → degree (mulX j p) ≤ B → Derivable (mulX j p)
+
+theorem closed_contains (C : P → Prop)
+    (ax : ∀ p, F p → degree p ≤ B → C p)
+    (zero : C 0)
+    (add : ∀ p q, C p → C q → C (p+q))
+    (smul : ∀ c p, C p → C (c • p))
+    (mul : ∀ j p, C p → degree (mulX j p) ≤ B → C (mulX j p))
+    {p} (h : Derivable F degree mulX B p) : C p := by
+  induction h with
+  | ax hf hd => exact ax _ hf hd
+  | zero => exact zero
+  | add hp hq ihp ihq => exact add _ _ ihp ihq
+  | smul c hp ih => exact smul c _ ih
+  | mul j hp hd ih => exact mul j _ ih hd
+
+end Closure
+
+#print axioms low_filter_exact
+#print axioms closed_contains
+end PNPStrictPC3Filtration

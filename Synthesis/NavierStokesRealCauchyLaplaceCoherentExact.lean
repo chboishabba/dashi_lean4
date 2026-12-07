@@ -180,5 +180,31 @@ theorem rate_grouped_Q {J : Type*} [Fintype J] [DecidableEq J]
 #print axioms rate_grouped_heatFold
 #print axioms rate_grouped_Q
 
+
+/-- The original positive endpoint receiver is the sum of two squared
+norms. A bounded mask norm can be removed in either direction; the
+coherent cross contribution must not be discarded. -/
+theorem masked_positive_trace_budget (a b c : ℝ)
+    (ha : 0 ≤ a) (hb : 0 ≤ b) (hc : 0 ≤ c)
+    (hab : a ≤ b+c) (hba : b ≤ a+c) :
+    a^2 ≤ 2*b^2+2*c^2 ∧ b^2 ≤ 2*a^2+2*c^2 := by
+  have h1 : a^2 ≤ (b+c)^2 := by
+    nlinarith [mul_nonneg (sub_nonneg.mpr hab) (add_nonneg ha (add_nonneg hb hc))]
+  have h2 : b^2 ≤ (a+c)^2 := by
+    nlinarith [mul_nonneg (sub_nonneg.mpr hba) (add_nonneg hb (add_nonneg ha hc))]
+  constructor <;> nlinarith [sq_nonneg (b-c),sq_nonneg (a-c)]
+
+/-- Exact cross-term payment after a signed cell mask. This scalar
+inequality is valid for the endpoint/time Hilbert norm of the actual
+heat fold, not an assumption that the mask is an invariant ODE. -/
+theorem masked_positive_trace_young (a b ε : ℝ) (hε : 0 < ε) :
+    (a+b)^2 ≤ (1+ε)*a^2+(1+1/ε)*b^2 := by
+  apply (mul_le_mul_left₀ hε).mp
+  field_simp [ne_of_gt hε]
+  nlinarith [sq_nonneg (ε*a-b)]
+
+#print axioms masked_positive_trace_budget
+#print axioms masked_positive_trace_young
+
 end
 end DASHI.NavierStokes.RealCauchyTrace

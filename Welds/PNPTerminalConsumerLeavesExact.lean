@@ -6299,8 +6299,10 @@ theorem actualCrossEvents_length {n : Nat} (M : Machine) (x : Table n) (T : Nat)
 theorem actualCrossEvents_charge {n : Nat} (M : Machine) (x : Table n)
     (T : Nat) (cuts : Finset Int) :
     (∑ cut ∈ cuts, PNPMultiCutCrossing.cutCount cut (actualCrossEvents M x T))≤T := by
-  rw [← actualCrossEvents_length M x T]
-  exact PNPMultiCutCrossing.disjoint_cut_charge cuts (actualCrossEvents M x T)
+  calc
+    _ ≤ (actualCrossEvents M x T).length :=
+      PNPMultiCutCrossing.disjoint_cut_charge cuts (actualCrossEvents M x T)
+    _ = T := actualCrossEvents_length M x T
 
 theorem actualTick_unit {n : Nat} (M : Machine) (x : Table n) (z : Config M) :
     (tick M x z).head=z.head-1 ∨
@@ -6337,4 +6339,46 @@ theorem actualCrosses_event {n : Nat} (M : Machine) (x : Table n)
 #print axioms actualCrossEvents_charge
 #print axioms actualCrosses_event
 end MCSP
+end PNPTerminalConsumerLeaves
+
+
+/-! §88: bound the actual sufficient query's source size on every
+incumbent, rather than assuming a uniform query grade. -/
+namespace PNPTerminalConsumerLeaves
+open PNPFixedSourceGain
+
+theorem productiveQuery_occurrenceBound {n : Nat} (F : CNF n)
+    (x : Assignment n) :
+    ((retainedAt F x).map (fun c => 1+c.length)).sum +
+      (repairAt F x).length ≤
+    (F.map (fun c => 1+c.length)).sum := by
+  induction F with
+  | nil => simp [retainedAt,repairAt]
+  | cons c cs ih =>
+    cases h : evalClause x c <;>
+      simp [retainedAt,repairAt,h] at ih ⊢ <;> omega
+
+theorem productiveQuery_gradeBound {n : Nat} (F : CNF n)
+    (x : Assignment n) :
+    grade ⟨n,retainedAt F x ++ [repairAt F x]⟩ ≤ grade ⟨n,F⟩+1 := by
+  have h := productiveQuery_occurrenceBound F x
+  simp only [grade,List.map_append,List.sum_append,List.map_cons,List.map_nil,
+    List.sum_cons,List.sum_nil]
+  omega
+
+theorem terminalDefect_le_clauses {n : Nat} (F : CNF n) (x : Assignment n) :
+    defectCount F x≤F.length :=
+  List.length_filter_le _ _
+
+theorem terminalRepairRun_clauseBudget {n : Nat} (F : CNF n)
+    (acquire : Assignment n → Option (Assignment n))
+    (paidQuery : ∀ x, 0<defectCount F x →
+      ∃ y, acquire x=some y ∧ Sat (retainedAt F x ++ [repairAt F x]) y)
+    (x : Assignment n) :
+    ∃ y, terminalRepairRun F acquire F.length x=some y ∧ Sat F y :=
+  terminalRepairRun_complete F acquire paidQuery F.length x
+    (terminalDefect_le_clauses F x)
+
+#print axioms productiveQuery_gradeBound
+#print axioms terminalRepairRun_clauseBudget
 end PNPTerminalConsumerLeaves

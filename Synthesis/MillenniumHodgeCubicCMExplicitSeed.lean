@@ -260,4 +260,49 @@ theorem middleCyclotomicLift_nontrivial {F : Type*} [Field F] [CharZero F]
   rw [he] at hphi
   norm_num at hphi
 
+
+/-- Reuse the ORIGINAL trace Gram rather than constructing another
+orientation-coordinate chart. Its entries are actual traces of powers
+of the multiplication matrix on (1,theta,theta²). -/
+theorem traceGram_eq_companion_trace (i j : Fin 3) :
+    traceGram i j = Matrix.trace (thetaMultiplication ^ (i.val+j.val)) := by
+  fin_cases i <;> fin_cases j <;> decide
+
+/-- The coefficient pi=2-theta is invertible in the actual cubic
+field: its inverse numerator is theta²+3theta+4, denominator seven. -/
+theorem middlePi_inverse_numerator {F : Type*} [Field F] (theta : F)
+    (ht : theta^3+theta^2-2*theta-1=0) :
+    (2-theta)*(theta^2+3*theta+4)=7 := by
+  linear_combination -ht
+
+def middlePiMultiplication : Matrix (Fin 3) (Fin 3) ℚ :=
+  2 • (1 : Matrix (Fin 3) (Fin 3) ℚ) - thetaMultiplication
+
+def middlePiInverse : Matrix (Fin 3) (Fin 3) ℚ :=
+  (1/7 : ℚ) • (thetaMultiplication^2 + 3 • thetaMultiplication +
+    4 • (1 : Matrix (Fin 3) (Fin 3) ℚ))
+
+theorem middlePiMultiplication_inverse :
+    middlePiMultiplication * middlePiInverse = 1 ∧
+    middlePiInverse * middlePiMultiplication = 1 := by
+  constructor <;> ext i j <;> fin_cases i <;> fin_cases j <;> decide
+
+/-- In the actual rank-20 F-linear middle-star block, the three
+rational traces of theta^j J A recover the coordinate vector of b
+from tr_F(JA)=-20*pi*b. This proves the arithmetic inverse, not the
+existence of a nonscalar algebraic correspondence or the motive weld. -/
+def middleOrientationTraceEncoder : Matrix (Fin 3) (Fin 3) ℚ :=
+  (-20 : ℚ) • (traceGram * middlePiMultiplication)
+
+def middleOrientationTraceDecoder : Matrix (Fin 3) (Fin 3) ℚ :=
+  (-1/20 : ℚ) • (middlePiInverse * traceDual)
+
+theorem middleOrientationTrace_roundTrip :
+    middleOrientationTraceEncoder * middleOrientationTraceDecoder = 1 ∧
+    middleOrientationTraceDecoder * middleOrientationTraceEncoder = 1 := by
+  constructor <;> ext i j <;> fin_cases i <;> fin_cases j <;> decide
+
+#print axioms traceGram_eq_companion_trace
+#print axioms middleOrientationTrace_roundTrip
+
 end DASHI.Hodge.CubicCM

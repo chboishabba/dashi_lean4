@@ -655,3 +655,57 @@ theorem collective_rank_identity {n : Nat}
 
 #print axioms collective_rank_identity
 end PNPCollectiveWidth
+
+
+/-! §100: the local 27-address chart has exactly four Boolean
+input/output lifts. All affine equations use the original prime
+field, and the Boolean domain guard is indispensable. -/
+namespace PNPFunctionalMotif
+
+def bit (a : Bool) : ZMod 3 := if a then 1 else 0
+
+def gate (a b z w s : Bool) : Prop :=
+  bit a + bit b = bit z + 2 * bit w ∧ bit z + bit w + bit s = 1
+
+theorem gate_exact (a b z w s : Bool) :
+    gate a b z w s ↔
+      z = (a != b) ∧ w = (a && b) ∧ s = !(a || b) := by
+  cases a <;> cases b <;> cases z <;> cases w <;> cases s <;> decide
+
+theorem gate_unique (a b : Bool) :
+    ∃! t : Bool × Bool × Bool, gate a b t.1 t.2.1 t.2.2 := by
+  refine ⟨(a != b, a && b, !(a || b)), ?_, ?_⟩
+  · exact (gate_exact _ _ _ _ _).2 ⟨rfl,rfl,rfl⟩
+  · rintro ⟨z,w,s⟩ h
+    obtain ⟨hz,hw,hs⟩ := (gate_exact _ _ _ _ _).1 h
+    subst z
+    subst w
+    subst s
+    rfl
+
+-- Exact squared magnitude of an Eisenstein character sum.
+-- A nonmultiple-of-three source mass excludes every zero coefficient.
+def energy (h0 h1 h2 : ℤ) : ℤ :=
+  (h0-h2)^2-(h0-h2)*(h1-h2)+(h1-h2)^2
+
+theorem energy_zero_equal (h0 h1 h2 : ℤ) :
+    energy h0 h1 h2 = 0 → h0 = h1 ∧ h1 = h2 := by
+  intro h
+  unfold energy at h
+  have hs : (h0-h2)^2+(h1-h2)^2+(h0-h1)^2=0 := by nlinarith
+  have h0' : h0-h2=0 := by nlinarith [sq_nonneg (h1-h2),sq_nonneg (h0-h1)]
+  have h1' : h1-h2=0 := by nlinarith [sq_nonneg (h0-h2),sq_nonneg (h0-h1)]
+  omega
+
+theorem nonzero_energy_of_mass (h0 h1 h2 : ℤ)
+    (h : ¬ 3 ∣ h0+h1+h2) : energy h0 h1 h2 ≠ 0 := by
+  intro hz
+  obtain ⟨e,f⟩ := energy_zero_equal h0 h1 h2 hz
+  apply h
+  refine ⟨h2, ?_⟩
+  omega
+
+#print axioms gate_exact
+#print axioms gate_unique
+#print axioms nonzero_energy_of_mass
+end PNPFunctionalMotif

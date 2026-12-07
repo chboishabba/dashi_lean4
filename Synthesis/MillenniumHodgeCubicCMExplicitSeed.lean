@@ -549,4 +549,17 @@ theorem cubic_orientation_anchor {F : Type*} [Field F]
 
 #print axioms cubic_orientation_anchor
 
+
+/-- Repeated contraction of an odd tensor power of an orientation
+line removes pairs only. This scalar identity is not an assertion
+that any odd tensor is algebraic. -/
+theorem odd_orientation_contraction {F : Type*} [Field F]
+    (x q : F) (hq : q ≠ 0) (h : x^2=q) (n : ℕ) :
+    x^(2*n+1)/q^n=x := by
+  apply (div_eq_iff (pow_ne_zero _ hq)).2
+  rw [pow_succ, pow_mul, h]
+  ring
+
+#print axioms odd_orientation_contraction
+
 end DASHI.Hodge.CubicCM

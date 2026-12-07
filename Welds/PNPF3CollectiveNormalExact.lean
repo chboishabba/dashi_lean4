@@ -948,3 +948,66 @@ theorem retained_row_exact {I J : Type} [Fintype J]
 #print axioms drop_zero_for_sign
 #print axioms retained_row_exact
 end PNPConsumerResidual
+
+
+/-! §103: exact mask transport under situated restrictions, and the
+finite-language boundary. No resource lower bound on all algorithms. -/
+namespace PNPSituatedResidual
+
+def shift (B : Finset (ZMod 3)) (c : ZMod 3) : Finset (ZMod 3) :=
+  B.image (fun t => t-c)
+
+theorem shift_mem (B : Finset (ZMod 3)) (c x : ZMod 3) :
+    x ∈ shift B c ↔ x+c ∈ B := by
+  unfold shift
+  constructor
+  · intro h
+    obtain ⟨t, ht, he⟩ := Finset.mem_image.mp h
+    have e : x+c=t := by rw [← he]; ring
+    rw [e]
+    exact ht
+  · intro h
+    exact Finset.mem_image.mpr ⟨x+c,h,by ring⟩
+
+theorem shift_compose (B : Finset (ZMod 3)) (c d : ZMod 3) :
+    shift (shift B c) d = shift B (d+c) := by
+  ext x
+  simp only [shift_mem]
+  rw [add_assoc]
+
+theorem shift_union (B C : Finset (ZMod 3)) (c : ZMod 3) :
+    shift (B ∪ C) c = shift B c ∪ shift C c := by
+  ext x
+  simp only [shift_mem, Finset.mem_union]
+
+theorem restrict_accept (B : Finset (ZMod 3)) (c x : ZMod 3) :
+    x ∉ shift B c ↔ x+c ∉ B := not_congr (shift_mem B c x)
+
+-- Different original prefix sets can require different futures,
+-- even after all pointwise zero/sign distinctions are removed.
+def future {n : Nat} (A b : Fin n → Bool) : Prop :=
+  ∀ i, A i = true → b i = false
+
+theorem future_injective {n : Nat} (A B : Fin n → Bool)
+    (h : ∀ b, future A b ↔ future B b) : A=B := by
+  classical
+  funext i
+  have test (C : Fin n → Bool) :
+      future C (fun j => decide (j=i)) ↔ C i=false := by
+    constructor
+    · intro hc
+      cases e : C i with
+      | false => rfl
+      | true => have q := hc i e; simp at q
+    · intro hc j hj
+      by_cases e : j=i
+      · subst j; rw [hc] at hj; contradiction
+      · simp [e]
+  have e := h (fun j => decide (j=i))
+  rw [test A, test B] at e
+  cases ha : A i <;> cases hb : B i <;> simp_all
+
+#print axioms shift_compose
+#print axioms shift_union
+#print axioms future_injective
+end PNPSituatedResidual

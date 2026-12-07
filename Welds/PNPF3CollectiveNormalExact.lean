@@ -1033,7 +1033,9 @@ theorem pair_right_output (b c : ZMod 3) : ∃ a, Face a b c := by
   unfold Face
   ring
 
-theorem pair_projections_not_joint : ¬ Face 0 0 1 := by decide
+theorem pair_projections_not_joint : ¬ Face 0 0 1 := by
+  change ¬ ((1 : ZMod 3) = 0 + 0)
+  decide
 
 theorem reassociate (a b c : ZMod 3) : (a+b)+c=a+(b+c) :=
   add_assoc a b c
@@ -1058,9 +1060,9 @@ theorem eliminate_weight {A : Type} [Fintype A]
   rw [Finset.sum_mul]
 
 theorem unique_face_weight (a b : ZMod 3) (f : ZMod 3 → ℕ) :
-    (∑ c : ZMod 3, if Face a b c then f c else 0) = f (a+b) := by
+    (∑ c : ZMod 3, if c = a+b then f c else 0) = f (a+b) := by
   classical
-  simp [Face]
+  simp
 
 inductive SumTree where
   | leaf : ZMod 3 → SumTree

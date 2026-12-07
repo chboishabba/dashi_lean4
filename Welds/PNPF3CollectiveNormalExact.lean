@@ -813,3 +813,72 @@ theorem full_support_bit_unique (h y : ZMod 3) (hh : h≠0) (hy : y≠0) :
 #print axioms signed_bit_reopen
 #print axioms full_support_bit_unique
 end PNPFunctionalMotif
+
+
+/-! §101: primal full-support contraction. No zero free coordinate is
+permitted: free coordinates are an information set of the actual code. -/
+namespace PNPPrimalSignedContraction
+
+theorem pair_nonzero_iff (u v : ZMod 3) (hu : u≠0) (hv : v≠0) :
+    u+v≠0 ↔ u=v := by
+  fin_cases u <;> fin_cases v <;>
+    first | exact False.elim (hu rfl) | exact False.elim (hv rfl) | decide
+
+theorem signed_merge_iff (x y s : ZMod 3)
+    (hx : x≠0) (hy : y≠0) (hs : s≠0) :
+    x+s*y≠0 ↔ y=s*x := by
+  fin_cases x <;> fin_cases y <;> fin_cases s <;>
+    first | exact False.elim (hx rfl) | exact False.elim (hy rfl) |
+      exact False.elim (hs rfl) | decide
+
+theorem projective_nonzero_iff (x s : ZMod 3) (hs : s≠0) :
+    s*x≠0 ↔ x≠0 := by
+  fin_cases x <;> fin_cases s <;>
+    first | exact False.elim (hs rfl) | decide
+
+theorem signed_substitution (a b x y s rest : ZMod 3)
+    (h : y=s*x) : rest+a*x+b*y=rest+(a+b*s)*x := by
+  rw [h]
+  ring
+
+theorem triple_nonzero_iff (u v w : ZMod 3)
+    (hu : u≠0) (hv : v≠0) (hw : w≠0) :
+    u+v+w≠0 ↔ ¬(u=v ∧ v=w) := by
+  fin_cases u <;> fin_cases v <;> fin_cases w <;>
+    first | exact False.elim (hu rfl) | exact False.elim (hv rfl) |
+      exact False.elim (hw rfl) | decide
+
+-- Given a fixed ordered cut, unstarted row sums are zero. Completed
+-- rows have already passed. The remaining crossing coordinates,
+-- together with the cut index, determine every suffix acceptance.
+theorem continuation_congr {I : Type} (live : I → Prop)
+    (p q : I → ZMod 3) (suffix : I → ZMod 3)
+    (eq : ∀ i, live i → p i=q i) :
+    (∀ i, live i → p i+suffix i≠0) ↔
+      (∀ i, live i → q i+suffix i≠0) := by
+  constructor
+  · intro h i hi
+    rw [← eq i hi]
+    exact h i hi
+  · intro h i hi
+    rw [eq i hi]
+    exact h i hi
+
+theorem full_support_negation {I : Type} (x : I → ZMod 3) :
+    (∀ i, x i≠0) ↔ (∀ i, -x i≠0) := by
+  simp
+
+theorem reference_sign_split (x : ZMod 3) (hx : x≠0) :
+    x=1 ∨ -x=1 := by
+  fin_cases x <;> first | exact False.elim (hx rfl) | decide
+
+theorem reference_sign_disjoint (x : ZMod 3) :
+    ¬(x=1 ∧ -x=1) := by
+  fin_cases x <;> decide
+
+#print axioms signed_merge_iff
+#print axioms signed_substitution
+#print axioms triple_nonzero_iff
+#print axioms continuation_congr
+#print axioms reference_sign_disjoint
+end PNPPrimalSignedContraction

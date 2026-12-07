@@ -5307,14 +5307,17 @@ theorem tripleFrontier_exact (z : TripleMask k) :
     refine ⟨y,?_,?_,?_,i,?_⟩
     · intro h j hj
       by_cases e : j=2
-      · simp [y,e,tripleHit]; exact ⟨j,hj⟩
+      · have hit : tripleHit z h := ⟨j,hj⟩
+        simp [y,e,hit]
       · simp [y,e,hj]
     · intro h ha
       have hz : z h 0=true := by simpa [y] using ha
-      simp [y,tripleHit]; exact ⟨0,hz⟩
+      have hit : tripleHit z h := ⟨0,hz⟩
+      simp [y,hit]
     · intro h hb
       have hz : z h 1=true := by simpa [y] using hb
-      simp [y,tripleHit]; exact ⟨1,hz⟩
+      have hit : tripleHit z h := ⟨1,hz⟩
+      simp [y,hit]
     · simp [y,missing]
   · rintro hit ⟨y,extend,ha,hb,i,hi⟩
     obtain ⟨j,hj⟩ := hit i
@@ -5327,6 +5330,51 @@ theorem tripleFrontier_exact (z : TripleMask k) :
     rw [hi] at h
     contradiction
 
+-- Each selector gives a distinct minimal semantic core, and every
+-- minimal semantic core is obtained from a selector. This establishes
+-- the cardinality via the ordinary finite function carrier.
+def tripleChoice (f : Fin k → Fin 3) : TripleMask k :=
+  fun i j => decide (j=f i)
+
+theorem tripleChoice_injective :
+    Function.Injective (tripleChoice (k:=k)) := by
+  intro f g eq
+  funext i
+  have h := congrFun (congrFun eq i) (f i)
+  simpa [tripleChoice] using h.symm
+
+def tripleMinimal (z : TripleMask k) : Prop :=
+  (∀ i, tripleHit z i) ∧
+  ∀ w : TripleMask k, (∀ i j, w i j=true → z i j=true) →
+    (∀ i, tripleHit w i) → w=z
+
+theorem tripleChoice_minimal (f : Fin k → Fin 3) :
+    tripleMinimal (tripleChoice f) := by
+  refine ⟨fun i => ⟨f i,by simp [tripleChoice]⟩,?_⟩
+  intro w sub hit
+  funext i j
+  obtain ⟨a,ha⟩ := hit i
+  have eq : a=f i := by simpa [tripleChoice] using sub i a ha
+  by_cases h : j=f i
+  · have hj : j=a := h.trans eq.symm
+    simpa [tripleChoice,h,hj] using ha
+  · cases e : w i j
+    · simp [tripleChoice,h,e]
+    · exact False.elim (h (by simpa [tripleChoice] using sub i j e))
+
+theorem tripleMinimal_choice (z : TripleMask k) (h : tripleMinimal z) :
+    ∃ f : Fin k → Fin 3, tripleChoice f=z := by
+  classical
+  let f : Fin k → Fin 3 := fun i => Classical.choose (h.1 i)
+  refine ⟨f,h.2 _ ?_ (tripleChoice_minimal f).1⟩
+  intro i j hj
+  have eq : j=f i := by simpa [tripleChoice] using hj
+  rw [eq]
+  exact Classical.choose_spec (h.1 i)
+
 #print axioms tripleFrontier_exact
+#print axioms tripleChoice_injective
+#print axioms tripleChoice_minimal
+#print axioms tripleMinimal_choice
 end TripleFrontier
 end PNPTerminalConsumerLeaves

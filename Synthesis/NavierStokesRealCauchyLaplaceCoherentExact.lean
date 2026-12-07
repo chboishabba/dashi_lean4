@@ -229,5 +229,22 @@ theorem distant_angular_count_budget (h L p : ℝ)
 
 #print axioms distant_angular_count_budget
 
+
+/-- Exact squared shell-coefficient allocations for the original
+mixed cell: low leg critical or high leg critical. -/
+theorem mixed_separated_shell_squared (p t : ℝ) (hp : 0<p) (ht : 0<t) :
+    p^3 = (p/t)^2*(p*t^2) ∧
+    p^3 = (p/t)*(t*p^2) := by
+  constructor <;> field_simp [ne_of_gt ht] <;> ring
+
+/-- For comparable inputs, the actual near-antipodal angular loss
+adds two powers of the output/input ratio to the cubic output count. -/
+theorem mixed_angular_shell_squared (h t : ℝ) (ht : 0<t) :
+    h^3*(h/t)^2 = (h/t)^5*t^3 := by
+  field_simp [ne_of_gt ht] <;> ring
+
+#print axioms mixed_separated_shell_squared
+#print axioms mixed_angular_shell_squared
+
 end
 end DASHI.NavierStokes.RealCauchyTrace

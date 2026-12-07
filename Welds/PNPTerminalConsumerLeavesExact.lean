@@ -5725,3 +5725,50 @@ theorem h2Absorbing_iterate {State : Type} (step : State → State)
 #print axioms h2Absorbing_iterate
 end MCSP
 end PNPTerminalConsumerLeaves
+
+
+/-! §84: the exact three-way physical receiver must discharge UNKNOWN
+before it is erased to the existing Boolean/Option merge ABI.
+These lemmas do not assert that the physical table meets the premise. -/
+namespace PNPTerminalConsumerLeaves
+namespace MCSP
+
+def receiptMerge {n : Nat}
+    (receive : Circuit → Fin (2^n) → Bool → LocalReceipt) :
+    MergeProcedure n := fun old k b =>
+  match receive old k b with
+  | .witness C => some C
+  | .empty => none
+  | .unknown => none
+
+theorem receiptMerge_exact {n : Nat} (s : Nat)
+    (receive : Circuit → Fin (2^n) → Bool → LocalReceipt)
+    (exact : ∀ old k b, localReceiptExact s old k b (receive old k b))
+    (total : ∀ old k b, receive old k b ≠ .unknown) :
+    mergeProcedureExact s (receiptMerge receive) := by
+  intro old k b
+  have h := exact old k b
+  have t := total old k b
+  cases e : receive old k b with
+  | witness C => simpa [receiptMerge,e,localReceiptExact] using h
+  | empty => simpa [receiptMerge,e,localReceiptExact] using h
+  | unknown => exact False.elim (t e)
+
+theorem receiptMerge_full {n : Nat} (hn : 0<n) (s : Nat) (x : Table n)
+    (receive : Circuit → Fin (2^n) → Bool → LocalReceipt)
+    (exact : ∀ old k b, localReceiptExact s old k b (receive old k b))
+    (total : ∀ old k b, receive old k b ≠ .unknown) :
+    (∃ C, prefixRun x (receiptMerge receive) (2^n) = some C) ↔ Low n s x :=
+  prefixRun_full_exact hn s x _ (receiptMerge_exact s receive exact total)
+
+-- Native diagnostic receipt is not a negative decision.
+theorem unknown_not_boolean_reject (old : Circuit) (k : Nat) :
+    (retainedCommit old k .unknown).2.2 = none ∧
+    (retainedCommit old k .empty).2.2 = some false := by
+  exact ⟨rfl,rfl⟩
+
+#print axioms receiptMerge_exact
+#print axioms receiptMerge_full
+#print axioms unknown_not_boolean_reject
+end MCSP
+end PNPTerminalConsumerLeaves

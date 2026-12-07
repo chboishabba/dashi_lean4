@@ -4907,3 +4907,64 @@ theorem repairCoverage_exact (block : Fin n → Fin d)
 #print axioms repairCoverage_exact
 end RepairCube
 end PNPTerminalConsumerLeaves
+
+
+/-! §78 continuation: reverse the repaired cube without supplying an
+endpoint. The actual satisfied subformula partition supplies the
+hypothesis below (tautologies can first be ignored). Only the OR of
+false-clause repair literals may cross components. -/
+namespace PNPTerminalConsumerLeaves
+open PNPFixedSourceGain
+section ProductiveComponents
+variable {n d : Nat}
+
+def productiveMove (F : CNF n) (x y : Assignment n) : Prop :=
+  (∀ c∈F, evalClause x c=true → evalClause y c=true) ∧
+  ∃ c∈F, evalClause x c=false ∧ evalClause y c=true
+
+def retainedConfined (block : Fin n → Fin d)
+    (F : CNF n) (x : Assignment n) : Prop :=
+  ∀ c∈F, evalClause x c=true →
+    ∃ j, ∀ l∈c, block l.1=j
+
+def singleAxis (block : Fin n → Fin d) (x y : Assignment n)
+    (j : Fin d) : Assignment n :=
+  repairVertex block x y (fun i => decide (i=j))
+
+-- Any productive global endpoint under the source-owned partition
+-- has a productive single component projection. The reverse arm is
+-- immediate on the same original source. This is exact existence,
+-- not a claim that the component query is uniformly affordable.
+theorem productiveComponent_iff (block : Fin n → Fin d)
+    (F : CNF n) (x : Assignment n)
+    (confined : retainedConfined block F x) :
+    (∃ y, productiveMove F x y) ↔
+      ∃ j y, productiveMove F x (singleAxis block x y j) := by
+  constructor
+  · rintro ⟨y,retain,c,hc,hfalse,htrue⟩
+    obtain ⟨l,hl,hval⟩ := evalClause_witness.mp htrue
+    let j := block l.1
+    refine ⟨j,y,?_,c,hc,hfalse,?_⟩
+    · intro D hD hx
+      obtain ⟨k,hk⟩ := confined D hD hx
+      obtain ⟨u,hu,hxu⟩ := evalClause_witness.mp hx
+      obtain ⟨v,hv,hyv⟩ := evalClause_witness.mp (retain D hD hx)
+      have stable : stableBlock block x y D :=
+        ⟨k,⟨u,hu,hk u hu,hxu⟩,⟨v,hv,hk v hv,hyv⟩⟩
+      exact (stableBlock_iff_allVertices block x y D).mp stable
+        (fun i => decide (i=j))
+    · apply evalClause_witness.mpr
+      exact ⟨l,hl,by simp [singleAxis,repairVertex,j,hval]⟩
+  · rintro ⟨j,y,h⟩
+    exact ⟨singleAxis block x y j,h⟩
+
+theorem productiveComponent_preservesOutside (block : Fin n → Fin d)
+    (x y : Assignment n) (j : Fin d) (i : Fin n)
+    (outside : block i ≠ j) :
+    singleAxis block x y j i=x i := by
+  simp [singleAxis,repairVertex,outside]
+
+#print axioms productiveComponent_iff
+#print axioms productiveComponent_preservesOutside
+end ProductiveComponents
+end PNPTerminalConsumerLeaves

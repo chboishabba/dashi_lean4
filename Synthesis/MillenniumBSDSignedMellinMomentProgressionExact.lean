@@ -299,4 +299,24 @@ theorem cusp_exponential_square_budget (s lam : ℝ) :
 
 #print axioms cusp_exponential_square_budget
 
+
+/-- Wronskian derivative algebra for the original two-crossing
+Laplace transform G and its homogeneous Green kernel K. The
+analytic differentiation and positive crossing source are separate. -/
+theorem crossing_wronskian_derivative
+    (g dg ddg k dk ddk a b H : ℝ)
+    (hg : ddg=(a+b)*dg-a*b*g+H)
+    (hk : ddk=(a+b)*dk-a*b*k) :
+    ddg*k-g*ddk=(a+b)*(dg*k-g*dk)+H*k := by
+  rw [hg,hk]
+  ring
+
+theorem strict_quotient_receiver (g dg k dk : ℝ)
+    (hk : k≠0) (h : dg*k-g*dk>0) :
+    0 < (dg*k-g*dk)/k^2 := by
+  exact div_pos h (sq_pos_of_ne_zero hk)
+
+#print axioms crossing_wronskian_derivative
+#print axioms strict_quotient_receiver
+
 end DASHI.BSD.SignedCrossing

@@ -1205,3 +1205,51 @@ theorem transported_section {V : Type*} [AddCommGroup V]
 #print axioms six_sign_section
 #print axioms transported_section
 end PNPBinaryCubeSaturation
+
+
+/-! §107. Exact missing-set contraction in a fixed additive carrier. -/
+namespace PNPKernelSpan
+
+def reachableStep {V : Type*} [AddGroup V] (S : Set V) (v : V) : Set V :=
+  {t | t-v ∈ S ∨ t+v ∈ S}
+
+def missingStep {V : Type*} [AddGroup V] (D : Set V) (v : V) : Set V :=
+  {t | t-v ∈ D ∧ t+v ∈ D}
+
+theorem dual_step {V : Type*} [AddGroup V] (S : Set V) (v : V) :
+    (reachableStep S v)ᶜ = missingStep Sᶜ v := by
+  ext t
+  change (¬ (t-v ∈ S ∨ t+v ∈ S)) ↔ (¬ t-v ∈ S) ∧ (¬ t+v ∈ S)
+  exact not_or
+
+-- A singleton missing origin is removed by adding a nonzero direction
+-- in a carrier of characteristic three, with no larger ambient chart.
+theorem fill_single_hole {V : Type*} [AddCommGroup V] [Module (ZMod 3) V]
+    (v : V) (hv : v ≠ 0) :
+    missingStep ({0} : Set V) v = ∅ := by
+  ext t
+  simp only [missingStep, Set.mem_setOf_eq, Set.mem_singleton_iff,
+    Set.mem_empty_iff_false]
+  constructor
+  · rintro ⟨h₁,h₂⟩
+    have ht : t = v := sub_eq_zero.mp h₁
+    have h : v+v = 0 := ht ▸ h₂
+    have hh : (2 : ZMod 3) • v = 0 := by
+      rw [show (2 : ZMod 3) = 1+1 by decide, add_smul, one_smul]
+      exact h
+    have e : (2 : ZMod 3) * 2 = 1 := by decide
+    apply hv
+    calc
+      v = (1 : ZMod 3) • v := (one_smul _ _).symm
+      _ = (2 : ZMod 3) • ((2 : ZMod 3) • v) := by rw [smul_smul,e]
+      _ = 0 := by rw [hh,smul_zero]
+  · exact False.elim
+
+theorem saturation_preserved {V : Type*} [AddGroup V] (v : V) :
+    missingStep (∅ : Set V) v = ∅ := by
+  ext t
+  simp [missingStep]
+
+#print axioms dual_step
+#print axioms fill_single_hole
+end PNPKernelSpan

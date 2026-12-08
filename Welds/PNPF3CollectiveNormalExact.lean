@@ -1550,3 +1550,79 @@ theorem two_leg_join {A B U V : Type*}
 #print axioms star_exact
 #print axioms two_leg_join
 end PNPPantsColourOrbit
+
+
+/-! §112. Exact hard-language gadgets and safe palette anchoring.
+No universal polynomial acquisition follows from palette invariance. -/
+namespace PNPPaletteLanguage
+abbrev C := ZMod 3
+
+theorem first_pair_neq (R : C → C → C → Prop)
+    (inv : ∀ a b u v w : C, a ≠ 0 →
+      (R (a*u+b) (a*v+b) (a*w+b) ↔ R u v w))
+    (hc : ¬ R 0 0 0) (hp : R 0 0 1) (x y : C) :
+    R x x y ↔ x ≠ y := by
+  have h := PNPPantsColourOrbit.classify R inv x x y
+  by_cases e : x=y
+  · subst y
+    simp [PNPPantsColourOrbit.patternOf, hc] at h
+    simp [h]
+  · simpa [PNPPantsColourOrbit.patternOf, e, hp] using h
+
+theorem outer_pair_neq (R : C → C → C → Prop)
+    (inv : ∀ a b u v w : C, a ≠ 0 →
+      (R (a*u+b) (a*v+b) (a*w+b) ↔ R u v w))
+    (hc : ¬ R 0 0 0) (hp : R 0 1 0) (x y : C) :
+    R x y x ↔ x ≠ y := by
+  have h := PNPPantsColourOrbit.classify R inv x y x
+  by_cases e : x=y
+  · subst y
+    simp [PNPPantsColourOrbit.patternOf, hc] at h
+    simp [h]
+  · simpa [PNPPantsColourOrbit.patternOf, e, hp] using h
+
+theorem last_pair_neq (R : C → C → C → Prop)
+    (inv : ∀ a b u v w : C, a ≠ 0 →
+      (R (a*u+b) (a*v+b) (a*w+b) ↔ R u v w))
+    (hc : ¬ R 0 0 0) (hp : R 0 1 1) (x y : C) :
+    R x y y ↔ x ≠ y := by
+  have h := PNPPantsColourOrbit.classify R inv x y y
+  by_cases e : x=y
+  · subst y
+    simp [PNPPantsColourOrbit.patternOf, hc] at h
+    simp [h]
+  · simpa [PNPPantsColourOrbit.patternOf, e, hp] using h
+
+theorem rainbow_projection (x y : C) :
+    (∃ z : C, x ≠ y ∧ x ≠ z ∧ y ≠ z) ↔ x ≠ y := by
+  fin_cases x <;> fin_cases y <;> decide
+
+-- Pin one colour ONLY when the entire component admits simultaneous
+-- translation. This is a constructive normalization, not an assumption
+-- that arbitrary additional pins are harmless.
+theorem anchor_normalization {V : Type*} (P : (V → C) → Prop)
+    (inv : ∀ f : V → C, ∀ t : C, P f → P (fun v => f v+t))
+    (root : V) :
+    (∃ f, P f) ↔ ∃ f, P f ∧ f root=0 := by
+  constructor
+  · rintro ⟨f,h⟩
+    exact ⟨fun v => f v + -(f root), inv f (-(f root)) h, by simp⟩
+  · rintro ⟨f,h,_⟩
+    exact ⟨f,h⟩
+
+-- The exactly-one source representation (not a relaxed fractional box).
+def OneHot (a b c : Bool) : Prop :=
+  (a=true ∨ b=true ∨ c=true) ∧
+  ¬(a=true ∧ b=true) ∧ ¬(a=true ∧ c=true) ∧ ¬(b=true ∧ c=true)
+
+def encode (x : C) : Bool × Bool × Bool :=
+  (decide (x=0), decide (x=1), decide (x=2))
+
+theorem onehot_exact (a b c : Bool) :
+    OneHot a b c ↔ ∃ x : C, encode x=(a,b,c) := by
+  cases a <;> cases b <;> cases c <;> decide
+
+#print axioms first_pair_neq
+#print axioms anchor_normalization
+#print axioms onehot_exact
+end PNPPaletteLanguage

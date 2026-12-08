@@ -63,4 +63,59 @@ theorem addGateCount_cons (ab : Bool × Bool) (xs : List (Bool × Bool)) :
   simp [addGateCount]
   omega
 
+
+-- §124: retain the actual final borrow from the fixed-width binary tape
+-- pass. Same fullSubtract truth table, least significant cell first.
+-- This supplies the arithmetic invariant used by the emitted sweep rows,
+-- not a proof of the entire emitted single-tape frame transport.
+def subPairs : List (Bool × Bool) → Bool → List Bool × Bool
+  | [],c => ([],c)
+  | (a,b)::xs,c =>
+    let d := fullSubtract a b c
+    let r := subPairs xs d.2
+    (d.1 :: r.1,r.2)
+
+theorem subPairs_length (xs : List (Bool × Bool)) (c : Bool) :
+    (subPairs xs c).1.length = xs.length := by
+  induction xs generalizing c with
+  | nil => rfl
+  | cons ab xs ih =>
+    rcases ab with ⟨a,b⟩
+    simp [subPairs,ih]
+
+theorem value_lt_pow (xs : List Bool) : value xs < 2^xs.length := by
+  induction xs with
+  | nil => decide
+  | cons b xs ih =>
+    have hb : bit b ≤ 1 := by cases b <;> decide
+    simp only [value,List.length_cons,pow_succ']
+    omega
+
+theorem subPairs_exact (xs : List (Bool × Bool)) (c : Bool) :
+    value (xs.map Prod.fst) + 2^xs.length * bit (subPairs xs c).2 =
+      value (subPairs xs c).1 + value (xs.map Prod.snd) + bit c := by
+  induction xs generalizing c with
+  | nil => simp [subPairs,value]
+  | cons ab xs ih =>
+    rcases ab with ⟨a,b⟩
+    have hd := fullSubtract_exact a b c
+    have hr := ih (fullSubtract a b c).2
+    simp only [subPairs,List.map_cons,value,List.length_cons,pow_succ',
+      Nat.mul_assoc]
+    omega
+
+theorem subPairs_borrow_iff (xs : List (Bool × Bool)) (c : Bool) :
+    (subPairs xs c).2 = true ↔
+      value (xs.map Prod.fst) < value (xs.map Prod.snd) + bit c := by
+  have he := subPairs_exact xs c
+  have hb := value_lt_pow (subPairs xs c).1
+  rw [subPairs_length] at hb
+  cases h : (subPairs xs c).2 <;> simp [h,bit] at he ⊢ <;> omega
+
+theorem subPairs_noBorrow (xs : List (Bool × Bool)) (c : Bool)
+    (h : (subPairs xs c).2 = false) :
+    value (xs.map Prod.fst) =
+      value (subPairs xs c).1 + value (xs.map Prod.snd) + bit c := by
+  simpa [h,bit] using subPairs_exact xs c
+
 end PNPUnsignedBitSchedule

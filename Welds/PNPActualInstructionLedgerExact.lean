@@ -76,4 +76,49 @@ theorem fits_of_bound (L : Ledger) (T q c : Nat)
     (fit : L.setup + L.queries.length*q + L.core.length*c + L.resume + L.suffix ≤ T) :
     total L ≤ T := le_trans (total_bound L q c hq hc) fit
 
+
+-- §125: representation growth for the actual same-direction sweep policy.
+-- Separate this from a bound on how many segments the policy needs.
+theorem sweepRunCountGrowth (r : Nat → Nat)
+    (growth : ∀ i, r (i+1) ≤ r i + 2) (i : Nat) :
+    r i ≤ r 0 + 2*i := by
+  induction i with
+  | zero => simp
+  | succ i ih =>
+    have h := growth i
+    omega
+
+def prefixWork (work : Nat → Nat) : Nat → Nat
+  | 0 => 0
+  | i+1 => prefixWork work i + work i
+
+theorem prefixWork_le (work : Nat → Nat) (m B : Nat)
+    (bound : ∀ i < m, work i ≤ B) :
+    prefixWork work m ≤ m*B := by
+  induction m with
+  | zero => simp [prefixWork]
+  | succ m ih =>
+    have hp := ih (fun i hi => bound i (by omega))
+    have ht := bound m (by omega)
+    simp only [prefixWork,Nat.succ_mul]
+    omega
+
+theorem boundedSweepComposition (r w work : Nat → Nat) (C W M : Nat)
+    (growth : ∀ i, r (i+1) ≤ r i + 2)
+    (width : ∀ i < M, w i ≤ W)
+    (localCost : ∀ i < M, work i ≤ C*(r i+1)^2*(w i+1)^2) :
+    prefixWork work M ≤ M*(C*(r 0+2*M+1)^2*(W+1)^2) := by
+  apply prefixWork_le
+  intro i hi
+  have hr := sweepRunCountGrowth r growth i
+  have hr' : r i+1 ≤ r 0+2*M+1 := by omega
+  have hw := width i hi
+  have hw' : w i+1 ≤ W+1 := by omega
+  have hr2 : (r i+1)^2 ≤ (r 0+2*M+1)^2 := by
+    simpa [pow_two] using Nat.mul_le_mul hr' hr'
+  have hw2 : (w i+1)^2 ≤ (W+1)^2 := by
+    simpa [pow_two] using Nat.mul_le_mul hw' hw'
+  exact le_trans (localCost i hi)
+    (Nat.mul_le_mul (Nat.mul_le_mul (Nat.le_refl C) hr2) hw2)
+
 end PNPActualInstructionLedger

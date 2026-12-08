@@ -1725,3 +1725,85 @@ theorem hard_language {I : Type*} (R : (I → C) → Prop)
 #print axioms ternary_identification
 #print axioms hard_language
 end PNPPaletteLanguage
+
+
+/-! Simultaneous quadratic fibres on the native characteristic-three field.
+A common isotropic fibre must be checked for every source equation.
+No universal small-codimension assertion is used. -/
+namespace PNPSimultaneousQuadratic
+abbrev C := ZMod 3
+variable {V : Type*} [AddCommGroup V] [Module C V]
+
+def evalQ (B : V →ₗ[C] V →ₗ[C] C) (l : V →ₗ[C] C) (c : C) (x : V) : C :=
+  B x x + l x + c
+
+def fibreLinear (B : V →ₗ[C] V →ₗ[C] C) (l : V →ₗ[C] C) (x : V) (u : V) : C :=
+  B x u + B u x + l u
+
+theorem expand (B : V →ₗ[C] V →ₗ[C] C) (l : V →ₗ[C] C) (c : C) (x u : V) :
+    evalQ B l c (x+u) = evalQ B l c x + fibreLinear B l x u + B u u := by
+  simp only [evalQ, fibreLinear, map_add, LinearMap.add_apply]
+  ring
+
+theorem fibre_add (B : V →ₗ[C] V →ₗ[C] C) (l : V →ₗ[C] C) (x u v : V) :
+    fibreLinear B l x (u+v) = fibreLinear B l x u + fibreLinear B l x v := by
+  simp only [fibreLinear, map_add, LinearMap.add_apply]
+  ring
+
+theorem fibre_smul (B : V →ₗ[C] V →ₗ[C] C) (l : V →ₗ[C] C) (x u : V) (a : C) :
+    fibreLinear B l x (a • u) = a * fibreLinear B l x u := by
+  simp only [fibreLinear, map_smul, LinearMap.smul_apply, smul_eq_mul]
+  ring
+
+theorem simultaneous_fibre {I : Type*} (B : I → V →ₗ[C] V →ₗ[C] C)
+    (l : I → V →ₗ[C] C) (c : I → C) (K : Submodule C V)
+    (iso : ∀ i u, u ∈ K → B i u u = 0) (x : V) :
+    (∃ u ∈ K, ∀ i, evalQ (B i) (l i) (c i) (x+u)=0) ↔
+      ∃ u ∈ K, ∀ i, fibreLinear (B i) (l i) x u = -evalQ (B i) (l i) (c i) x := by
+  constructor
+  · rintro ⟨u,hu,h⟩
+    refine ⟨u,hu,fun i => ?_⟩
+    have e := h i
+    rw [expand,iso i u hu,add_zero] at e
+    calc
+      fibreLinear (B i) (l i) x u =
+        (evalQ (B i) (l i) (c i) x + fibreLinear (B i) (l i) x u) -
+          evalQ (B i) (l i) (c i) x := by ring
+      _ = -evalQ (B i) (l i) (c i) x := by rw [e,zero_sub]
+  · rintro ⟨u,hu,h⟩
+    refine ⟨u,hu,fun i => ?_⟩
+    rw [expand,iso i u hu,h i]
+    simp
+
+-- Square completion is the original signed-source exit, not a
+-- replacement of the nonzero restriction by its linear span.
+theorem complete_square (a b c x : C) (ha : a ≠ 0) :
+    a*x^2+b*x+c = a*(x+2*a*b)^2+c-a*(2*a*b)^2 := by
+  fin_cases a <;> fin_cases b <;> fin_cases c <;> fin_cases x <;> simp_all <;> decide
+
+theorem square_zero (x : C) : x^2=0 ↔ x=0 := by
+  fin_cases x <;> decide
+
+theorem square_active (x : C) : x^2=1 ↔ x≠0 := by
+  fin_cases x <;> decide
+
+theorem square_no_two (x : C) : x^2≠2 := by
+  fin_cases x <;> decide
+
+theorem sign_pair_anchor (x t : C) (ht : t≠0) :
+    ∃ u v : C, u≠0 ∧ v≠0 ∧ t*(u+v)=x := by
+  fin_cases t <;> fin_cases x <;> simp_all <;> decide
+
+-- For graph incidence squares every common homogeneous zero direction
+-- must be constant on each edge. Connectivity then transports equality.
+theorem edge_common_zero (x y : C) : (x-y)^2=0 ↔ x=y := by
+  rw [square_zero,sub_eq_zero]
+
+theorem edge_original_active (x y : C) : (x-y)^2=1 ↔ x≠y := by
+  rw [square_active,sub_ne_zero]
+
+#print axioms simultaneous_fibre
+#print axioms complete_square
+#print axioms sign_pair_anchor
+#print axioms edge_common_zero
+end PNPSimultaneousQuadratic

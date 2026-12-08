@@ -1966,7 +1966,7 @@ theorem kernel_square {K : Type*} [Fintype K] (b z : K → C) :
       apply Finset.sum_congr rfl
       intro i hi
       rw [Finset.mul_sum]
-    _ = (∑ i, b i*z i)^2 := by rw [Finset.sum_mul,pow_two]
+    _ = (∑ i, b i*z i)^2 := by rw [pow_two,Finset.sum_mul]
 
 #print axioms exact_relative
 #print axioms full_column

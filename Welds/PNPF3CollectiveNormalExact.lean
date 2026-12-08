@@ -1868,3 +1868,107 @@ theorem independent_unary {I : Type*} (D : I → C → Prop)
 #print axioms hidden_affine
 #print axioms square_pullback
 end PNPMixedQuadratic
+
+
+/-! §115. Relative sign Gram geometry over F3. This is a finite algebraic
+analogue of relative phase transport, not a real/complex Hopf bundle theorem. -/
+namespace PNPRelativeGram
+open scoped BigOperators
+abbrev C := ZMod 3
+
+theorem triad (x y z : C) (hy : y^2=1) :
+    (x*y)*(y*z)=x*z := by
+  calc
+    (x*y)*(y*z)=x*z*y^2 := by ring
+    _=x*z := by rw [hy,mul_one]
+
+theorem antipodal (x y : C) : (-x)*(-y)=x*y := by ring
+
+theorem relative_reopen (x a : C) (ha : a^2=1) :
+    a*(x*a)=x := by
+  calc
+    a*(x*a)=x*a^2 := by ring
+    _=x := by rw [ha,mul_one]
+
+theorem anchor_square (x a : C) (hx : x^2=1) (ha : a^2=1) :
+    (x*a)^2=1 := by
+  rw [mul_pow,hx,ha,mul_one]
+
+variable {I J : Type*} [Fintype I]
+
+def Signed (H : J → I → C) (x : I → C) : Prop :=
+  (∀ i, x i ^ 2 = 1) ∧ (∀ r, ∑ i, H r i * x i = 0)
+
+def DiagonalLift (H : J → I → C) (G : I → I → C) : Prop :=
+  (∀ i, G i i = 1) ∧
+  (∀ i j, G i j = G j i) ∧
+  (∀ r j, ∑ i, H r i * G i j = 0)
+
+theorem lift_original (H : J → I → C) (x : I → C)
+    (hx : Signed H x) : DiagonalLift H (fun i j => x i*x j) := by
+  refine ⟨?_,?_,?_⟩
+  · intro i
+    simpa [pow_two] using hx.1 i
+  · intro i j
+    exact mul_comm _ _
+  · intro r j
+    calc
+      ∑ i, H r i * (x i*x j) = ∑ i, (H r i*x i)*x j := by
+        apply Finset.sum_congr rfl
+        intro i hi
+        ring
+      _ = (∑ i, H r i*x i)*x j := by rw [Finset.sum_mul]
+      _ = 0 := by rw [hx.2 r,zero_mul]
+
+-- Any actual full column suffices. No rank-one hypothesis on the whole lift.
+theorem full_column (H : J → I → C) (G : I → I → C)
+    (hG : DiagonalLift H G) (a : I) (active : ∀ i, G i a ≠ 0) :
+    Signed H (fun i => G i a) := by
+  exact ⟨fun i => (PNPSimultaneousQuadratic.square_active _).mpr (active i),
+    fun r => hG.2.2 r a⟩
+
+theorem anchored_rank_one (H : J → I → C) (G : I → I → C)
+    (hG : DiagonalLift H G) (a : I)
+    (h : ∀ i j, G i j = G i a * G j a) :
+    Signed H (fun i => G i a) := by
+  refine ⟨?_,fun r => hG.2.2 r a⟩
+  intro i
+  rw [pow_two,← h i i,hG.1 i]
+
+-- Exact existential endpoint. Every original witness produces a matrix
+-- satisfying the anchor identities; every such matrix reopens a witness.
+theorem exact_relative (H : J → I → C) (a : I) :
+    (∃ x, Signed H x) ↔
+    ∃ G, DiagonalLift H G ∧ (∀ i j, G i j = G i a*G j a) := by
+  constructor
+  · rintro ⟨x,hx⟩
+    refine ⟨fun i j => x i*x j,lift_original H x hx,?_⟩
+    intro i j
+    calc
+      x i*x j = x i*x j * (x a)^2 := by rw [hx.1 a,mul_one]
+      _ = (x i*x a)*(x j*x a) := by ring
+  · rintro ⟨G,hG,h⟩
+    exact ⟨fun i => G i a,anchored_rank_one H G hG a h⟩
+
+-- In a kernel chart the actual form is b_i^T Y b_i. A completed
+-- rank-one Y=z z^T gives exactly the original squared evaluation.
+theorem kernel_square {K : Type*} [Fintype K] (b z : K → C) :
+    (∑ i, ∑ j, b i * (z i*z j) * b j) = (∑ i, b i*z i)^2 := by
+  calc
+    (∑ i, ∑ j, b i * (z i*z j) * b j) =
+        ∑ i, ∑ j, (b i*z i)*(b j*z j) := by
+      apply Finset.sum_congr rfl
+      intro i hi
+      apply Finset.sum_congr rfl
+      intro j hj
+      ring
+    _ = ∑ i, (b i*z i)*(∑ j, b j*z j) := by
+      apply Finset.sum_congr rfl
+      intro i hi
+      rw [Finset.mul_sum]
+    _ = (∑ i, b i*z i)^2 := by rw [Finset.sum_mul,pow_two]
+
+#print axioms exact_relative
+#print axioms full_column
+#print axioms kernel_square
+end PNPRelativeGram

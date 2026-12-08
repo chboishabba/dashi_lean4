@@ -1493,3 +1493,60 @@ theorem diamond (u v a b : C)
 #print axioms classify
 #print axioms diamond
 end PNPColourBoundaryOrbit
+
+
+/-! §111. Five simultaneous palette-permutation classes and exact
+existential composition of the actual shared boundary. -/
+namespace PNPPantsColourOrbit
+abbrev C := ZMod 3
+
+def patternOf (x y z : C) : C × C × C :=
+  if x=y then (0,0,if y=z then 0 else 1)
+  else (0,1,if x=z then 0 else if y=z then 1 else 2)
+
+theorem normalize (x y z : C) :
+    ∃ a b : C, a ≠ 0 ∧
+      a*(patternOf x y z).1+b=x ∧
+      a*(patternOf x y z).2.1+b=y ∧
+      a*(patternOf x y z).2.2+b=z := by
+  fin_cases x <;> fin_cases y <;> fin_cases z <;> decide
+
+theorem classify (R : C → C → C → Prop)
+    (inv : ∀ a b u v w : C, a ≠ 0 →
+      (R (a*u+b) (a*v+b) (a*w+b) ↔ R u v w))
+    (x y z : C) :
+    R x y z ↔ R (patternOf x y z).1
+      (patternOf x y z).2.1 (patternOf x y z).2.2 := by
+  obtain ⟨a,b,ha,hx,hy,hz⟩ := normalize x y z
+  have e := inv a b (patternOf x y z).1
+    (patternOf x y z).2.1 (patternOf x y z).2.2 ha
+  rw [hx,hy,hz] at e
+  exact e
+
+theorem star_exact (a b c : C) :
+    (∃ t : C, t ≠ a ∧ t ≠ b ∧ t ≠ c) ↔
+      a=b ∨ a=c ∨ b=c := by
+  fin_cases a <;> fin_cases b <;> fin_cases c <;> decide
+
+theorem star_pair_projection (a b : C) :
+    ∃ c t : C, t ≠ a ∧ t ≠ b ∧ t ≠ c := by
+  fin_cases a <;> fin_cases b <;> decide
+
+theorem star_rainbow_missing :
+    ¬ ∃ t : C, t ≠ 0 ∧ t ≠ 1 ∧ t ≠ 2 := by decide
+
+theorem two_leg_join {A B U V : Type*}
+    (R : A → U → V → Prop) (S : U → V → B → Prop)
+    (a : A) (b : B) :
+    (∃ u v, R a u v ∧ S u v b) ↔
+      ∃ p : U × V, R a p.1 p.2 ∧ S p.1 p.2 b := by
+  constructor
+  · rintro ⟨u,v,h,k⟩
+    exact ⟨(u,v),h,k⟩
+  · rintro ⟨⟨u,v⟩,h,k⟩
+    exact ⟨u,v,h,k⟩
+
+#print axioms classify
+#print axioms star_exact
+#print axioms two_leg_join
+end PNPPantsColourOrbit

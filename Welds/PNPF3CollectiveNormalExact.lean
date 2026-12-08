@@ -1626,3 +1626,102 @@ theorem onehot_exact (a b c : Bool) :
 #print axioms anchor_normalization
 #print axioms onehot_exact
 end PNPPaletteLanguage
+
+
+namespace PNPPaletteLanguage
+
+-- Arbitrary coordinate arity: choose a witness of a nonconstant relation.
+-- These are pointwise variable-identification maps, not projection relaxations.
+def twoChart {I : Type*} (p : I → C) (x y : C) : I → C :=
+  fun i => if p i=0 then x else y
+
+def threeChart {I : Type*} (p : I → C) (x y z : C) : I → C :=
+  fun i => if p i=0 then x else if p i=1 then y else z
+
+theorem binary_identification {I : Type*} (R : (I → C) → Prop)
+    (inv : ∀ f : I → C, ∀ a b : C, a≠0 → R f → R (fun i => a*f i+b))
+    (nc : ∀ x : C, ¬ R (fun _ => x))
+    (p : I → C) (hp : R p) (range : ∀ i, p i=0 ∨ p i=1)
+    (x y : C) : R (twoChart p x y) ↔ x≠y := by
+  constructor
+  · intro h e
+    subst y
+    apply nc x
+    simpa [twoChart] using h
+  · intro h
+    have nz : y-x ≠ 0 := sub_ne_zero.mpr (Ne.symm h)
+    have eq : (fun i => (y-x)*p i+x) = twoChart p x y := by
+      funext i
+      rcases range i with hi | hi
+      · simp [twoChart,hi]
+      · simp [twoChart,hi]
+    rw [← eq]
+    exact inv p (y-x) x nz hp
+
+theorem third_colour (x y : C) : ∃ z : C, z≠x ∧ z≠y := by
+  fin_cases x <;> fin_cases y <;> decide
+
+theorem ternary_identification {I : Type*} (R : (I → C) → Prop)
+    (inv : ∀ f : I → C, ∀ a b : C, a≠0 → R f → R (fun i => a*f i+b))
+    (surj : ∀ f, R f → Function.Surjective f)
+    (p : I → C) (hp : R p) (x y : C) :
+    (∃ z, R (threeChart p x y z)) ↔ x≠y := by
+  constructor
+  · rintro ⟨z,h⟩ e
+    subst y
+    obtain ⟨t,htx,htz⟩ := third_colour x z
+    obtain ⟨i,hi⟩ := surj _ h t
+    by_cases h0 : p i=0
+    · exact htx (by simpa [threeChart,h0] using hi.symm)
+    · by_cases h1 : p i=1
+      · exact htx (by simpa [threeChart,h0,h1] using hi.symm)
+      · exact htz (by simpa [threeChart,h0,h1] using hi.symm)
+  · intro h
+    have nz : y-x ≠ 0 := sub_ne_zero.mpr (Ne.symm h)
+    let z : C := (y-x)*2+x
+    have eq : (fun i => (y-x)*p i+x) = threeChart p x y z := by
+      funext i
+      have hcases : p i=0 ∨ p i=1 ∨ p i=2 := by
+        have all : ∀ t : C, t=0 ∨ t=1 ∨ t=2 := by decide
+        exact all (p i)
+      rcases hcases with h0 | h1 | h2
+      · simp [threeChart,h0]
+      · simp [threeChart,h1]
+      · simp [threeChart,h2,z]
+    exact ⟨z,by rw [← eq]; exact inv p (y-x) x nz hp⟩
+
+theorem shift_missing (t m : C) (h : t≠m) :
+    t+(2-m)=0 ∨ t+(2-m)=1 := by
+  fin_cases t <;> fin_cases m <;> simp_all
+
+-- Full fixed-language obstruction, for arbitrary arity and nonempty
+-- relation, with no graph-specific assumption.
+theorem hard_language {I : Type*} (R : (I → C) → Prop)
+    (inv : ∀ f : I → C, ∀ a b : C, a≠0 → R f → R (fun i => a*f i+b))
+    (nc : ∀ x : C, ¬ R (fun _ => x))
+    (nonempty : ∃ p, R p) :
+    (∃ p : I → C, ∀ x y, R (twoChart p x y) ↔ x≠y) ∨
+    (∃ p : I → C, ∀ x y, (∃ z, R (threeChart p x y z)) ↔ x≠y) := by
+  classical
+  by_cases h : ∃ p, R p ∧ ¬ Function.Surjective p
+  · obtain ⟨p,hp,hn⟩ := h
+    obtain ⟨m,hm⟩ := not_forall.mp hn
+    let q : I → C := fun i => p i+(2-m)
+    have hq : R q := by
+      have z := inv p 1 (2-m) (by decide) hp
+      simpa [q] using z
+    have qr : ∀ i, q i=0 ∨ q i=1 := by
+      intro i
+      exact shift_missing (p i) m (fun e => hm ⟨i,e⟩)
+    exact Or.inl ⟨q,binary_identification R inv nc q hq qr⟩
+  · obtain ⟨p,hp⟩ := nonempty
+    have all : ∀ f, R f → Function.Surjective f := by
+      intro f hf
+      by_contra hn
+      exact h ⟨f,hf,hn⟩
+    exact Or.inr ⟨p,ternary_identification R inv all p hp⟩
+
+#print axioms binary_identification
+#print axioms ternary_identification
+#print axioms hard_language
+end PNPPaletteLanguage

@@ -1807,3 +1807,62 @@ theorem edge_original_active (x y : C) : (x-y)^2=1 ↔ x≠y := by
 #print axioms sign_pair_anchor
 #print axioms edge_common_zero
 end PNPSimultaneousQuadratic
+
+
+/-! §114. Actual affine consequences of quadratic rows and mixed
+signed restrictions. All equations are consumed at the same point. -/
+namespace PNPMixedQuadratic
+abbrev C := ZMod 3
+
+theorem replace_row (f g a : C) :
+    (f=0 ∧ g=0) ↔ (f=0 ∧ g-a*f=0) := by
+  constructor
+  · rintro ⟨hf,hg⟩
+    simp [hf,hg]
+  · rintro ⟨hf,hg⟩
+    exact ⟨hf,by simpa [hf] using hg⟩
+
+theorem row_combination_zero {I : Type*} (s : Finset I)
+    (f coeff : I → C) (h : ∀ i ∈ s, f i=0) :
+    ∑ i ∈ s, coeff i*f i = 0 := by
+  exact Finset.sum_eq_zero (fun i hi => by simp [h i hi])
+
+theorem hidden_affine (q l c : C) :
+    (q+c=0 ∧ q+l+c=0) ↔ (q+c=0 ∧ l=0) := by
+  constructor
+  · rintro ⟨h,k⟩
+    refine ⟨h,?_⟩
+    calc
+      l = (q+l+c)-(q+c) := by ring
+      _ = 0 := by rw [h,k]; simp
+  · rintro ⟨h,k⟩
+    exact ⟨h,by simpa [k] using h⟩
+
+theorem substituted_square (L : C → C) (h : C) (x : C) (d : C) :
+    (L x+h)^2=d ↔
+    (d=0 ∧ L x+h=0) ∨ (d=1 ∧ L x+h≠0) := by
+  generalize L x+h = t
+  fin_cases t <;> fin_cases d <;> decide
+
+-- The exact restriction after an affine fibre is solved: the constant
+-- part and each free-coordinate coefficient must be transported together.
+variable {V W : Type*} [AddCommGroup V] [Module C V]
+  [AddCommGroup W] [Module C W]
+
+theorem square_pullback (L : V →ₗ[C] C) (N : W →ₗ[C] V)
+    (x : V) (h d : C) (z : W) :
+    (L (x+N z)+h)^2=d ↔ ((L.comp N) z+(L x+h))^2=d := by
+  simp only [map_add,LinearMap.comp_apply]
+  rw [add_assoc,add_comm (L x),← add_assoc]
+
+theorem independent_unary {I : Type*} (D : I → C → Prop)
+    (h : ∀ i, ∃ x, D i x) : ∃ x : I → C, ∀ i, D i (x i) := by
+  classical
+  choose x hx using h
+  exact ⟨x,hx⟩
+
+#print axioms replace_row
+#print axioms row_combination_zero
+#print axioms hidden_affine
+#print axioms square_pullback
+end PNPMixedQuadratic

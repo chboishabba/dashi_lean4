@@ -1852,8 +1852,10 @@ variable {V W : Type*} [AddCommGroup V] [Module C V]
 theorem square_pullback (L : V →ₗ[C] C) (N : W →ₗ[C] V)
     (x : V) (h d : C) (z : W) :
     (L (x+N z)+h)^2=d ↔ ((L.comp N) z+(L x+h))^2=d := by
-  simp only [map_add,LinearMap.comp_apply]
-  rw [add_assoc,add_comm (L x),← add_assoc]
+  have e : L (x+N z)+h = (L.comp N) z+(L x+h) := by
+    simp only [map_add,LinearMap.comp_apply]
+    ring
+  rw [e]
 
 theorem independent_unary {I : Type*} (D : I → C → Prop)
     (h : ∀ i, ∃ x, D i x) : ∃ x : I → C, ∀ i, D i (x i) := by

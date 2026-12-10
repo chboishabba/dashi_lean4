@@ -495,3 +495,31 @@ theorem inactiveCell156 :
   decide
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+-- The original future support may contain not-yet-born rows. The
+-- physical active fibre need not contain them; both entry valuations
+-- are zero off that fibre. Extend equality before using §155.
+theorem slotDeadReuseFuture156 {Row Var Slot : Type*}
+    (Inc : Row → Var → Prop) (active relevant : Row → Prop)
+    (future : Var → Prop) (slot : Row → Slot) (a b : Row → Prop)
+    (inj : ∀ r s, active r → active s → slot r = slot s → r = s)
+    (scope : ∀ j v, future v → Inc j v → relevant j)
+    (off : ∀ r, ¬ active r → ¬ a r ∧ ¬ b r)
+    (same : ∀ k, slotObservation156 active slot a k ↔
+      slotObservation156 active slot b k)
+    (dead : ¬ ∃ x, FrontierAccept Inc relevant future a x) :
+    ¬ ∃ x, FrontierAccept Inc relevant future b x := by
+  classical
+  apply deadSuffixReuse155 Inc relevant future scope a b
+  · intro r _
+    by_cases hr : active r
+    · exact (slotDecode156 active slot a inj r hr).symm.trans
+        ((same (slot r)).trans (slotDecode156 active slot b inj r hr))
+    · exact ⟨fun ha => False.elim ((off r hr).1 ha),
+        fun hb => False.elim ((off r hr).2 hb)⟩
+  · exact dead
+
+end PNPBooleanSeparator

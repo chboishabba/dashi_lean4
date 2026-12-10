@@ -650,3 +650,65 @@ theorem degreeUndo159 (old remaining retired : Nat)
   omega
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+-- §160: original-column conflict receipts, using the existing full
+-- FrontierAccept carrier (all rows live, all columns future, no prefix).
+def CoreDead160 {Row Var : Type*} (Inc : Row → Var → Prop)
+    (core : Var → Prop) : Prop :=
+  ¬ ∃ x, FrontierAccept Inc (fun _ => True) (fun _ => True)
+      (fun _ => False) x ∧ (∀ v, core v → x v)
+
+theorem coreMonotone160 {Row Var : Type*} (Inc : Row → Var → Prop)
+    (a b : Var → Prop) (h : CoreDead160 Inc a)
+    (sub : ∀ v, a v → b v) : CoreDead160 Inc b := by
+  rintro ⟨x, hx, hb⟩
+  exact h ⟨x, hx, fun v hv => hb v (sub v hv)⟩
+
+-- A blocked alternative and its selected blocker cannot coexist in
+-- any original complete cover (uniqueness at the shared original row).
+theorem incompatibleColumns160 {Row Var : Type*} (Inc : Row → Var → Prop)
+    (v b : Var) (different : v ≠ b) (s : Row)
+    (iv : Inc s v) (ib : Inc s b) :
+    CoreDead160 Inc (fun u => u = v ∨ u = b) := by
+  rintro ⟨x, hx, hc⟩
+  obtain ⟨w, _, unique⟩ := hx.2 s ⟨trivial, fun h => h⟩
+  have hv : v = w := unique v ⟨iv, hc v (Or.inl rfl)⟩
+  have hb : b = w := unique b ⟨ib, hc b (Or.inr rfl)⟩
+  exact different (hv.trans hb.symm)
+
+-- Resolve the complete original row, not merely the eligible subset.
+-- Inactive alternatives use incompatibleColumns160; active alternatives
+-- use child cores lifted by coreMonotone160 after removing the branch ID.
+theorem coreRowResolve160 {Row Var : Type*} (Inc : Row → Var → Prop)
+    (r : Row) (core : Var → Prop)
+    (dead : ∀ v, Inc r v → CoreDead160 Inc (fun u => core u ∨ u = v)) :
+    CoreDead160 Inc core := by
+  rintro ⟨x, hx, hc⟩
+  obtain ⟨v, hv, _⟩ := hx.2 r ⟨trivial, fun h => h⟩
+  apply dead v hv.1
+  refine ⟨x, hx, ?_⟩
+  intro u hu
+  rcases hu with h | h
+  · exact hc u h
+  · subst u
+    exact hv.2
+
+theorem zeroDegreeBlockers160 {Row Var : Type*} (Inc : Row → Var → Prop)
+    (r : Row) (core : Var → Prop)
+    (blocked : ∀ v, Inc r v → ∃ b s, core b ∧ v ≠ b ∧ Inc s v ∧ Inc s b) :
+    CoreDead160 Inc core := by
+  apply coreRowResolve160 Inc r core
+  intro v hv
+  obtain ⟨b, s, hb, ne, iv, ib⟩ := blocked v hv
+  apply coreMonotone160 Inc (fun u => u = v ∨ u = b)
+    (fun u => core u ∨ u = v) (incompatibleColumns160 Inc v b ne s iv ib)
+  intro u hu
+  rcases hu with h | h
+  · exact Or.inr h
+  · subst u
+    exact Or.inl hb
+
+end PNPBooleanSeparator

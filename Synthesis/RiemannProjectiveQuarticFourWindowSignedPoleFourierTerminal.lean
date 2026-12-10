@@ -3274,4 +3274,96 @@ theorem exists_actualFifthInterior_onLine_tendsto :
 #print axioms exists_actualFifthInterior_tendsto
 #print axioms exists_actualFifthInterior_onLine_tendsto
 
+
+
+/-! Exact scalar hinge/cap pieces of the actual weighted folded source.
+The remaining formal Fubini weld is finite atomic sums plus the original
+continuous mu integral; the mathematical layer-cake proof is recorded in
+the RH roadmap. No zero distribution hypothesis is used in the kernels. -/
+
+theorem quarticSymmetricCapWeight_eq_tail_integral
+    {t s0 S y : ℝ} (hs : s0≤S) :
+    quarticSymmetricCapWeight t s0 S y =
+      ∫ v in (min S (max s0 |y-t|))..S,(S-v)^3/6 := by
+  let a := min S (max s0 |y-t|)
+  have hd (v : ℝ) : HasDerivAt (fun x : ℝ => -(S-x)^4/24) ((S-v)^3/6) v := by
+    convert ((((hasDerivAt_const v S).sub (hasDerivAt_id v)).pow 4).neg).div_const 24 using 1 <;> ring
+  have hi : IntervalIntegrable (fun v : ℝ => (S-v)^3/6) volume a S :=
+    (by fun_prop : Continuous (fun v : ℝ => (S-v)^3/6)).intervalIntegrable _ _
+  have H := intervalIntegral.integral_eq_sub_of_hasDerivAt (fun v _ => hd v) hi
+  change _ = ∫ v in a..S,(S-v)^3/6
+  rw [H]
+  unfold quarticSymmetricCapWeight
+  by_cases h : max s0 |y-t|≤S
+  · dsimp [a]
+    rw [min_eq_right h,max_eq_right (sub_nonneg.mpr h)]
+    ring
+  · have h' : S≤max s0 |y-t| := le_of_not_ge h
+    dsimp [a]
+    rw [min_eq_left h',max_eq_left (sub_nonpos.mpr h')]
+    ring
+
+-- Four centered boxes of width h: exact cumulative spline multiplier.
+def pairedFourBoxCDF (h x : ℝ) : ℝ :=
+  ((max 0 (x+2*h))^4-4*(max 0 (x+h))^4+
+    6*(max 0 x)^4-4*(max 0 (x-h))^4+(max 0 (x-2*h))^4)/(24*h^4)
+
+theorem pairedFourthFive_hinge_eq_CDF (q s h : ℝ) (hh : h≠0) :
+    pairedFourthFive (fun v => (max 0 (v-s))^4/24) q h =
+      h^4*pairedFourBoxCDF h (q-s) := by
+  unfold pairedFourthFive pairedFourBoxCDF
+  rw [show q-2*h-s=q-s-2*h by ring,
+    show q-h-s=q-s-h by ring,
+    show q+h-s=q-s+h by ring,show q+2*h-s=q-s+2*h by ring]
+  field_simp [hh] <;> ring
+
+theorem pairedFourBoxCDF_zero {h x : ℝ} (hh : 0<h) (hx : x≤ -2*h) :
+    pairedFourBoxCDF h x=0 := by
+  unfold pairedFourBoxCDF
+  rw [max_eq_left (by linarith : x+2*h≤0),
+    max_eq_left (by linarith : x+h≤0),max_eq_left (by linarith : x≤0),
+    max_eq_left (by linarith : x-h≤0),max_eq_left (by linarith : x-2*h≤0)]
+  norm_num
+
+theorem pairedFourBoxCDF_one {h x : ℝ} (hh : 0<h) (hx : 2*h≤x) :
+    pairedFourBoxCDF h x=1 := by
+  unfold pairedFourBoxCDF
+  rw [max_eq_right (by linarith : 0≤x+2*h),
+    max_eq_right (by linarith : 0≤x+h),max_eq_right (by linarith : 0≤x),
+    max_eq_right (by linarith : 0≤x-h),max_eq_right (by linarith : 0≤x-2*h)]
+  field_simp [hh.ne'] <;> ring
+
+private theorem pairedPositivePart_four (x : ℝ) :
+    (max 0 x)^4+(max 0 (-x))^4=x^4 := by
+  by_cases h : 0≤x
+  · rw [max_eq_right h,max_eq_left (neg_nonpos.mpr h)]
+    ring
+  · have h' : x≤0 := le_of_not_ge h
+    rw [max_eq_left h',max_eq_right (neg_nonneg.mpr h')]
+    ring
+
+theorem pairedFourBoxCDF_reflection {h : ℝ} (hh : h≠0) (x : ℝ) :
+    pairedFourBoxCDF h (-x)+pairedFourBoxCDF h x=1 := by
+  unfold pairedFourBoxCDF
+  rw [show -x+2*h= -(x-2*h) by ring,show -x+h= -(x-h) by ring,
+    show -x-h= -(x+h) by ring,show -x-2*h= -(x+2*h) by ring]
+  field_simp [hh] <;>
+    linear_combination (pairedPositivePart_four (x+2*h))-
+      4*(pairedPositivePart_four (x+h))+6*(pairedPositivePart_four x)-
+      4*(pairedPositivePart_four (x-h))+(pairedPositivePart_four (x-2*h))
+
+-- This is the literal weighted zero/density source that will be equal
+-- to the finite five-stencil after the layer-cake Fubini weld.
+def QuarticFourSignedPolePair.actualFourBoxPair
+    {t : ℝ} (W : QuarticFourSignedPolePair t) (q h : ℝ) : ℝ :=
+  let r := t/16
+  r^4*zetaWindowMinusMuPair (t-r*(q+2*h)) (t+r*(q+2*h))
+    (fun y => pairedFourBoxCDF h (q-|y-t|/r))
+
+#print axioms quarticSymmetricCapWeight_eq_tail_integral
+#print axioms pairedFourthFive_hinge_eq_CDF
+#print axioms pairedFourBoxCDF_zero
+#print axioms pairedFourBoxCDF_one
+#print axioms pairedFourBoxCDF_reflection
+
 end Synthesis

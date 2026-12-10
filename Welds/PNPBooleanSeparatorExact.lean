@@ -712,3 +712,63 @@ theorem zeroDegreeBlockers160 {Row Var : Type*} (Inc : Row → Var → Prop)
     exact Or.inl hb
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+-- §161. Actual residual row with exactly two eligible alternatives.
+theorem residualPairOpposite161 {Row Var : Type*}
+    (Inc : Row → Var → Prop) (live : Row → Prop) (future : Var → Prop)
+    (covered : Row → Prop) (x : Var → Prop)
+    (h : FrontierAccept Inc live future covered x)
+    (r : Row) (u v : Var) (hr : live r ∧ ¬ covered r)
+    (ne : u ≠ v) (iu : Inc r u) (iv : Inc r v)
+    (pair : ∀ w, Inc r w → FrontierEligible Inc future covered w →
+      w = u ∨ w = v) :
+    x u ↔ ¬ x v := by
+  obtain ⟨w, hw, unique⟩ := h.2 r hr
+  constructor
+  · intro hu hv
+    exact ne ((unique u ⟨iu, hu⟩).trans (unique v ⟨iv, hv⟩).symm)
+  · intro hv
+    rcases pair w hw.1 (h.1 w hw.2) with hwu | hwv
+    · exact hwu ▸ hw.2
+    · exact False.elim (hv (hwv ▸ hw.2))
+
+-- Path parity is an original residual relation. No assumed independent
+-- Boolean freedom across other rows, and no field-to-Boolean promotion.
+inductive PhasePath161 {V : Type*} (edge : V → V → Prop) :
+    V → V → Bool → Prop where
+  nil (u : V) : PhasePath161 edge u u false
+  step {u v w : V} {p : Bool} :
+    PhasePath161 edge u v p → edge v w → PhasePath161 edge u w (!p)
+
+theorem phasePathSound161 {V : Type*} (edge : V → V → Prop)
+    (x : V → Prop) (opp : ∀ u v, edge u v → (x v ↔ ¬ x u))
+    {u v : V} {p : Bool} (path : PhasePath161 edge u v p) :
+    x v ↔ (if p then ¬ x u else x u) := by
+  classical
+  induction path with
+  | nil u => simp
+  | @step u v w p path ih =>
+    have he := opp v w ‹edge v w›
+    cases p <;> simp at ih ⊢ <;> tauto
+
+theorem oddPhaseImpossible161 {V : Type*} (edge : V → V → Prop)
+    (x : V → Prop) (opp : ∀ u v, edge u v → (x v ↔ ¬ x u))
+    (u : V) (cycle : PhasePath161 edge u u true) : False := by
+  have h := phasePathSound161 edge x opp cycle
+  simp at h
+  tauto
+
+theorem phaseOverlapImpossible161 {Row Var : Type*}
+    (Inc : Row → Var → Prop) (live : Row → Prop) (future : Var → Prop)
+    (covered : Row → Prop) (x : Var → Prop)
+    (h : FrontierAccept Inc live future covered x)
+    (r : Row) (hr : live r ∧ ¬ covered r)
+    (u v : Var) (ne : u ≠ v) (iu : Inc r u) (iv : Inc r v)
+    (hu : x u) (hv : x v) : False := by
+  obtain ⟨w, _, unique⟩ := h.2 r hr
+  exact ne ((unique u ⟨iu, hu⟩).trans (unique v ⟨iv, hv⟩).symm)
+
+end PNPBooleanSeparator

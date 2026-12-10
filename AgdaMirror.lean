@@ -10,6 +10,7 @@ import AgdaMirror.Reasoning.TrialecticWeightedDirectedGraph369
 import AgdaMirror.StageTwelveGrothendieckRelation
 import AgdaMirror.JInvariantSheafDescent
 import AgdaMirror.Moonshine
+import AgdaMirror.JMDMonsterAcquisition
 import AgdaMirror.MoonshineEarn
 import AgdaMirror.JFixedPoint
 import AgdaMirror.CRTPeriod

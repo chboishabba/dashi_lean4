@@ -4220,4 +4220,98 @@ theorem QuarticFourSignedPolePair.actualShellWaveError_eq_waveAverage
 #print axioms pairedShellWaveError_eq_waveAverage
 #print axioms QuarticFourSignedPolePair.actualShellWaveError_eq_waveAverage
 
+
+
+/-! The complete actual fifth interior, not a single atom. The common
+window cap is zero on each newly admitted endpoint; the only interchange
+is the already explicit finite atom/compact rectangle calculation. -/
+
+def QuarticFourSignedPolePair.actualFifthJetTest
+    {t : ℝ} (W : QuarticFourSignedPolePair t) (a Q y : ℝ) : ℝ :=
+  let P := quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t
+  let s := |y-t|/(t/16)
+  compactCosineCapJet P Q s-compactCosineCapJet P (max a s) s
+
+theorem QuarticFourSignedPolePair.actualFifthInterior_eq_jetPair
+    {t a Q : ℝ} (ht : 0<t) (W : QuarticFourSignedPolePair t)
+    (ha : 0≤a) (haQ : a≤Q) :
+    (∫ q in a..Q,
+      compactCosineD5 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) q*
+        actualPairedDiscrepancyPrimitive t t 4 q)=
+      (t/16)^4*zetaWindowMinusMuPair (t-(t/16)*Q) (t+(t/16)*Q)
+        (W.actualFifthJetTest a Q) := by
+  let r := t/16
+  let P := quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t
+  let A := t-r*Q
+  let B := t+r*Q
+  let F : ℝ→ℝ→ℝ := fun q y=>compactCosineD5 P q*normalizedCenterCap t r q y
+  have hr : 0<r := by dsimp [r]; positivity
+  have hAB : A≤B := by dsimp [A,B]; nlinarith [mul_nonneg hr.le (ha.trans haQ)]
+  have hP := quarticFourSignedPoleCombinedProfile_continuous W.Rpos
+  have hPc := quarticFourSignedPoleCombinedProfile_compact W.Rpos
+  have hF : Continuous (Function.uncurry F) := by
+    dsimp [F,normalizedCenterCap,Function.uncurry]
+    exact ((compactCosineD5_continuous hP hPc).comp continuous_fst).mul (by fun_prop)
+  have H :
+      (∫ q in a..Q,compactCosineD5 P q*actualPairedDiscrepancyPrimitive t t 4 q)=
+        ∫ q in a..Q,r^4*zetaWindowMinusMuPair A B (F q) := by
+    apply intervalIntegral.integral_congr
+    intro q hq
+    have hq' := Set.uIcc_of_le haQ ▸ hq
+    rw [W.actualPairedPrimitive_four_common_cap ht (ha.trans hq'.1) hq'.2]
+    dsimp [F,A,B,r]
+    rw [zetaWindowMinusMuPair_smul _ _ _ (normalizedCenterCap_continuous _ _ _)]
+    ring
+  change _=r^4*zetaWindowMinusMuPair A B _
+  rw [H,intervalIntegral.integral_const_mul,
+    zetaWindowMinusMuPair_intervalIntegral_swap haQ hAB F hF]
+  congr 1
+  apply zetaWindowMinusMuPair_congr_Icc hAB
+  intro y hy
+  have hs : |y-t|/r≤Q := by
+    apply (div_le_iff₀ hr).2
+    rw [abs_le]
+    exact ⟨by dsimp [A] at hy; linarith [hy.1],
+      by dsimp [B] at hy; linarith [hy.2]⟩
+  unfold QuarticFourSignedPolePair.actualFifthJetTest
+  have H' := W.actualFifthAtomCap_eq_waveJet (s:=|y-t|/r) haQ hs
+  have hE : (fun q=>F q y)=fun q=>compactCosineD5 P q*(max 0 (q-|y-t|/r))^4/24 := by
+    funext q
+    dsimp [F,normalizedCenterCap]
+    ring
+  rw [hE]
+  exact H'
+
+theorem QuarticFourSignedPolePair.actualFifthInteriorAt_eq_jetPair
+    {t : ℝ} (ht : 0<t) (W : QuarticFourSignedPolePair t)
+    (n : ℕ) (hn : quarticSignedPoleCanonicalPhysicalHalfWidth t≤(n:ℝ)) :
+    W.actualFifthInteriorAt n=
+      (t/16)^4*zetaWindowMinusMuPair (t-(n:ℝ)) (t+(n:ℝ))
+        (W.actualFifthJetTest quarticSignedPoleCanonicalLocalRadius ((n:ℝ)/(t/16))) := by
+  have hr : 0<t/16 := by positivity
+  have hQ : quarticSignedPoleCanonicalLocalRadius≤(n:ℝ)/(t/16) := by
+    rw [le_div_iff₀ hr]
+    unfold quarticSignedPoleCanonicalPhysicalHalfWidth at hn
+    exact hn
+  unfold QuarticFourSignedPolePair.actualFifthInteriorAt
+  rw [W.actualFifthInterior_eq_jetPair ht quarticSignedPoleCanonicalLocalRadius_pos.le hQ]
+  rw [mul_div_cancel₀ _ hr.ne']
+
+-- Direct original local cutoff correction: the lower jet is exactly
+-- the wave on its outer carrier, not a new density approximation.
+theorem QuarticFourSignedPolePair.actualFifthJetTest_outer
+    {t : ℝ} (W : QuarticFourSignedPolePair t) {a Q y : ℝ}
+    (h : a≤|y-t|/(t/16)) :
+    W.actualFifthJetTest a Q y=
+      compactCosineCapJet (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t)
+        Q (|y-t|/(t/16))-
+      compactCosineTransform (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t)
+        (|y-t|/(t/16)) := by
+  unfold QuarticFourSignedPolePair.actualFifthJetTest
+  rw [max_eq_right h,compactCosineCapJet_self]
+
+#print axioms QuarticFourSignedPolePair.actualFifthInterior_eq_jetPair
+#print axioms QuarticFourSignedPolePair.actualFifthInteriorAt_eq_jetPair
+#print axioms QuarticFourSignedPolePair.actualFifthJetTest_outer
+
 end Synthesis

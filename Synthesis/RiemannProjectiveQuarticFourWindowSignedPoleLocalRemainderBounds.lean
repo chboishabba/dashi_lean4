@@ -3593,4 +3593,126 @@ theorem centeredHorizontalCurvatureAt_zero_of_arbitrary_upper
   have hh := h (centeredHorizontalCurvatureAt t n / 2) (by linarith)
   linarith
 
+
+
+/-!
+## Quantitative inverse on the original unweighted aperture
+
+Use the existing Taylor estimate and actual centeredZeroFinset, including
+SameOrd. The finite aperture is not the full, unweighted infinite Weil
+sum. The external analytic task is to bound this same finite observation
+from the original source; no interchange of small-u and exhaustion.
+-/
+
+theorem horizontalAperture_atom_error {a d u : ℝ} (hu : |a*u| ≤ 1) :
+    |(Real.cosh (a*u)-1)*Real.cos (d*u) - a^2*u^2/2| ≤
+      ((5/96:ℝ)*a^4+a^2*d^2/4)*u^4 := by
+  have hh := real_cosh_sub_one_sub_sq_half_abs_le hu
+  have hc := Zeta23Bridge.LiteralWeilProjectiveTaper.abs_cos_sub_one_le (d*u)
+  have hb := Real.abs_cos_le_one (d*u)
+  have hsplit :
+      (Real.cosh (a*u)-1)*Real.cos (d*u)-a^2*u^2/2 =
+        (Real.cosh (a*u)-1-(a*u)^2/2)*Real.cos (d*u) +
+          ((a*u)^2/2)*(Real.cos (d*u)-1) := by ring
+  rw [hsplit]
+  calc
+    _ ≤ |(Real.cosh (a*u)-1-(a*u)^2/2)*Real.cos (d*u)|+
+        |((a*u)^2/2)*(Real.cos (d*u)-1)| := abs_add _ _
+    _ ≤ |a*u|^4*(5/96:ℝ)+((a*u)^2/2)*(|d*u|^2/2) := by
+      rw [abs_mul,abs_mul,abs_of_nonneg (by positivity : 0≤(a*u)^2/2)]
+      exact add_le_add
+        ((mul_le_mul_of_nonneg_left hb (abs_nonneg _)).trans
+          (by simpa using hh))
+        (mul_le_mul_of_nonneg_left hc (by positivity))
+    _ = _ := by rw [pow_abs, pow_abs]; norm_num <;> ring
+
+noncomputable def centeredHorizontalApertureAt (t : ℝ) (n : ℕ) (u : ℝ) : ℝ := by
+  classical
+  exact ∑ rho ∈ centeredZeroFinset t n,
+    ((zetaZeroConfig).mult (rho : ℂ) : ℝ) *
+      ((Real.cosh (heightOf rho*u)-1)*Real.cos (((rho : ℂ).im-t)*u))
+
+noncomputable def centeredHorizontalFourthBudgetAt (t : ℝ) (n : ℕ) : ℝ := by
+  classical
+  exact ∑ rho ∈ centeredZeroFinset t n,
+    ((zetaZeroConfig).mult (rho : ℂ) : ℝ) *
+      ((5/96:ℝ)*heightOf rho^4+heightOf rho^2*((rho : ℂ).im-t)^2/4)
+
+theorem centeredHorizontalFourthBudgetAt_nonneg (t : ℝ) (n : ℕ) :
+    0≤centeredHorizontalFourthBudgetAt t n := by
+  classical
+  unfold centeredHorizontalFourthBudgetAt
+  exact Finset.sum_nonneg (fun rho _ => by positivity)
+
+theorem centeredHorizontalApertureAt_error (t : ℝ) (n : ℕ) (u : ℝ)
+    (hu : ∀ rho ∈ centeredZeroFinset t n, |heightOf rho*u|≤1) :
+    |centeredHorizontalApertureAt t n u-u^2*centeredHorizontalCurvatureAt t n/2|≤
+      u^4*centeredHorizontalFourthBudgetAt t n := by
+  classical
+  unfold centeredHorizontalApertureAt centeredHorizontalCurvatureAt
+    centeredHorizontalFourthBudgetAt
+  rw [Finset.mul_sum,Finset.sum_div,← Finset.sum_sub_distrib,Finset.mul_sum]
+  calc
+    _ ≤ ∑ rho ∈ centeredZeroFinset t n,
+        |((zetaZeroConfig).mult (rho : ℂ) : ℝ) *
+          ((Real.cosh (heightOf rho*u)-1)*Real.cos (((rho : ℂ).im-t)*u))-
+          u^2*(((zetaZeroConfig).mult (rho : ℂ) : ℝ)*heightOf rho^2)/2| :=
+      Finset.abs_sum_le_sum_abs _ _
+    _ ≤ _ := by
+      apply Finset.sum_le_sum
+      intro rho hrho
+      let m : ℝ := (zetaZeroConfig).mult (rho : ℂ)
+      have hm : 0≤m := by positivity
+      have h := horizontalAperture_atom_error (a:=heightOf rho)
+        (d:=(rho : ℂ).im-t) (u:=u) (hu rho hrho)
+      change |m*((Real.cosh (heightOf rho*u)-1)*Real.cos (((rho : ℂ).im-t)*u))-
+        u^2*(m*heightOf rho^2)/2| ≤
+        u^4*(m*((5/96:ℝ)*heightOf rho^4+heightOf rho^2*((rho : ℂ).im-t)^2/4))
+      rw [show m*((Real.cosh (heightOf rho*u)-1)*Real.cos (((rho : ℂ).im-t)*u))-
+        u^2*(m*heightOf rho^2)/2 =
+        m*((Real.cosh (heightOf rho*u)-1)*Real.cos (((rho : ℂ).im-t)*u)-
+          heightOf rho^2*u^2/2) by ring,abs_mul,abs_of_nonneg hm]
+      calc
+        _ ≤ m*(((5/96:ℝ)*heightOf rho^4+heightOf rho^2*((rho : ℂ).im-t)^2/4)*u^4) :=
+          mul_le_mul_of_nonneg_left h hm
+        _ = _ := by ring
+
+-- This is a computable reverse bound, not just an asymptotic derivative.
+theorem centeredHorizontalCurvatureAt_le_aperture (t : ℝ) (n : ℕ) (u : ℝ)
+    (hu0 : u≠0)
+    (hu : ∀ rho ∈ centeredZeroFinset t n, |heightOf rho*u|≤1) :
+    centeredHorizontalCurvatureAt t n ≤
+      2*|centeredHorizontalApertureAt t n u|/u^2+
+        2*u^2*centeredHorizontalFourthBudgetAt t n := by
+  have h := centeredHorizontalApertureAt_error t n u hu
+  have h2 := (abs_le.mp h).1
+  have hp : 0<u^2 := sq_pos_of_ne_zero hu0
+  have hbound : centeredHorizontalCurvatureAt t n ≤
+      (2*|centeredHorizontalApertureAt t n u|+
+        2*u^4*centeredHorizontalFourthBudgetAt t n)/u^2 := by
+    apply (le_div_iff₀ hp).2
+    linarith [le_abs_self (centeredHorizontalApertureAt t n u)]
+  convert hbound using 1
+  field_simp [hu0] <;> ring
+
+-- Strictly positive curvature has a strictly positive aperture on
+-- sufficiently small nonzero radii, with the original fourth budget.
+theorem centeredHorizontalApertureAt_positive (t : ℝ) (n : ℕ) (u : ℝ)
+    (hu0 : u≠0)
+    (hu : ∀ rho ∈ centeredZeroFinset t n, |heightOf rho*u|≤1)
+    (hsmall : 2*u^2*centeredHorizontalFourthBudgetAt t n <
+      centeredHorizontalCurvatureAt t n) :
+    0<centeredHorizontalApertureAt t n u := by
+  have h := (abs_le.mp (centeredHorizontalApertureAt_error t n u hu)).1
+  have hp : 0<u^2 := sq_pos_of_ne_zero hu0
+  have hs := mul_lt_mul_of_pos_left hsmall hp
+  nlinarith only [h,hs,show u^2*(2*u^2*centeredHorizontalFourthBudgetAt t n)=
+    2*(u^4*centeredHorizontalFourthBudgetAt t n) by ring]
+
+#print axioms horizontalAperture_atom_error
+#print axioms centeredHorizontalFourthBudgetAt_nonneg
+#print axioms centeredHorizontalApertureAt_error
+#print axioms centeredHorizontalCurvatureAt_le_aperture
+#print axioms centeredHorizontalApertureAt_positive
+
 end Synthesis

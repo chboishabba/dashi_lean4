@@ -792,3 +792,60 @@ theorem phaseRowContribution162 {V : Type*} [DecidableEq V]
   exact Finset.card_union_of_disjoint (h.mono Finset.inter_subset_left Finset.inter_subset_left)
 
 
+
+
+namespace PNPBooleanSeparator
+
+-- §163: a newly unit original row forces its sole eligible column in
+-- every complete residual witness. This is not a productive-search oracle.
+theorem dirtyUnitForced163 {Row Var : Type*}
+    (Inc : Row → Var → Prop) (live : Row → Prop) (future : Var → Prop)
+    (covered : Row → Prop) (x : Var → Prop)
+    (h : FrontierAccept Inc live future covered x)
+    (r : Row) (v : Var) (hr : live r ∧ ¬ covered r)
+    (sole : ∀ u, Inc r u → FrontierEligible Inc future covered u → u = v) :
+    x v := by
+  obtain ⟨u, hu, _⟩ := h.2 r hr
+  exact sole u hu.1 (h.1 u hu.2) ▸ hu.2
+
+theorem dirtyZeroImpossible163 {Row Var : Type*}
+    (Inc : Row → Var → Prop) (live : Row → Prop) (future : Var → Prop)
+    (covered : Row → Prop) (x : Var → Prop)
+    (h : FrontierAccept Inc live future covered x)
+    (r : Row) (hr : live r ∧ ¬ covered r)
+    (zero : ∀ u, Inc r u → ¬ FrontierEligible Inc future covered u) : False := by
+  obtain ⟨u, hu, _⟩ := h.2 r hr
+  exact zero u hu.1 (h.1 u hu.2)
+
+-- If an old incidence posting has not lost an eligible original ID,
+-- its degree cannot change. Retired postings remain source-owned.
+theorem unchangedPosting163 {V : Type*} [DecidableEq V]
+    (posting before after : Finset V)
+    (same : ∀ v, v ∈ posting → (v ∈ before ↔ v ∈ after)) :
+    posting ∩ before = posting ∩ after := by
+  ext v
+  simp only [Finset.mem_inter]
+  constructor
+  · rintro ⟨hp,hb⟩
+    exact ⟨hp,(same v hp).mp hb⟩
+  · rintro ⟨hp,ha⟩
+    exact ⟨hp,(same v hp).mpr ha⟩
+
+theorem dirtyDegreeCannotRise163 (old new removed : Nat)
+    (partition : new + removed = old) : new ≤ old := by omega
+
+theorem newlyUnitOrZero163 (old new removed : Nat)
+    (partition : new + removed = old) (previous : 1 < old) (now : new ≤ 1) :
+    0 < removed := by omega
+
+-- Numerical endpoint pair: parent writes complement of required bit,
+-- child writes actual supplied bit. Nonincident owner contributes zero.
+def parentPair163 (p : Bool) : Bool × Bool := (p, !p)
+def childPair163 (c : Bool) : Bool × Bool := (!c, c)
+
+theorem complementaryPairs163 (p c : Bool) :
+    ((parentPair163 p).1 ≠ (childPair163 c).1 ∧
+      (parentPair163 p).2 ≠ (childPair163 c).2) ↔ p = c := by
+  cases p <;> cases c <;> decide
+
+end PNPBooleanSeparator

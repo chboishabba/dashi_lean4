@@ -1856,7 +1856,9 @@ theorem QuarticFourFrozenPrimeAperture.clusterIncrement_relative
     Summable.of_nonneg_of_le (fun _ => abs_nonneg _) hAtom hb
   calc
     _≤ ∑' z : SameOrd t, |A.zeroIncrement (z : Zeros)| := by
-      simpa only [Real.norm_eq_abs] using (norm_tsum_le_tsum_norm hs)
+      have hnorm : Summable (fun z : SameOrd t => ‖A.zeroIncrement (z : Zeros)‖) := by
+        simpa only [Real.norm_eq_abs] using ha
+      simpa only [Real.norm_eq_abs] using (norm_tsum_le_tsum_norm hnorm)
     _≤ ∑' z : SameOrd t, eta*A.W.combinedZeroHeightDefect (z : Zeros) :=
       Summable.tsum_le_tsum hAtom ha hb
     _=_ := tsum_mul_left
@@ -1883,5 +1885,93 @@ theorem QuarticFourFrozenPrimeAperture.completed_source_relative
 #print axioms QuarticFourFrozenPrimeAperture.clusterIncrement_eq_tsum
 #print axioms QuarticFourFrozenPrimeAperture.clusterIncrement_relative
 #print axioms QuarticFourFrozenPrimeAperture.completed_source_relative
+
+
+
+-- Explicit physical coefficient budget: an even tenth-order port
+-- change is small RELATIVE to the original quartic target at every
+-- displacement, including arbitrarily small nonzero a.
+def frozenPortRelativeCap (r : ℝ) : ℝ :=
+  100*(2889728/15)/(64*r^9)
+
+theorem frozenPort_relative_atom {r a base delta : ℝ}
+    (hr : 0<r) (ha : |a|≤1/2)
+    (hb : a^4/(100*r^6)≤base)
+    (hd : |delta|≤(2889728/15:ℝ)*|a|^10/r^15) :
+    |delta|≤frozenPortRelativeCap r*base := by
+  have h6 : |a|^6≤(1/64:ℝ) := by
+    calc
+      _≤(1/2:ℝ)^6 := pow_le_pow_left₀ (abs_nonneg _) ha 6
+      _=_ := by norm_num
+  have h4 : |a|^4=a^4 := by
+    calc
+      _=(|a|^2)^2 := by ring
+      _=(a^2)^2 := by rw [sq_abs]
+      _=_ := by ring
+  have h10 : |a|^10≤a^4/64 := by
+    calc
+      _=|a|^4*|a|^6 := by ring
+      _≤|a|^4*(1/64:ℝ) := mul_le_mul_of_nonneg_left h6 (by positivity)
+      _=_ := by rw [h4]; ring
+  have hK : 0≤(2889728/15:ℝ)/r^15 := by positivity
+  have hcap : 0≤frozenPortRelativeCap r := by
+    unfold frozenPortRelativeCap
+    positivity
+  calc
+    _≤(2889728/15:ℝ)*|a|^10/r^15 := hd
+    _≤(2889728/15:ℝ)*(a^4/64)/r^15 := by
+      apply div_le_div_of_nonneg_right _ (by positivity)
+      exact mul_le_mul_of_nonneg_left h10 (by norm_num)
+    _=frozenPortRelativeCap r*(a^4/(100*r^6)) := by
+      unfold frozenPortRelativeCap
+      field_simp [hr.ne'] <;> ring
+    _≤_ := mul_le_mul_of_nonneg_left hb hcap
+
+def QuarticFourFrozenPrimeAperture.physicalHeightIncrement
+    {t : ℝ} (A : QuarticFourFrozenPrimeAperture t) (a : ℝ) : ℝ :=
+  A.W.poleTwo*heightDefect A.half (t/16) a 0-
+    A.W.poleHalf*heightDefect A.two (t/16) a 0-
+    A.W.physicalCombinedHeightDefect a
+
+theorem QuarticFourFrozenPrimeAperture.zeroIncrement_eq_mult
+    {t : ℝ} (A : QuarticFourFrozenPrimeAperture t) (rho : Zeros) :
+    A.zeroIncrement rho=
+      ((zetaZeroConfig).mult (rho : ℂ):ℝ)*A.physicalHeightIncrement (heightOf rho) := by
+  unfold QuarticFourFrozenPrimeAperture.zeroIncrement
+    QuarticFourFrozenPrimeAperture.extendedZeroDefect
+    QuarticFourFrozenPrimeAperture.physicalHeightIncrement
+    QuarticFourSignedPolePair.combinedZeroHeightDefect zeroHeightDefect
+  ring
+
+-- Consume the actual selected-W floor and the complex even-jet bound
+-- on the SAME physicalHeightIncrement. These two analytic inputs still
+-- require kernel proof; summing this estimate incurs no new count.
+theorem QuarticFourFrozenPrimeAperture.completed_source_relative_explicit
+    {t : ℝ} (ht : 19440≤t) (A : QuarticFourFrozenPrimeAperture t)
+    (hbase : ∀ rho : Zeros, heightOf rho^4/(100*(t/16)^6)≤
+      A.W.physicalCombinedHeightDefect (heightOf rho))
+    (hport : ∀ rho : Zeros, |A.physicalHeightIncrement (heightOf rho)|≤
+      (2889728/15:ℝ)*|heightOf rho|^10/(t/16)^15) :
+    |A.increment offOrdProjectiveDefect+A.channel primeProjectiveDefect+
+      A.increment gammaProjectiveDefect|≤
+      frozenPortRelativeCap (t/16)*A.W.combinedCluster := by
+  have hr : 0<t/16 := by linarith
+  apply A.completed_source_relative (by linarith)
+    (by unfold frozenPortRelativeCap; positivity)
+  intro z
+  rw [A.zeroIncrement_eq_mult,abs_mul,abs_of_nonneg (by positivity)]
+  unfold QuarticFourSignedPolePair.combinedZeroHeightDefect
+  calc
+    _≤((zetaZeroConfig).mult ((z:Zeros):ℂ):ℝ)*
+        (frozenPortRelativeCap (t/16)*A.W.physicalCombinedHeightDefect
+          (heightOf (z:Zeros))) :=
+      mul_le_mul_of_nonneg_left
+        (frozenPort_relative_atom hr (zetaZero_height_abs_le_half (z:Zeros))
+          (hbase (z:Zeros)) (hport (z:Zeros))) (by positivity)
+    _=_ := by ring
+
+#print axioms frozenPort_relative_atom
+#print axioms QuarticFourFrozenPrimeAperture.zeroIncrement_eq_mult
+#print axioms QuarticFourFrozenPrimeAperture.completed_source_relative_explicit
 
 end Synthesis

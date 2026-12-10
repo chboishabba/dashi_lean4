@@ -774,3 +774,21 @@ theorem phaseOverlapImpossible161 {Row Var : Type*}
   exact ne ((unique u ⟨iu, hu⟩).trans (unique v ⟨iv, hv⟩).symm)
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+open scoped BigOperators
+
+-- §162: original integer crossing contributions, not field marginals.
+-- Each group contributes the cardinality of its entire selected phase.
+theorem phaseRowContribution162 {V : Type*} [DecidableEq V]
+    (a b row : Finset V) (h : Disjoint a b) :
+    ((a ∪ b) ∩ row).card = (a ∩ row).card + (b ∩ row).card := by
+  have eq : (a ∪ b) ∩ row = (a ∩ row) ∪ (b ∩ row) := by
+    ext v
+    simp only [Finset.mem_inter, Finset.mem_union]
+    tauto
+  rw [eq]
+  exact Finset.card_union_of_disjoint (h.mono Finset.inter_subset_left Finset.inter_subset_left)
+
+

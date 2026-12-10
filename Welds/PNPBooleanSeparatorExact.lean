@@ -119,3 +119,65 @@ theorem originalConditionedCard {n d : Nat} (F : PNPBooleanFibre.Bits n → Prop
 -- uniformly logarithmic separator width or native machine clock.
 
 end PNPBooleanSeparator
+
+
+/-! §151: original incidence retirement. No assumption that distinct
+prefix histories agree outside their live support. -/
+namespace PNPBooleanSeparator
+
+def FrontierEligible {Row Var : Type*}
+    (Inc : Row → Var → Prop) (future : Var → Prop)
+    (covered : Row → Prop) (v : Var) : Prop :=
+  future v ∧ ∀ j, Inc j v → ¬ covered j
+
+theorem frontierEligible_iff {Row Var : Type*}
+    (Inc : Row → Var → Prop) (live : Row → Prop) (future : Var → Prop)
+    (scope : ∀ j v, future v → Inc j v → live j)
+    (a b : Row → Prop) (same : ∀ j, live j → (a j ↔ b j)) (v : Var) :
+    FrontierEligible Inc future a v ↔ FrontierEligible Inc future b v := by
+  constructor
+  · rintro ⟨hv, ha⟩
+    refine ⟨hv, ?_⟩
+    intro j hj hb
+    exact ha j hj ((same j (scope j v hv hj)).2 hb)
+  · rintro ⟨hv, hb⟩
+    refine ⟨hv, ?_⟩
+    intro j hj ha
+    exact hb j hj ((same j (scope j v hv hj)).1 ha)
+
+theorem frontierDemand_iff {Row : Type*} (live a b : Row → Prop)
+    (same : ∀ j, live j → (a j ↔ b j)) (j : Row) :
+    (live j ∧ ¬ a j) ↔ (live j ∧ ¬ b j) := by
+  constructor
+  · rintro ⟨hl, ha⟩
+    exact ⟨hl, fun hb => ha ((same j hl).2 hb)⟩
+  · rintro ⟨hl, hb⟩
+    exact ⟨hl, fun ha => hb ((same j hl).1 ha)⟩
+
+def FrontierAccept {Row Var : Type*} (Inc : Row → Var → Prop)
+    (live : Row → Prop) (future : Var → Prop) (covered : Row → Prop)
+    (x : Var → Prop) : Prop :=
+  (∀ v, x v → FrontierEligible Inc future covered v) ∧
+  (∀ j, live j ∧ ¬ covered j → ∃! v, Inc j v ∧ x v)
+
+theorem frontierContinuation_iff {Row Var : Type*}
+    (Inc : Row → Var → Prop) (live : Row → Prop) (future : Var → Prop)
+    (scope : ∀ j v, future v → Inc j v → live j)
+    (a b : Row → Prop) (same : ∀ j, live j → (a j ↔ b j))
+    (x : Var → Prop) :
+    FrontierAccept Inc live future a x ↔ FrontierAccept Inc live future b x := by
+  constructor
+  · rintro ⟨ha, hc⟩
+    exact ⟨fun v hv => (frontierEligible_iff Inc live future scope a b same v).1 (ha v hv),
+      fun j hj => hc j ((frontierDemand_iff live a b same j).2 hj)⟩
+  · rintro ⟨hb, hc⟩
+    exact ⟨fun v hv => (frontierEligible_iff Inc live future scope a b same v).2 (hb v hv),
+      fun j hj => hc j ((frontierDemand_iff live a b same j).1 hj)⟩
+
+/-- Same-key multiplicities are added, not identified as original
+assignments. This is the exact finite fold used by a frontier merge. -/
+theorem frontierMergeWeight (a b suffix : Nat) :
+    a * suffix + b * suffix = (a + b) * suffix := by
+  exact (Nat.add_mul a b suffix).symm
+
+end PNPBooleanSeparator

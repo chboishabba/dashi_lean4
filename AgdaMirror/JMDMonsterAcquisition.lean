@@ -510,4 +510,45 @@ theorem conflict_clique_exclusive {α : Type*} [DecidableEq α]
 theorem window_cost_lower (baseline saving cap : Int) (h : saving ≤ cap) :
     baseline - cap ≤ baseline - saving := by omega
 
+/-- A single nonnegative reduced cost cannot exceed the total reduced cost
+    of a selected disjoint forest. Signed arithmetic avoids truncation. -/
+theorem forest_group_slack_bound {G : Type*} [DecidableEq G]
+    (selected : Finset G) (price reward : G → Int)
+    (scale total target : Int)
+    (dominates : ∀ g ∈ selected, 0 ≤ price g - scale * reward g)
+    (capacity : (∑ g ∈ selected, price g) ≤ total)
+    (required : scale * target ≤ scale * (∑ g ∈ selected, reward g))
+    (g : G) (hg : g ∈ selected) :
+    price g - scale * reward g ≤ total - scale * target := by
+  classical
+  have hs : price g - scale * reward g ≤
+      ∑ h ∈ selected, (price h - scale * reward h) :=
+    Finset.single_le_sum (fun h hh => dominates h hh) hg
+  rw [Finset.sum_sub_distrib, ← Finset.mul_sum] at hs
+  omega
+
+/-- Exact budget-conditioned exclusion; not a claim that zero reduced cost
+    implies equal geometric attachment or an optimal global continuation. -/
+theorem forest_group_excluded {G : Type*} [DecidableEq G]
+    (selected : Finset G) (price reward : G → Int)
+    (scale total target : Int)
+    (dominates : ∀ g ∈ selected, 0 ≤ price g - scale * reward g)
+    (capacity : (∑ g ∈ selected, price g) ≤ total)
+    (required : scale * target ≤ scale * (∑ g ∈ selected, reward g))
+    (g : G)
+    (excess : total - scale * target < price g - scale * reward g) :
+    g ∉ selected := by
+  intro hg
+  have h := forest_group_slack_bound selected price reward scale total target
+    dominates capacity required g hg
+  omega
+
+/-- An anchored attachment charges exactly the portion of a monotone
+    unit path below the cutoff. Shared attachments may cost less in union;
+    adding per-root distances is an upper bound, not a packing dual. -/
+theorem attachment_below_cut (cut a m : Int) (ha : a ≤ cut) (ham : a ≤ m) :
+    0 ≤ min cut m - a := by
+  have h : a ≤ min cut m := le_min ha ham
+  omega
+
 end AgdaMirror.JMDMonsterAcquisition

@@ -2974,6 +2974,20 @@ cross-version olean. The lemmas below accept its actual zero-line
 projection. They are not independent RH proofs.
 -/
 
+open Zeta23Bridge.LiteralWeilTwoRadiusHeightDetector
+
+-- Exact original height coordinate readout from the pinned principal
+-- donor's real-part theorem; no modified definition of Zeros.
+theorem actualZeroHeight_of_actualZeroLine
+    (hline : ∀ rho : Zeros,(rho:ℂ).re=1/2) :
+    ∀ rho : Zeros,heightOf rho=0 := by
+  intro rho
+  unfold heightOf
+  rw [hline rho]
+  ring
+
+#print axioms actualZeroHeight_of_actualZeroLine
+
 theorem QuarticFourSignedPolePair.combinedZeroHeightDefect_onLine
     {t : ℝ} (W : QuarticFourSignedPolePair t) (rho : Zeros)
     (h : heightOf rho=0) : W.combinedZeroHeightDefect rho=0 := by

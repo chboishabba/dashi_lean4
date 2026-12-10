@@ -19,6 +19,7 @@ theorem bernsteinHull (x a b c d lo hi : ℝ)
     (ha' : a ≤ hi) (hb' : b ≤ hi) (hc' : c ≤ hi) (hd' : d ≤ hi) :
     lo ≤ (1-x)^3*a+3*x*(1-x)^2*b+3*x^2*(1-x)*c+x^3*d ∧
     (1-x)^3*a+3*x*(1-x)^2*b+3*x^2*(1-x)*c+x^3*d ≤ hi := by
+  have hx' : 0 ≤ 1-x := sub_nonneg.mpr hy
   have h0 : 0 ≤ (1-x)^3 := by positivity
   have h1 : 0 ≤ 3*x*(1-x)^2 := by positivity
   have h2 : 0 ≤ 3*x^2*(1-x) := by positivity

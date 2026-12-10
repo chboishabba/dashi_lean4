@@ -265,3 +265,51 @@ theorem stableDepthAgree151 {A S : Type*} (step : A → S → S)
   | cons a xs ih => exact ih (step a s) (step a t) ((stable s t h).2 a)
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+/-! §152: the §151 terminal quotient is not equality of histories.
+The concrete path language is retained; a shared endpoint may serve
+many original histories without identifying them. -/
+
+def pathMark152 (xs : List (Fin 3)) : Nat × Nat :=
+  (xs.count 0, xs.count 2 % 2)
+
+def pathA152 : List (Fin 3) := [0, 0]
+def pathB152 : List (Fin 3) := [1, 2]
+
+theorem sameEndpoint152 :
+    readWord151 coupledStep151 pathA152 (0, 0) = (0, 1) ∧
+    readWord151 coupledStep151 pathB152 (0, 0) = (0, 1) := by
+  decide
+
+theorem differentMarks152 :
+    pathMark152 pathA152 = (2, 0) ∧
+    pathMark152 pathB152 = (0, 1) := by
+  decide
+
+theorem pathMarkNonDescent152 :
+    ¬ ∃ f : Fin 3 × Fin 3 → Nat × Nat,
+      ∀ xs, f (readWord151 coupledStep151 xs (0, 0)) = pathMark152 xs := by
+  rintro ⟨f, h⟩
+  have a := h pathA152
+  have b := h pathB152
+  rw [sameEndpoint152.1, differentMarks152.1] at a
+  rw [sameEndpoint152.2, differentMarks152.2] at b
+  have bad := a.symm.trans b
+  exact (by decide : ((2, 0) : Nat × Nat) ≠ (0, 1)) bad
+
+-- For two distinct retained prefixes a shared continuation remains a
+-- product, not a quotient of the prefix coordinate. Reuse the original
+-- compatible fibre product owner; both paths remain accessible.
+theorem historySuffixCard152 {P S : Type*} [Fintype P] [Fintype S] :
+    Fintype.card (P × S) = Fintype.card P * Fintype.card S :=
+  Fintype.card_prod P S
+
+theorem equalEndpointFuture152 {A S Y : Type*} (step : A → S → S)
+    (observe : S → Y) (s t : S) (same : s = t) (xs : List A) :
+    observe (readWord151 step xs s) = observe (readWord151 step xs t) := by
+  rw [same]
+
+end PNPBooleanSeparator

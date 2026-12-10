@@ -208,3 +208,60 @@ theorem coupledMarginalCounter151 :
   decide
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+-- §151: finite continuation refinement is exactly distinguishability
+-- by suffix words of bounded length. A stable partition is sound at
+-- every future horizon, not just the tested depth.
+def readWord151 {A S : Type*} (step : A → S → S) : List A → S → S
+  | [], s => s
+  | a :: as, s => readWord151 step as (step a s)
+
+def depthAgree151 {A S : Type*} (step : A → S → S) (accept : S → Bool) :
+    Nat → S → S → Prop
+  | 0, s, t => accept s = accept t
+  | n+1, s, t => accept s = accept t ∧
+      ∀ a, depthAgree151 step accept n (step a s) (step a t)
+
+theorem depthAgree151_iff {A S : Type*} (step : A → S → S)
+    (accept : S → Bool) (n : Nat) (s t : S) :
+    depthAgree151 step accept n s t ↔
+      ∀ xs : List A, xs.length ≤ n →
+        accept (readWord151 step xs s) = accept (readWord151 step xs t) := by
+  induction n generalizing s t with
+  | zero =>
+    constructor
+    · intro h xs len
+      cases xs with
+      | nil => exact h
+      | cons a xs => simp at len
+    · intro h
+      exact h [] (by simp)
+  | succ n ih =>
+    constructor
+    · intro h xs len
+      cases xs with
+      | nil => exact h.1
+      | cons a xs =>
+        have hlen : xs.length ≤ n := by simpa using len
+        exact (ih (step a s) (step a t)).1 (h.2 a) xs hlen
+    · intro h
+      refine ⟨h [] (by simp), ?_⟩
+      intro a
+      apply (ih (step a s) (step a t)).2
+      intro xs len
+      exact h (a :: xs) (by simpa using Nat.succ_le_succ len)
+
+theorem stableDepthAgree151 {A S : Type*} (step : A → S → S)
+    (accept : S → Bool) (n : Nat)
+    (stable : ∀ s t, depthAgree151 step accept n s t →
+      depthAgree151 step accept (n+1) s t)
+    (xs : List A) (s t : S) (h : depthAgree151 step accept n s t) :
+    accept (readWord151 step xs s) = accept (readWord151 step xs t) := by
+  induction xs generalizing s t with
+  | nil => exact (depthAgree151_iff step accept n s t).1 h [] (by simp)
+  | cons a xs ih => exact ih (step a s) (step a t) ((stable s t h).2 a)
+
+end PNPBooleanSeparator

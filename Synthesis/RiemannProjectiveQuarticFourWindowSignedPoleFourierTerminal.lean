@@ -4314,4 +4314,179 @@ theorem QuarticFourSignedPolePair.actualFifthJetTest_outer
 #print axioms QuarticFourSignedPolePair.actualFifthInteriorAt_eq_jetPair
 #print axioms QuarticFourSignedPolePair.actualFifthJetTest_outer
 
+
+
+-- The actual upper jet is a radial polynomial. Keep the signed
+-- discrepancy in Abel form instead of applying total zero mass.
+def compactCosineCapJetRadialD (P : ℝ→ℝ) (Q s : ℝ) : ℝ :=
+  compactCosineD1 P Q-compactCosineD2 P Q*(Q-s)+
+  compactCosineD3 P Q*(Q-s)^2/2-compactCosineD4 P Q*(Q-s)^3/6
+
+theorem compactCosineCapJet_radial_deriv (P : ℝ→ℝ) (Q s : ℝ) :
+    HasDerivAt (compactCosineCapJet P Q) (compactCosineCapJetRadialD P Q s) s := by
+  let d := (hasDerivAt_const s Q).sub (hasDerivAt_id s)
+  have h1 := d.const_mul (compactCosineD1 P Q)
+  have h2 := ((d.pow 2).const_mul (compactCosineD2 P Q)).div_const 2
+  have h3 := ((d.pow 3).const_mul (compactCosineD3 P Q)).div_const 6
+  have h4 := ((d.pow 4).const_mul (compactCosineD4 P Q)).div_const 24
+  unfold compactCosineCapJet compactCosineCapJetRadialD
+  convert ((((hasDerivAt_const s (compactCosineTransform P Q)).sub h1).add h2).sub h3).add h4 using 1 <;> ring
+
+-- Direct two-wing specialization of the existing signed Abel theorem.
+-- The split at t retains the central atom in the left half-open window.
+theorem zetaWindowMinusMuPair_foldedAbel
+    {t r Q : ℝ} (hr : 0<r) (hQ : 0≤Q)
+    (f d : ℝ→ℝ) (hf : ∀ s,HasDerivAt f (d s) s) (hd : Continuous d) :
+    zetaWindowMinusMuPair (t-r*Q) (t+r*Q) (fun y=>f (|y-t|/r))=
+      f Q*zetaMuCumulativeDiscrepancy (t-r*Q) (t+r*Q)-
+      ∫ s in 0..Q,d s*zetaMuCumulativeDiscrepancy (t-r*s) (t+r*s) := by
+  let A := t-r*Q
+  let B := t+r*Q
+  let D := zetaMuCumulativeDiscrepancy
+  let L : ℝ→ℝ := fun y=>f ((t-y)/r)
+  let R : ℝ→ℝ := fun y=>f ((y-t)/r)
+  let dl : ℝ→ℝ := fun y=>d ((t-y)/r)*(-1/r)
+  let dr : ℝ→ℝ := fun y=>d ((y-t)/r)*(1/r)
+  have hAT : A≤t := by dsimp [A]; nlinarith [mul_nonneg hr.le hQ]
+  have hTB : t≤B := by dsimp [B]; nlinarith [mul_nonneg hr.le hQ]
+  have hfc : Continuous f := continuous_iff_continuousAt.2 fun s=>(hf s).continuousAt
+  have hc : Continuous (fun y:ℝ=>f (|y-t|/r)) := hfc.comp (by fun_prop)
+  have hL (y : ℝ) : HasDerivAt L (dl y) y := by
+    have h := ((hasDerivAt_const y t).sub (hasDerivAt_id y)).div_const r
+    simpa [L,dl] using (hf ((t-y)/r)).comp y h
+  have hR (y : ℝ) : HasDerivAt R (dr y) y := by
+    have h := ((hasDerivAt_id y).sub_const t).div_const r
+    simpa [R,dr] using (hf ((y-t)/r)).comp y h
+  have hdL : Continuous dl := by dsimp [dl]; fun_prop
+  have hdR : Continuous dr := by dsimp [dr]; fun_prop
+  have HL := zetaWindowMinusMuPair_eq_discrepancyAbel hAT
+    (fun y _=>hL y) (hdL.intervalIntegrable A t)
+  have HR := zetaWindowMinusMuPair_eq_discrepancyAbel hTB
+    (fun y _=>hR y) (hdR.intervalIntegrable t B)
+  have eL : L t=f 0 := by simp [L]
+  have eR : R B=f Q := by
+    dsimp [R,B]
+    rw [show (t+r*Q-t)/r=Q by field_simp [hr.ne'] <;> ring]
+  rw [eL] at HL
+  rw [eR] at HR
+  have hleft : (∫ y in A..t,dl y*D A y)=
+      -(∫ s in 0..Q,d s*D A (t-r*s)) := by
+    let g : ℝ→ℝ := fun y=>dl y*D A y
+    have H := intervalIntegral.smul_integral_comp_add_mul (f:=g) (a:=0) (b:=Q) (-r) t
+    simp only [smul_eq_mul,mul_zero,add_zero,neg_mul,← sub_eq_add_neg] at H
+    have he : (fun s=>g (t-r*s))=fun s=> (-1/r)*(d s*D A (t-r*s)) := by
+      funext s
+      dsimp [g,dl]
+      rw [show (t-(t-r*s))/r=s by field_simp [hr.ne'] <;> ring]
+      ring
+    rw [he,intervalIntegral.integral_const_mul,intervalIntegral.integral_symm t A] at H
+    change _=_
+    dsimp [g,A] at H ⊢
+    field_simp [hr.ne'] at H
+    linarith
+  have hright : (∫ y in t..B,dr y*D t y)=
+      ∫ s in 0..Q,d s*D t (t+r*s) := by
+    let g : ℝ→ℝ := fun y=>dr y*D t y
+    have H := intervalIntegral.smul_integral_comp_add_mul (f:=g) (a:=0) (b:=Q) r t
+    simp only [smul_eq_mul,mul_zero,add_zero] at H
+    have he : (fun s=>g (t+r*s))=fun s=> (1/r)*(d s*D t (t+r*s)) := by
+      funext s
+      dsimp [g,dr]
+      rw [show (t+r*s-t)/r=s by field_simp [hr.ne'] <;> ring]
+      ring
+    rw [he,intervalIntegral.integral_const_mul] at H
+    dsimp [g,B] at H ⊢
+    field_simp [hr.ne'] at H
+    linarith
+  have hprod {a b : ℝ} (hab : a≤b) {v : ℝ→ℝ}
+      (hv : IntervalIntegrable v volume a b) :
+      IntervalIntegrable (fun y=>v y*D a y) volume a b := by
+    dsimp [D]
+    unfold zetaMuCumulativeDiscrepancy
+    simpa only [mul_sub] using
+      (phi_mul_Ncount_intervalIntegrable hab hv).sub
+        (phi_mul_zetaMuPrimitive_intervalIntegrable hv)
+  have hAffine (c : ℝ) (hc : c≠0) {g : ℝ→ℝ}
+      (hg : IntervalIntegrable g volume t (t+c*Q)) :
+      IntervalIntegrable (fun s=>g (t+c*s)) volume 0 Q := by
+    have H := (hg.comp_add_left t).comp_mul_left (c:=c)
+    have he : (t+c*Q-t)/c=Q := by field_simp [hc] <;> ring
+    simpa only [sub_self,zero_div,he] using H
+  have hlInt : IntervalIntegrable (fun s=>d s*D A (t-r*s)) volume 0 Q := by
+    let g : ℝ→ℝ := fun y=>d ((t-y)/r)*D A y
+    have hg : IntervalIntegrable g volume A t :=
+      hprod hAT ((hd.comp (by fun_prop)).intervalIntegrable _ _)
+    have H := hAffine (-r) (neg_ne_zero.mpr hr.ne')
+      (by simpa only [neg_mul,← sub_eq_add_neg,A] using hg.symm)
+    apply H.congr_ae
+    filter_upwards with s
+    dsimp [g]
+    rw [neg_mul,← sub_eq_add_neg,show (t-(t-r*s))/r=s by field_simp [hr.ne'] <;> ring]
+  have hrInt : IntervalIntegrable (fun s=>d s*D t (t+r*s)) volume 0 Q := by
+    let g : ℝ→ℝ := fun y=>d ((y-t)/r)*D t y
+    have hg : IntervalIntegrable g volume t B :=
+      hprod hTB ((hd.comp (by fun_prop)).intervalIntegrable _ _)
+    have H := hAffine r hr.ne' hg
+    apply H.congr_ae
+    filter_upwards with s
+    dsimp [g]
+    rw [show (t+r*s-t)/r=s by field_simp [hr.ne'] <;> ring]
+  have hdI := hd.intervalIntegrable 0 Q
+  have hconst := hdI.mul_const (D A t)
+  have hFTC := intervalIntegral.integral_eq_sub_of_hasDerivAt
+    (fun s _=>hf s) hdI
+  have he : (∫ s in 0..Q,d s*D (t-r*s) (t+r*s))=
+      (f Q-f 0)*D A t-(∫ s in 0..Q,d s*D A (t-r*s))+
+      (∫ s in 0..Q,d s*D t (t+r*s)) := by
+    rw [← hFTC,← intervalIntegral.integral_mul_const,
+      ← intervalIntegral.integral_sub hconst hlInt,
+      ← intervalIntegral.integral_add (hconst.sub hlInt) hrInt]
+    apply intervalIntegral.integral_congr
+    intro s hs
+    have hs' := Set.uIcc_of_le hQ ▸ hs
+    have hA : A≤t-r*s := by dsimp [A]; nlinarith [mul_le_mul_of_nonneg_left hs'.2 hr.le]
+    have hT : t-r*s≤t := by nlinarith [mul_nonneg hr.le hs'.1]
+    have hB : t≤t+r*s := by nlinarith [mul_nonneg hr.le hs'.1]
+    have e1 := zetaMuCumulativeDiscrepancy_add hA hT
+    have e2 := zetaMuCumulativeDiscrepancy_add hT hB
+    dsimp [D]
+    rw [e2,e1]
+    ring
+  change zetaWindowMinusMuPair A B _=_
+  rw [zetaWindowMinusMuPair_split hAT hTB hc,
+    zetaWindowMinusMuPair_congr_Icc hAT
+      (psi:=L) (by intro y hy; dsimp [L]; rw [abs_of_nonpos (by linarith [hy.2])]; congr 2 <;> ring),
+    zetaWindowMinusMuPair_congr_Icc hTB
+      (psi:=R) (by intro y hy; dsimp [R]; rw [abs_of_nonneg (by linarith [hy.1])]),
+    HL,HR,hleft,hright,he,zetaMuCumulativeDiscrepancy_add hAT hTB]
+  ring
+
+theorem QuarticFourSignedPolePair.actualUpperJetPair_eq_signedAbel
+    {t Q : ℝ} (ht : 0<t) (W : QuarticFourSignedPolePair t) (hQ : 0≤Q) :
+    let P := quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t
+    let r := t/16
+    r^4*zetaWindowMinusMuPair (t-r*Q) (t+r*Q)
+      (fun y=>compactCosineCapJet P Q (|y-t|/r))=
+      compactCosineTransform P Q*W.quarticScaleSymmetricWindowDiscrepancy Q-
+        ∫ s in 0..Q,compactCosineCapJetRadialD P Q s*
+          W.quarticScaleSymmetricWindowDiscrepancy s := by
+  dsimp only
+  rw [zetaWindowMinusMuPair_foldedAbel (by positivity : 0<t/16) hQ _ _
+    (compactCosineCapJet_radial_deriv _ Q)
+    (by unfold compactCosineCapJetRadialD; fun_prop),compactCosineCapJet_self]
+  unfold QuarticFourSignedPolePair.quarticScaleSymmetricWindowDiscrepancy
+  have he : (fun s=>compactCosineCapJetRadialD
+      (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) Q s*
+      ((t/16)^4*zetaMuCumulativeDiscrepancy (t-(t/16)*s) (t+(t/16)*s)))=
+      fun s=>(t/16)^4*(compactCosineCapJetRadialD
+      (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) Q s*
+      zetaMuCumulativeDiscrepancy (t-(t/16)*s) (t+(t/16)*s)) := by
+    funext s; ring
+  rw [he,intervalIntegral.integral_const_mul]
+  ring
+
+#print axioms compactCosineCapJet_radial_deriv
+#print axioms zetaWindowMinusMuPair_foldedAbel
+#print axioms QuarticFourSignedPolePair.actualUpperJetPair_eq_signedAbel
+
 end Synthesis

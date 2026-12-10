@@ -173,7 +173,7 @@ theorem zetaWindowMinusMuPair_sub
   classical
   unfold zetaWindowMinusMuPair zetaWindowWeightedPair
   simp only [finsum_mem_eq_finite_toFinset_sum _ (zetaZeroConfig.finite_window A B),
-    mul_sub,Finset.sum_sub_distrib]
+    mul_sub,sub_mul,Finset.sum_sub_distrib]
   rw [intervalIntegral.integral_sub
     ((hp.mul Zeta23.gammaFacts.smooth.continuous).intervalIntegrable A B)
     ((hs.mul Zeta23.gammaFacts.smooth.continuous).intervalIntegrable A B)]
@@ -209,7 +209,7 @@ theorem zetaWindowMinusMuPair_add
   classical
   unfold zetaWindowMinusMuPair zetaWindowWeightedPair
   simp only [finsum_mem_eq_finite_toFinset_sum _ (zetaZeroConfig.finite_window A B),
-    mul_add,Finset.sum_add_distrib]
+    mul_add,add_mul,Finset.sum_add_distrib]
   rw [intervalIntegral.integral_add
     ((hp.mul Zeta23.gammaFacts.smooth.continuous).intervalIntegrable A B)
     ((hs.mul Zeta23.gammaFacts.smooth.continuous).intervalIntegrable A B)]

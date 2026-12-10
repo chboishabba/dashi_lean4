@@ -903,3 +903,8 @@ Agda #1548 [consolidated proof and visual](https://github.com/chboishabba/dashi_
 ### §156 — Live-interval fixed acquisition tape (2026-12-10)
 
 Agda #1548 checker c66e3e48 reuses §155's literal 4312-rule table with interval-coloured row lifetimes. All nine original CNF controls verified; 9,3 previously UNKNOWN90M now 2111250 steps, 204→25 row width. 297 admitted small controls, 158972 exhaustive assignments, 1188 tampered wire refusals. Lean owner Welds/PNPBooleanSeparatorExact.lean: slotDecode156, slotCopy156, slotDeadReuse156, inactiveCell156 and slotDeadReuseFuture156 (active fibre distinct from future support; unborn zero). Source-written, kernel unrun. No full wire induction or canonical Cook I/O clock; C1/C2/H1/H2/S1 open, D unchanged. Dense k64 not rerun. No CI/merge/default promotion.
+
+
+### §157 — Original suffix rigidity and literal occurrence publication (2026-12-10)
+
+Welds/PNPBooleanSeparatorExact.lean b3c478e: frontierSuffixDetermines157, commonSuffixCoverage157, inhabitedLanguageRigid157 derive coverage equality from a common original successful suffix. Distinct productive languages need not imply expensive witness acquisition: independent pair family has 2^k productive suffix languages but O(k) factored relation. Agda #1548 checker30b28c9b extends fixed table to actual occurrence publication at private acquisition boundary; 93 active/70 symbols/6510 rules; original signed CNF controls 3 witness/2 empty; exact publication clock and final-head ABI exercised. Prepared input/address construction not lowered, entire machine refinement and kernels unrun. C1/C2/H1/H2/S1 open, D unchanged; dense k64 unrun. No CI/merge/default promotion.

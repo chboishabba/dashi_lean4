@@ -1,5 +1,7 @@
 import Synthesis.RiemannSelectedPrimeSensitiveTwoScale
 import Mathlib.Analysis.SpecialFunctions.Complex.Log
+import Synthesis.RiemannCompactCosineFourierMassInversion
+import Synthesis.RiemannProjectiveQuarticFourWindowSignedPoleFourierMass
 
 /-!
 # RH P0: the original two-prime Weil source on a frozen-online aperture carrier
@@ -1592,5 +1594,174 @@ theorem frozenTrit_transform_product (ps : List (ℝ × ℝ)) (z : ℂ)
 #print axioms frozenTritApply_hasDerivAt
 #print axioms frozenTritApply_derivative_chain
 #print axioms frozenTrit_transform_product
+
+
+
+/-!
+## Same-source signed increment and support-separated Gamma cut
+
+The frozen record's response preservation makes its physical projective
+profile affine in the port. Fourier inversion at zero is already owned by
+RiemannCompactCosineFourierMassInversion. Keep the same-ordinate cluster,
+the original off-ordinate channel, and the prime/Gamma channels together.
+Neither absolute zero-count bounds nor independent prime phase selection
+can establish the strict terminal inequality.
+
+The mathematical digamma Fourier calculation and explicit fixed-order
+derivative constants are recorded in the DASHI RH roadmap. The actual
+digamma Fubini/compact-source IBP formal weld remains a separate obligation.
+-/
+
+def QuarticFourFrozenPrimeAperture.baseChannel
+    {t : ℝ} (A : QuarticFourFrozenPrimeAperture t)
+    (C : (ℝ → ℝ) → ℝ → ℝ → ℝ) : ℝ :=
+  A.W.poleTwo * C
+    (quarticFourPhysicalDetector A.W.R (1/2) A.W.muHalf t) t (t/16)
+    - A.W.poleHalf * C
+    (quarticFourPhysicalDetector A.W.R (2/3) A.W.muTwo t) t (t/16)
+
+def QuarticFourFrozenPrimeAperture.increment
+    {t : ℝ} (A : QuarticFourFrozenPrimeAperture t)
+    (C : (ℝ → ℝ) → ℝ → ℝ → ℝ) : ℝ :=
+  A.channel C - A.baseChannel C
+
+open Zeta23Bridge.LiteralWeilParityBalance
+open Zeta23Bridge.LiteralWeilTwoRadiusHeightDetector
+open Zeta23Bridge.LiteralWeilProjectiveResidualDecomposition
+
+theorem QuarticFourFrozenPrimeAperture.baseCluster_eq_original
+    {t : ℝ} (A : QuarticFourFrozenPrimeAperture t) :
+    A.baseChannel clusterHeightDefect=A.W.combinedCluster := by
+  unfold QuarticFourFrozenPrimeAperture.baseChannel
+    QuarticFourSignedPolePair.combinedCluster
+  ring
+
+theorem QuarticFourFrozenPrimeAperture.baseCluster_eq_offGamma
+    {t : ℝ} (ht : 200≤t) (A : QuarticFourFrozenPrimeAperture t) :
+    A.baseChannel clusterHeightDefect =
+      A.baseChannel offOrdProjectiveDefect+A.baseChannel gammaProjectiveDefect := by
+  rw [A.baseCluster_eq_original,A.W.combinedCluster_eq_offGamma ht]
+  unfold QuarticFourFrozenPrimeAperture.baseChannel
+  ring
+
+theorem QuarticFourFrozenPrimeAperture.signed_increment_exact
+    {t : ℝ} (ht : 200≤t) (A : QuarticFourFrozenPrimeAperture t) :
+    A.increment offOrdProjectiveDefect+
+      A.channel primeProjectiveDefect+
+      A.increment gammaProjectiveDefect =
+      A.increment clusterHeightDefect := by
+  have hnew := A.completedCluster_eq_off_prime_gamma (by linarith : 0<t)
+  have hbase := A.baseCluster_eq_offGamma ht
+  unfold QuarticFourFrozenPrimeAperture.increment
+  linarith
+
+-- The signed off-ordinate increment plus the prime response is NOT a
+-- fresh independent residual. This inequality uses only the exact
+-- original balance and separate quantitative Gamma/cluster inputs.
+theorem QuarticFourFrozenPrimeAperture.signed_off_plus_prime_le
+    {t Bc Bg : ℝ} (ht : 200≤t) (A : QuarticFourFrozenPrimeAperture t)
+    (hc : |A.increment clusterHeightDefect|≤Bc)
+    (hg : |A.increment gammaProjectiveDefect|≤Bg) :
+    |A.increment offOrdProjectiveDefect+A.channel primeProjectiveDefect|
+      ≤Bc+Bg := by
+  have he := A.signed_increment_exact ht
+  rw [show A.increment offOrdProjectiveDefect+A.channel primeProjectiveDefect=
+    A.increment clusterHeightDefect-A.increment gammaProjectiveDefect by linarith]
+  exact (abs_sub _ _).trans (add_le_add hc hg)
+
+-- If two response values are frozen, the actual projective profile
+-- increment is pointwise the port times the ORIGINAL two-radius bracket.
+theorem frozenPhysicalProfile_increment
+    {g G : ℝ → ℝ} {r : ℝ}
+    (h1 : evenResp G 0 r=evenResp g 0 r)
+    (h2 : evenResp G 0 (2*r)=evenResp g 0 (2*r)) (u : ℝ) :
+    genericProjectivePhysicalProfile G r u-genericProjectivePhysicalProfile g r u =
+      4*(G u-g u)*(evenResp g 0 r*Real.cos (2*r*u)-
+        evenResp g 0 (2*r)*Real.cos (r*u)) := by
+  unfold genericProjectivePhysicalProfile twoRadiusBracket
+  rw [h1,h2]
+  ring
+
+def QuarticFourFrozenPrimeAperture.physicalIncrement
+    {t : ℝ} (A : QuarticFourFrozenPrimeAperture t) (u : ℝ) : ℝ :=
+  A.W.poleTwo*(genericProjectivePhysicalProfile A.half (t/16) u-
+    genericProjectivePhysicalProfile
+      (quarticFourPhysicalDetector A.W.R (1/2) A.W.muHalf t) (t/16) u)-
+  A.W.poleHalf*(genericProjectivePhysicalProfile A.two (t/16) u-
+    genericProjectivePhysicalProfile
+      (quarticFourPhysicalDetector A.W.R (2/3) A.W.muTwo t) (t/16) u)
+
+theorem QuarticFourFrozenPrimeAperture.physicalIncrement_zero
+    {t : ℝ} (A : QuarticFourFrozenPrimeAperture t)
+    (hh : A.half 0=quarticFourPhysicalDetector A.W.R (1/2) A.W.muHalf t 0)
+    (ht : A.two 0=quarticFourPhysicalDetector A.W.R (2/3) A.W.muTwo t 0) :
+    A.physicalIncrement 0=0 := by
+  unfold QuarticFourFrozenPrimeAperture.physicalIncrement
+  rw [frozenPhysicalProfile_increment A.halfResp1 A.halfResp2,
+    frozenPhysicalProfile_increment A.twoResp1 A.twoResp2,hh,ht]
+  ring
+
+-- This is an actual Fourier theorem, not an asymptotic approximation.
+-- Smoothness and compactness are explicit inputs until the final
+-- base-port construction is kernel-accepted.
+theorem QuarticFourFrozenPrimeAperture.physicalIncrement_cosine_mass_zero
+    {t : ℝ} (A : QuarticFourFrozenPrimeAperture t)
+    (hh : A.half 0=quarticFourPhysicalDetector A.W.R (1/2) A.W.muHalf t 0)
+    (ht : A.two 0=quarticFourPhysicalDetector A.W.R (2/3) A.W.muTwo t 0)
+    (hs : ContDiff ℝ 2 A.physicalIncrement)
+    (hc : HasCompactSupport A.physicalIncrement)
+    (he : ∀ u,A.physicalIncrement (-u)=A.physicalIncrement u) :
+    (∫ q : ℝ, compactCosineTransform A.physicalIncrement q)=0 := by
+  rw [compactCosineTransform_integral_eq_two_pi_mul_zero hs hc he,
+    A.physicalIncrement_zero hh ht,mul_zero]
+
+-- The actual shifted cosine mass is independent of its ordinate center.
+theorem frozenCosine_center_mass_zero {h : ℝ → ℝ} (hs : ContDiff ℝ 2 h)
+    (hc : HasCompactSupport h) (he : ∀ u,h (-u)=h u)
+    (h0 : h 0=0) (y : ℝ) :
+    (∫ tau : ℝ,compactCosineTransform h (tau-y))=0 := by
+  have H := integral_add_right_eq_self (compactCosineTransform h) (-y)
+  rw [sub_eq_add_neg]
+  rw [H,compactCosineTransform_integral_eq_two_pi_mul_zero hs hc he,h0,mul_zero]
+
+-- Physical cosine shifts, before any absolute value or zero summation.
+theorem frozenCosine_sidebands (h : ℝ → ℝ) (hh : Integrable h)
+    (c omega : ℝ) :
+    compactCosineTransform (fun u => h u*Real.cos (c*u)) omega =
+      (compactCosineTransform h (omega+c)+
+        compactCosineTransform h (omega-c))/2 := by
+  have hi (v : ℝ) : Integrable (fun u => h u*Real.cos (v*u)) := by
+    apply hh.mono' (by fun_prop)
+    exact Filter.Eventually.of_forall fun u => by
+      rw [Real.norm_eq_abs,abs_mul]
+      exact (mul_le_mul_of_nonneg_left (Real.abs_cos_le_one _) (abs_nonneg _)).trans_eq (mul_one _)
+  unfold compactCosineTransform
+  have he : (fun u => h u*Real.cos (c*u)*Real.cos (omega*u))=
+      fun u => (h u*Real.cos ((omega+c)*u)+h u*Real.cos ((omega-c)*u))/2 := by
+    funext u
+    rw [add_mul,sub_mul,Real.cos_add,Real.cos_sub]
+    ring
+  rw [he,integral_div,integral_add (hi _) (hi _)]
+
+-- Exact rational checkpoints for the new Gamma derivative envelope and
+-- relative same-ordinate correction. The analytic bounds are in the
+-- roadmap; these closed arithmetic facts do not assert them as axioms.
+theorem frozenGamma_derivative_two_constant :
+    (51/512:ℚ)*64 + 2*4*8 + (4*256/(17/16))*2 = 271715/136 := by norm_num
+
+theorem frozenCluster_relative_cap_at_1215 :
+    (100:ℚ)*(2889728/15)/(64*1215^9)<1/10^18 := by norm_num
+
+#print axioms QuarticFourFrozenPrimeAperture.baseCluster_eq_original
+#print axioms QuarticFourFrozenPrimeAperture.baseCluster_eq_offGamma
+#print axioms QuarticFourFrozenPrimeAperture.signed_increment_exact
+#print axioms QuarticFourFrozenPrimeAperture.signed_off_plus_prime_le
+#print axioms frozenPhysicalProfile_increment
+#print axioms QuarticFourFrozenPrimeAperture.physicalIncrement_zero
+#print axioms QuarticFourFrozenPrimeAperture.physicalIncrement_cosine_mass_zero
+#print axioms frozenCosine_center_mass_zero
+#print axioms frozenCosine_sidebands
+#print axioms frozenGamma_derivative_two_constant
+#print axioms frozenCluster_relative_cap_at_1215
 
 end Synthesis

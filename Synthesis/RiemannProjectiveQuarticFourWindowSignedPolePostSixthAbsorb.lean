@@ -10640,4 +10640,21 @@ theorem QuarticFourSignedPolePair.canonicalLiteralLocalExact_le_bestBudget
   exact le_min (W.canonicalLiteralLocalExact_le_tightBudget ht)
     (W.canonicalLiteralLocalExact_le_signedEighthBudget ht hscalar)
 
+
+
+-- The preferred local compiler can now consume the actual scalar
+-- proof candidate directly, rather than asking the caller for it.
+theorem QuarticFourSignedPolePair.canonicalLiteralLocalExact_le_bestBudget_provedScalar
+    {t : ℝ} (ht : 200≤t) (W : QuarticFourSignedPolePair t) :
+    W.canonicalLiteralLocalExact≤W.canonicalBestLocalBudget :=
+  W.canonicalLiteralLocalExact_le_bestBudget ht quarticSignedPoleTenthTaylorBound_proof
+
+theorem QuarticFourSignedPolePair.canonicalTenthLocalSlack_nonneg
+    {t : ℝ} (ht : 200≤t) (W : QuarticFourSignedPolePair t) :
+    0≤W.canonicalBestLocalBudget-W.canonicalLiteralLocalExact :=
+  sub_nonneg.mpr (W.canonicalLiteralLocalExact_le_bestBudget_provedScalar ht)
+
+#print axioms QuarticFourSignedPolePair.canonicalLiteralLocalExact_le_bestBudget_provedScalar
+#print axioms QuarticFourSignedPolePair.canonicalTenthLocalSlack_nonneg
+
 end Synthesis

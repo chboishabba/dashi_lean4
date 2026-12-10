@@ -186,8 +186,7 @@ theorem zetaWindowMinusMuPair_smul
   classical
   unfold zetaWindowMinusMuPair zetaWindowWeightedPair
   simp only [finsum_mem_eq_finite_toFinset_sum _ (zetaZeroConfig.finite_window A B)]
-  simp_rw [show ∀ m x : ℝ,m*(c*x)=c*(m*x) by intros; ring,
-    ← mul_assoc]
+  simp_rw [show ∀ m x : ℝ,m*(c*x)=c*(m*x) by intros; ring]
   rw [← Finset.mul_sum]
   have he : (fun x=>c*phi x*Zeta23.mu x)=fun x=>c*(phi x*Zeta23.mu x) := by
     funext x; ring
@@ -200,5 +199,39 @@ theorem zetaWindowMinusMuPair_smul
 #print axioms zetaWindowMinusMuPair_const
 #print axioms zetaWindowMinusMuPair_sub
 #print axioms zetaWindowMinusMuPair_smul
+
+
+
+theorem zetaWindowMinusMuPair_add
+    (A B : ℝ) {phi psi : ℝ→ℝ} (hp : Continuous phi) (hs : Continuous psi) :
+    zetaWindowMinusMuPair A B (fun x=>phi x+psi x)=
+      zetaWindowMinusMuPair A B phi+zetaWindowMinusMuPair A B psi := by
+  classical
+  unfold zetaWindowMinusMuPair zetaWindowWeightedPair
+  simp only [finsum_mem_eq_finite_toFinset_sum _ (zetaZeroConfig.finite_window A B),
+    mul_add,Finset.sum_add_distrib]
+  rw [intervalIntegral.integral_add
+    ((hp.mul Zeta23.gammaFacts.smooth.continuous).intervalIntegrable A B)
+    ((hs.mul Zeta23.gammaFacts.smooth.continuous).intervalIntegrable A B)]
+  ring
+
+-- Common-window evaluation: the original half-open atom on a former
+-- endpoint is harmless ONLY when the test vanishes there.
+theorem zetaWindowMinusMuPair_zero_extend
+    {A L R B : ℝ} (hAL : A≤L) (hLR : L≤R) (hRB : R≤B)
+    {phi : ℝ→ℝ} (hp : Continuous phi)
+    (hl : ∀ x∈Set.Icc A L,phi x=0)
+    (hr : ∀ x∈Set.Icc R B,phi x=0) :
+    zetaWindowMinusMuPair A B phi=zetaWindowMinusMuPair L R phi := by
+  rw [zetaWindowMinusMuPair_split hAL (hLR.trans hRB) hp,
+    zetaWindowMinusMuPair_split hLR hRB hp,
+    zetaWindowMinusMuPair_congr_Icc hAL hl,
+    zetaWindowMinusMuPair_congr_Icc hRB hr,
+    zetaWindowMinusMuPair_const hAL 0,
+    zetaWindowMinusMuPair_const hRB 0]
+  ring
+
+#print axioms zetaWindowMinusMuPair_add
+#print axioms zetaWindowMinusMuPair_zero_extend
 
 end Synthesis

@@ -91,4 +91,114 @@ theorem zetaWindowMinusMuPair_eq_discrepancyAbel
   rw [← intervalIntegral.integral_sub hNint hMint]
   ring
 
+
+
+-- Exact partition and test linearity on the original half-open atom
+-- window. These support piecewise polynomial caps without any new
+-- measure or a general Fubini assumption.
+theorem zetaWindowWeightedPair_split
+    {A B C : ℝ} (hAB : A≤B) (hBC : B≤C) (phi : ℝ→ℝ) :
+    zetaWindowWeightedPair A C phi =
+      zetaWindowWeightedPair A B phi+zetaWindowWeightedPair B C phi := by
+  classical
+  let F := (zetaZeroConfig.finite_window A B).toFinset
+  let G := (zetaZeroConfig.finite_window B C).toFinset
+  let H := (zetaZeroConfig.finite_window A C).toFinset
+  have he : H=F∪G := by
+    ext rho
+    simp only [F,G,H,Finset.mem_union,Set.Finite.mem_toFinset]
+    constructor
+    · intro h
+      by_cases hb : rho.im≤B
+      · exact Or.inl ⟨h.1,h.2.1,hb⟩
+      · exact Or.inr ⟨h.1,lt_of_not_ge hb,h.2.2⟩
+    · rintro (h|h)
+      · exact ⟨h.1,h.2.1,h.2.2.trans hBC⟩
+      · exact ⟨h.1,hAB.trans_lt h.2.1,h.2.2⟩
+  have hd : Disjoint F G := by
+    apply Finset.disjoint_left.mpr
+    intro rho hf hg
+    have hf' : rho∈zetaZeroConfig.window A B := by simpa [F] using hf
+    have hg' : rho∈zetaZeroConfig.window B C := by simpa [G] using hg
+    exact (not_lt_of_ge hf'.2.2) hg'.2.1
+  unfold zetaWindowWeightedPair
+  rw [finsum_mem_eq_finite_toFinset_sum _ (zetaZeroConfig.finite_window A C),
+      finsum_mem_eq_finite_toFinset_sum _ (zetaZeroConfig.finite_window A B),
+      finsum_mem_eq_finite_toFinset_sum _ (zetaZeroConfig.finite_window B C)]
+  change (∑ rho∈H, (zetaZeroConfig.mult rho:ℝ)*phi rho.im)=_
+  rw [he,Finset.sum_union hd]
+
+theorem zetaWindowMinusMuPair_split
+    {A B C : ℝ} (hAB : A≤B) (hBC : B≤C)
+    {phi : ℝ→ℝ} (hp : Continuous phi) :
+    zetaWindowMinusMuPair A C phi=
+      zetaWindowMinusMuPair A B phi+zetaWindowMinusMuPair B C phi := by
+  unfold zetaWindowMinusMuPair
+  rw [zetaWindowWeightedPair_split hAB hBC,
+    intervalIntegral.integral_add_adjacent_intervals
+      ((hp.mul Zeta23.gammaFacts.smooth.continuous).intervalIntegrable A B)
+      ((hp.mul Zeta23.gammaFacts.smooth.continuous).intervalIntegrable B C)]
+  ring
+
+theorem zetaWindowMinusMuPair_congr_Icc
+    {A B : ℝ} (hAB : A≤B) {phi psi : ℝ→ℝ}
+    (he : ∀ x∈Set.Icc A B,phi x=psi x) :
+    zetaWindowMinusMuPair A B phi=zetaWindowMinusMuPair A B psi := by
+  classical
+  unfold zetaWindowMinusMuPair zetaWindowWeightedPair
+  rw [finsum_mem_eq_finite_toFinset_sum _ (zetaZeroConfig.finite_window A B),
+      finsum_mem_eq_finite_toFinset_sum _ (zetaZeroConfig.finite_window A B)]
+  congr 1
+  · apply Finset.sum_congr rfl
+    intro rho hr
+    have h : rho∈zetaZeroConfig.window A B := by simpa using hr
+    rw [he rho.im ⟨h.2.1.le,h.2.2⟩]
+  · apply intervalIntegral.integral_congr
+    intro x hx
+    rw [he x (Set.uIcc_of_le hAB ▸ hx)]
+
+theorem zetaWindowMinusMuPair_const
+    {A B : ℝ} (hAB : A≤B) (c : ℝ) :
+    zetaWindowMinusMuPair A B (fun _=>c)=
+      c*zetaMuCumulativeDiscrepancy A B := by
+  rw [zetaWindowMinusMuPair_eq_discrepancyAbel hAB
+    (phi':=fun _=>0) (fun x _=>hasDerivAt_const x c)
+    (by simp)]
+  simp
+
+theorem zetaWindowMinusMuPair_sub
+    (A B : ℝ) {phi psi : ℝ→ℝ} (hp : Continuous phi) (hs : Continuous psi) :
+    zetaWindowMinusMuPair A B (fun x=>phi x-psi x)=
+      zetaWindowMinusMuPair A B phi-zetaWindowMinusMuPair A B psi := by
+  classical
+  unfold zetaWindowMinusMuPair zetaWindowWeightedPair
+  simp only [finsum_mem_eq_finite_toFinset_sum _ (zetaZeroConfig.finite_window A B),
+    mul_sub,Finset.sum_sub_distrib]
+  rw [intervalIntegral.integral_sub
+    ((hp.mul Zeta23.gammaFacts.smooth.continuous).intervalIntegrable A B)
+    ((hs.mul Zeta23.gammaFacts.smooth.continuous).intervalIntegrable A B)]
+  ring
+
+theorem zetaWindowMinusMuPair_smul
+    (A B c : ℝ) {phi : ℝ→ℝ} (hp : Continuous phi) :
+    zetaWindowMinusMuPair A B (fun x=>c*phi x)=
+      c*zetaWindowMinusMuPair A B phi := by
+  classical
+  unfold zetaWindowMinusMuPair zetaWindowWeightedPair
+  simp only [finsum_mem_eq_finite_toFinset_sum _ (zetaZeroConfig.finite_window A B)]
+  simp_rw [show ∀ m x : ℝ,m*(c*x)=c*(m*x) by intros; ring,
+    ← mul_assoc]
+  rw [← Finset.mul_sum]
+  have he : (fun x=>c*phi x*Zeta23.mu x)=fun x=>c*(phi x*Zeta23.mu x) := by
+    funext x; ring
+  rw [he,intervalIntegral.integral_const_mul]
+  ring
+
+#print axioms zetaWindowWeightedPair_split
+#print axioms zetaWindowMinusMuPair_split
+#print axioms zetaWindowMinusMuPair_congr_Icc
+#print axioms zetaWindowMinusMuPair_const
+#print axioms zetaWindowMinusMuPair_sub
+#print axioms zetaWindowMinusMuPair_smul
+
 end Synthesis

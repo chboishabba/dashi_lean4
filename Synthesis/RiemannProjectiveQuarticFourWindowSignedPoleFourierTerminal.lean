@@ -3859,4 +3859,147 @@ theorem pairedFourBox_signedDensity_shell_bound
 #print axioms pairedFourBoxCDF_half_first_moment
 #print axioms pairedFourBox_signedDensity_shell_bound
 
+
+
+/-! Signed shell-wave correction. The full-shell error has opposite sign
+to the density-coordinate d_h of the preceding section. Cutoff-crossing
+shells use the clipped wave, not a full interior Taylor expansion. -/
+
+def pairedShellWaveError (h s : ℝ) (C1 : ℝ→ℝ) : ℝ :=
+  ∫ x in (0:ℝ)..(2*h),
+    pairedFourBoxCDF h (-x)*(C1 (s-x)-C1 (s+x))
+
+theorem pairedShellWaveError_abs_le
+    {h M s : ℝ} (hh : 0<h) (hM : 0≤M)
+    (C1 : ℝ→ℝ) (hc : Continuous C1)
+    (hLip : ∀ x∈Set.Icc 0 (2*h),|C1 (s+x)-C1 (s-x)|≤2*M*x) :
+    |pairedShellWaveError h s C1|≤M*h^2/6 := by
+  have H := pairedFourBox_signedDensity_shell_bound hh hM
+    (fun x=>C1 (s+x)) (hc.comp (continuous_const.add continuous_id))
+    (by intro x hx; simpa only [sub_eq_add_neg] using hLip x hx)
+  unfold pairedShellWaveError
+  have he : (fun x=>pairedFourBoxCDF h (-x)*(C1 (s-x)-C1 (s+x)))=
+      fun x=> -(pairedFourBoxCDF h (-x)*(C1 (s+x)-C1 (s-x))) := by
+    funext x; ring
+  rw [he,intervalIntegral.integral_neg,abs_neg]
+  simpa only [sub_eq_add_neg] using H
+
+-- Exact cubic tail moment; the antiderivative is the polynomial
+-- obtained from x^3(a-x)^4 by the substitution v=a-x.
+private theorem pairedBoxThirdMoment_antideriv (a x : ℝ) :
+    HasDerivAt
+      (fun v : ℝ=> -(a^3*(a-v)^5/5-3*a^2*(a-v)^6/6+
+        3*a*(a-v)^7/7-(a-v)^8/8))
+      (x^3*(a-x)^4) x := by
+  have H := (((((hasDerivAt_const x a).sub (hasDerivAt_id x)).pow 5).const_mul (a^3)).div_const 5).sub
+    (((((hasDerivAt_const x a).sub (hasDerivAt_id x)).pow 6).const_mul (3*a^2)).div_const 6)
+  have H' := (H.add
+    (((((hasDerivAt_const x a).sub (hasDerivAt_id x)).pow 7).const_mul (3*a)).div_const 7)).sub
+    ((((hasDerivAt_const x a).sub (hasDerivAt_id x)).pow 8).div_const 8)
+  convert H'.neg using 1 <;> ring
+
+theorem pairedFourBoxCDF_half_third_moment {h : ℝ} (hh : 0<h) :
+    (∫ x in (0:ℝ)..(2*h),x^3*pairedFourBoxCDF h (-x))=3*h^4/80 := by
+  let f : ℝ→ℝ := fun x=>x^3*pairedFourBoxCDF h (-x)
+  have hf : Continuous f := by dsimp [f,pairedFourBoxCDF]; fun_prop
+  have h1 : (∫ x in (0:ℝ)..h,f x)=
+      (∫ x in (0:ℝ)..h,x^3*((2*h-x)^4-4*(h-x)^4))/(24*h^4) := by
+    rw [← intervalIntegral.integral_div]
+    apply intervalIntegral.integral_congr
+    intro x hx
+    have hx' := Set.uIcc_of_le hh.le ▸ hx
+    dsimp [f]
+    rw [pairedFourBoxCDF_neg_inner hh hx'.1 hx'.2]
+    ring
+  have h2 : (∫ x in h..(2*h),f x)=
+      (∫ x in h..(2*h),x^3*(2*h-x)^4)/(24*h^4) := by
+    rw [← intervalIntegral.integral_div]
+    apply intervalIntegral.integral_congr
+    intro x hx
+    have hx' := Set.uIcc_of_le (show h≤2*h by linarith) ▸ hx
+    dsimp [f]
+    rw [pairedFourBoxCDF_neg_outer hh hx'.1 hx'.2]
+    ring
+  let A (a v : ℝ) := -(a^3*(a-v)^5/5-3*a^2*(a-v)^6/6+
+        3*a*(a-v)^7/7-(a-v)^8/8)
+  have hp (a L R : ℝ) :
+      (∫ x in L..R,x^3*(a-x)^4)=A a R-A a L :=
+    intervalIntegral.integral_eq_sub_of_hasDerivAt
+      (fun x _=>pairedBoxThirdMoment_antideriv a x)
+      ((by fun_prop : Continuous (fun x : ℝ=>x^3*(a-x)^4)).intervalIntegrable L R)
+  change (∫ x in 0..(2*h),f x)=_
+  rw [← intervalIntegral.integral_add_adjacent_intervals
+    (hf.intervalIntegrable 0 h) (hf.intervalIntegrable h (2*h)),h1,h2]
+  have he : (fun x : ℝ=>x^3*((2*h-x)^4-4*(h-x)^4))=
+      fun x=>x^3*(2*h-x)^4-4*(x^3*(h-x)^4) := by funext x; ring
+  rw [he,intervalIntegral.integral_sub
+      ((by fun_prop : Continuous (fun x : ℝ=>x^3*(2*h-x)^4)).intervalIntegrable 0 h)
+      ((by fun_prop : Continuous (fun x : ℝ=>4*(x^3*(h-x)^4))).intervalIntegrable 0 h),
+      intervalIntegral.integral_const_mul,hp,hp,hp]
+  dsimp [A]
+  field_simp [hh.ne'] <;> ring
+
+-- This is a scalar consumer of the actual centered cubic Taylor
+-- estimate on C'; it does not assume or establish a zeta-source sign.
+theorem pairedShellWaveError_fourth_bound
+    {h M s d : ℝ} (hh : 0<h) (hM : 0≤M)
+    (C1 : ℝ→ℝ) (hc : Continuous C1)
+    (hTaylor : ∀ x∈Set.Icc 0 (2*h),
+      |C1 (s-x)-C1 (s+x)+2*x*d|≤M*x^3/3) :
+    |pairedShellWaveError h s C1+h^2*d/6|≤M*h^4/80 := by
+  let f : ℝ→ℝ := fun x=>pairedFourBoxCDF h (-x)
+  have hf : Continuous f := by dsimp [f,pairedFourBoxCDF]; fun_prop
+  let v : ℝ→ℝ := fun x=>C1 (s-x)-C1 (s+x)
+  have hv : Continuous v := by dsimp [v]; fun_prop
+  have hx : Continuous (fun x : ℝ=>2*d*(x*f x)) := continuous_const.mul (continuous_id.mul hf)
+  have he : (∫ x in (0:ℝ)..(2*h),f x*(v x+2*x*d))=
+      pairedShellWaveError h s C1+h^2*d/6 := by
+    have H : (fun x=>f x*(v x+2*x*d))=fun x=>f x*v x+2*d*(x*f x) := by
+      funext x; ring
+    rw [H,intervalIntegral.integral_add ((hf.mul hv).intervalIntegrable _ _)
+      (hx.intervalIntegrable _ _),intervalIntegral.integral_const_mul]
+    unfold pairedShellWaveError
+    dsimp [f,v]
+    rw [pairedFourBoxCDF_half_first_moment hh]
+    ring
+  rw [← he]
+  have hi : IntervalIntegrable (fun x=>f x*(v x+2*x*d)) volume 0 (2*h) :=
+    (by fun_prop : Continuous (fun x=>f x*(v x+2*x*d))).intervalIntegrable _ _
+  have hm : IntervalIntegrable (fun x=>M/3*(x^3*f x)) volume 0 (2*h) :=
+    (by fun_prop : Continuous (fun x=>M/3*(x^3*f x))).intervalIntegrable _ _
+  calc
+    _≤∫ x in 0..(2*h),|f x*(v x+2*x*d)| :=
+      intervalIntegral.abs_integral_le_integral_abs (by positivity)
+    _≤∫ x in 0..(2*h),M/3*(x^3*f x) := by
+      apply intervalIntegral.integral_mono_on (by positivity) hi.abs hm
+      intro x hx'
+      have hx'' := Set.uIcc_of_le (show 0≤2*h by positivity) ▸ hx'
+      have hpos : 0≤f x := pairedFourBoxCDF_neg_nonneg hh hx''.1 hx''.2
+      rw [abs_mul,abs_of_nonneg hpos]
+      have H := mul_le_mul_of_nonneg_left (hTaylor x hx'') hpos
+      dsimp [v] at *
+      nlinarith only [H]
+    _=_ := by
+      rw [intervalIntegral.integral_const_mul]
+      dsimp [f]
+      rw [pairedFourBoxCDF_half_third_moment hh]
+      ring
+
+theorem pairedShellWaveError_two_width
+    {h M d e1 e2 : ℝ}
+    (H1 : |e1+h^2*d/6|≤M*h^4/80)
+    (H2 : |e2+(h/2)^2*d/6|≤M*(h/2)^4/80) :
+    |(4*e2-e1)/3|≤M*h^4/192 := by
+  have he : 4*e2-e1=4*(e2+(h/2)^2*d/6)-(e1+h^2*d/6) := by ring
+  rw [abs_div,abs_of_pos (by norm_num : (0:ℝ)<3),he]
+  apply (div_le_iff₀ (by norm_num : (0:ℝ)<3)).2
+  have H := abs_sub (4*(e2+(h/2)^2*d/6)) (e1+h^2*d/6)
+  rw [abs_mul,abs_of_pos (by norm_num : (0:ℝ)<4)] at H
+  linarith
+
+#print axioms pairedShellWaveError_abs_le
+#print axioms pairedFourBoxCDF_half_third_moment
+#print axioms pairedShellWaveError_fourth_bound
+#print axioms pairedShellWaveError_two_width
+
 end Synthesis

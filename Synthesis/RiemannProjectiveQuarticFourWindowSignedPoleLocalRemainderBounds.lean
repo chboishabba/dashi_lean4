@@ -3627,7 +3627,12 @@ theorem horizontalAperture_atom_error {a d u : ℝ} (hu : |a*u| ≤ 1) :
           (by simpa using hh))
         (mul_le_mul_of_nonneg_left hc (by positivity))
     _ = _ := by
-      rw [show |a*u|^4=(a*u)^4 by rw [show (4:ℕ)=2*2 by norm_num,pow_mul,sq_abs,pow_mul],sq_abs]
+      have h4 : |a*u|^4=(a*u)^4 := by
+        calc
+          _ = (|a*u|^2)^2 := by ring
+          _ = ((a*u)^2)^2 := by rw [sq_abs]
+          _ = _ := by ring
+      rw [h4,sq_abs]
       ring
 
 noncomputable def centeredHorizontalApertureAt (t : ℝ) (n : ℕ) (u : ℝ) : ℝ := by
@@ -3740,8 +3745,7 @@ private theorem horizontalLaplaceCos {v : ℝ} (hv : 0<v) (d : ℝ) :
   simp only [he,mul_zero,Complex.exp_zero] at h
   rw [h]
   rw [show (-1:ℂ)/z= -z⁻¹ by ring,Complex.neg_re,Complex.inv_re,Complex.normSq_apply]
-  simp [z]
-  ring
+  simp [z] <;> ring
 
 theorem horizontalAperture_atom_laplace {w a : ℝ} (ha : |a|<w) (d : ℝ) :
     IntegrableOn (fun u : ℝ => Real.exp (-w*u)*
@@ -3807,7 +3811,7 @@ theorem centeredHorizontalApertureAt_laplace (t : ℝ) (n : ℕ) (w : ℝ)
   rw [integral_const_mul]
   have h := (horizontalAperture_atom_laplace (hw rho hr) ((rho:ℂ).im-t)).2
   have h' := congrArg (fun x : ℝ => ((zetaZeroConfig).mult (rho:ℂ):ℝ)*x) h
-  linarith only [h']
+  nlinarith only [h']
 
 #print axioms horizontalAperture_atom_laplace
 #print axioms centeredHorizontalApertureAt_laplace

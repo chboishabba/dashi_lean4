@@ -3380,4 +3380,158 @@ def QuarticFourSignedPolePair.actualFourBoxPair
 #print axioms pairedFourBoxCDF_one
 #print axioms pairedFourBoxCDF_reflection
 
+
+
+/-! The existing finite atomic Abel identity pays the physical cap by
+three adjacent intervals, without a new Fubini or Stieltjes receiver.
+The cap is polynomial on the wings and constant on the middle. -/
+
+theorem quarticSymmetricCapWeight_continuous (t s0 S : ℝ) :
+    Continuous (quarticSymmetricCapWeight t s0 S) := by
+  unfold quarticSymmetricCapWeight
+  fun_prop
+
+theorem quarticSymmetricCapPair_eq_integral
+    {t s0 S : ℝ} (h0 : 0≤s0) (hS : s0≤S) :
+    zetaWindowMinusMuPair (t-S) (t+S) (quarticSymmetricCapWeight t s0 S)=
+      ∫ s in s0..S,(S-s)^3/6*zetaMuCumulativeDiscrepancy (t-s) (t+s) := by
+  let A := t-S
+  let L := t-s0
+  let R := t+s0
+  let B := t+S
+  let D := zetaMuCumulativeDiscrepancy
+  let w : ℝ→ℝ := fun s=>(S-s)^3/6
+  let c : ℝ := (S-s0)^4/24
+  let pL : ℝ→ℝ := fun x=>(S-t+x)^4/24
+  let pR : ℝ→ℝ := fun x=>(S+t-x)^4/24
+  have hAL : A≤L := by dsimp [A,L]; linarith
+  have hLR : L≤R := by dsimp [L,R]; linarith
+  have hRB : R≤B := by dsimp [R,B]; linarith
+  have hp := quarticSymmetricCapWeight_continuous t s0 S
+  have hcL : ∀ x∈Set.Icc A L,quarticSymmetricCapWeight t s0 S x=pL x := by
+    intro x hx
+    have hx' : x≤t := by dsimp [L] at hx; linarith [hx.2]
+    rw [quarticSymmetricCapWeight_eq_annulus
+      (by rw [abs_of_nonpos (by linarith : x-t≤0)]; dsimp [L] at hx; linarith [hx.2])
+      (by rw [abs_of_nonpos (by linarith : x-t≤0)]; dsimp [A] at hx; linarith [hx.1]),
+      abs_of_nonpos (by linarith : x-t≤0)]
+    dsimp [pL]; ring
+  have hcR : ∀ x∈Set.Icc R B,quarticSymmetricCapWeight t s0 S x=pR x := by
+    intro x hx
+    have hx' : t≤x := by dsimp [R] at hx; linarith [hx.1]
+    rw [quarticSymmetricCapWeight_eq_annulus
+      (by rw [abs_of_nonneg (by linarith : 0≤x-t)]; dsimp [R] at hx; linarith [hx.1])
+      (by rw [abs_of_nonneg (by linarith : 0≤x-t)]; dsimp [B] at hx; linarith [hx.2]),
+      abs_of_nonneg (by linarith : 0≤x-t)]
+    dsimp [pR]; ring
+  have hcM : ∀ x∈Set.Icc L R,quarticSymmetricCapWeight t s0 S x=c := by
+    intro x hx
+    apply quarticSymmetricCapWeight_eq_inner h0 hS
+    rw [abs_le]
+    exact ⟨by dsimp [L] at hx; linarith [hx.1],by dsimp [R] at hx; linarith [hx.2]⟩
+  have hderL (x : ℝ) : HasDerivAt pL (w (t-x)) x := by
+    dsimp [pL,w]
+    convert ((((hasDerivAt_const x (S-t)).add (hasDerivAt_id x)).pow 4).div_const 24) using 1 <;> ring
+  have hderR (x : ℝ) : HasDerivAt pR (-w (x-t)) x := by
+    dsimp [pR,w]
+    convert ((((hasDerivAt_const x (S+t)).sub (hasDerivAt_id x)).pow 4).div_const 24) using 1 <;> ring
+  have hwL : IntervalIntegrable (fun x=>w (t-x)) volume A L :=
+    (by dsimp [w]; fun_prop : Continuous (fun x=>w (t-x))).intervalIntegrable _ _
+  have hwR : IntervalIntegrable (fun x=>w (x-t)) volume R B :=
+    (by dsimp [w]; fun_prop : Continuous (fun x=>w (x-t))).intervalIntegrable _ _
+  have hw : IntervalIntegrable w volume s0 S :=
+    (by dsimp [w]; fun_prop : Continuous w).intervalIntegrable _ _
+  have hcInt : (∫ s in s0..S,w s)=c := by
+    have H := intervalIntegral.integral_eq_sub_of_hasDerivAt
+      (fun x _=>show HasDerivAt (fun v : ℝ=>-(S-v)^4/24) (w x) x by
+        dsimp [w]
+        convert ((((hasDerivAt_const x S).sub (hasDerivAt_id x)).pow 4).neg.div_const 24) using 1 <;> ring) hw
+    rw [H]; dsimp [c]; ring
+  have hl := zetaWindowMinusMuPair_eq_discrepancyAbel hAL (fun x _=>hderL x) hwL
+  have hr := zetaWindowMinusMuPair_eq_discrepancyAbel hRB (fun x _=>hderR x) hwR.neg
+  have hLc : pL L=c := by dsimp [pL,L,c]; ring
+  have hRb : pR B=0 := by dsimp [pR,B]; ring
+  rw [hLc] at hl
+  rw [hRb,zero_mul,zero_sub] at hr
+  have hlSub :
+      (∫ x in A..L,w (t-x)*D A x)=
+      ∫ s in s0..S,w s*D A (t-s) := by
+    symm
+    simpa only [A,L,sub_sub_cancel] using
+      (intervalIntegral.integral_comp_sub_mul
+        (f:=fun x=>w (t-x)*D A x) (a:=s0) (b:=S)
+        (c:=(1:ℝ)) (by norm_num) t)
+  have hrSub :
+      (∫ x in R..B,(-w (x-t))*D R x)=
+        -(∫ s in s0..S,w s*D R (t+s)) := by
+    have H := intervalIntegral.integral_comp_add_left
+      (f:=fun x=>(-w (x-t))*D R x) (a:=s0) (b:=S) t
+    rw [← H]
+    simp only [R,B,add_sub_cancel_left,neg_mul,intervalIntegral.integral_neg]
+  -- All integration obligations are literal finite Ncount and continuous mu
+  -- on the same intervals, using the existing atomic integrability owner.
+  have hprod {a b : ℝ} (hab : a≤b) {v : ℝ→ℝ}
+      (hv : IntervalIntegrable v volume a b) :
+      IntervalIntegrable (fun x=>v x*D a x) volume a b := by
+    dsimp [D]
+    unfold zetaMuCumulativeDiscrepancy
+    simpa only [mul_sub] using
+      (phi_mul_Ncount_intervalIntegrable hab hv).sub
+        (phi_mul_zetaMuPrimitive_intervalIntegrable hv)
+  have hiL : IntervalIntegrable (fun s=>w s*D A (t-s)) volume s0 S := by
+    have H := (hprod hAL hwL).comp_sub_left t
+    simpa only [A,L,sub_sub_cancel] using H
+  have hiR : IntervalIntegrable (fun s=>w s*D R (t+s)) volume s0 S := by
+    have H := (hprod hRB hwR).comp_add_left t
+    simpa only [R,B,add_sub_cancel_left] using H
+  have hiC : IntervalIntegrable (fun s=>w s*D A R) volume s0 S := hw.mul_const _
+  have he : (∫ s in s0..S,w s*D (t-s) (t+s))=
+      c*D A R-(∫ s in s0..S,w s*D A (t-s))+
+        (∫ s in s0..S,w s*D R (t+s)) := by
+    rw [← hcInt,← intervalIntegral.integral_mul_const,
+      ← intervalIntegral.integral_sub hiC hiL,
+      ← intervalIntegral.integral_add (hiC.sub hiL) hiR]
+    apply intervalIntegral.integral_congr
+    intro s hs
+    have hs' : s∈Set.Icc s0 S := Set.uIcc_of_le hS ▸ hs
+    have h1 := zetaMuCumulativeDiscrepancy_add
+      (A:=A) (B:=t-s) (C:=R) (by dsimp [A]; linarith [hs'.2])
+      (by dsimp [R]; linarith [hs'.1])
+    have h2 := zetaMuCumulativeDiscrepancy_add
+      (A:=t-s) (B:=R) (C:=t+s) (by dsimp [R]; linarith [hs'.1])
+      (by dsimp [R]; linarith [hs'.1])
+    dsimp [D]
+    rw [h2]
+    rw [h1]
+    ring
+  change zetaWindowMinusMuPair A B (quarticSymmetricCapWeight t s0 S)=_
+  rw [zetaWindowMinusMuPair_split hAL (hLR.trans hRB) hp,
+    zetaWindowMinusMuPair_split hLR hRB hp,
+    zetaWindowMinusMuPair_congr_Icc hAL hcL,
+    zetaWindowMinusMuPair_congr_Icc hLR hcM,
+    zetaWindowMinusMuPair_congr_Icc hRB hcR,
+    zetaWindowMinusMuPair_const hLR c,hl,hr,hlSub,hrSub,neg_neg,he]
+  dsimp [D] at *
+  rw [zetaMuCumulativeDiscrepancy_add hAL hLR]
+  ring
+
+theorem QuarticFourSignedPolePair.physicalFourthCapPair_eq_primitive
+    {t Q : ℝ} (ht : 0<t) (W : QuarticFourSignedPolePair t)
+    (hQ : quarticSignedPoleCanonicalLocalRadius≤Q) :
+    W.physicalFourthCapPair ((t/16)*Q)=
+      W.outerSymmetricDiscrepancyFourthPrimitive Q := by
+  rw [W.outerSymmetricDiscrepancyFourthPrimitive_eq_physical ht]
+  unfold QuarticFourSignedPolePair.physicalFourthCapPair
+    QuarticFourSignedPolePair.outerSymmetricDiscrepancyFourthPhysicalPrimitive
+  have h0 : 0≤(t/16)*quarticSignedPoleCanonicalLocalRadius :=
+    mul_nonneg (by positivity) quarticSignedPoleCanonicalLocalRadius_pos.le
+  have hS := mul_le_mul_of_nonneg_left hQ (show 0≤t/16 by positivity)
+  change zetaWindowMinusMuPair _ _
+    (quarticSymmetricCapWeight t ((t/16)*quarticSignedPoleCanonicalLocalRadius) ((t/16)*Q))=_
+  exact quarticSymmetricCapPair_eq_integral h0 hS
+
+#print axioms quarticSymmetricCapWeight_continuous
+#print axioms quarticSymmetricCapPair_eq_integral
+#print axioms QuarticFourSignedPolePair.physicalFourthCapPair_eq_primitive
+
 end Synthesis

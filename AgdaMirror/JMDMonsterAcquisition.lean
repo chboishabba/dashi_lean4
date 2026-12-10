@@ -586,4 +586,74 @@ theorem priced_leaf_slack (D p rest full small marginal : Int)
   rw [mul_add] at h
   omega
 
+/-- Lowering the cutoff by one adds at most one reward per branch. -/
+theorem clippedRank_adjacent_le (lo hi r : Int) :
+    clippedRank lo hi r ≤ clippedRank (lo + 1) hi r + 1 := by
+  unfold clippedRank
+  by_cases h : min hi r ≤ lo
+  · rw [max_eq_left (by omega : min hi r - (lo + 1) + 1 ≤ 0)]
+    exact max_le (by omega) (by omega)
+  · rw [max_eq_right (by omega : 0 ≤ min hi r - lo + 1)]
+    rw [max_eq_right (by omega : 0 ≤ min hi r - (lo + 1) + 1)]
+    omega
+
+/-- A branch admitted at the lower cutoff gains exactly one, provided
+    the window is nonempty and includes that cutoff. -/
+theorem clippedRank_adjacent_eq (lo hi r : Int)
+    (h : lo ≤ min hi r) :
+    clippedRank lo hi r = clippedRank (lo + 1) hi r + 1 := by
+  unfold clippedRank
+  rw [max_eq_right (by omega : 0 ≤ min hi r - lo + 1)]
+  rw [max_eq_right (by omega : 0 ≤ min hi r - (lo + 1) + 1)]
+  omega
+
+def hierarchyBranches : RankHierarchy → Int
+  | .terminal _ => 0
+  | .branch _ a b => 1 + hierarchyBranches a + hierarchyBranches b
+
+theorem hierarchy_adjacent_savings_le (lo hi : Int) (t : RankHierarchy) :
+    clippedSavings lo hi t ≤
+      clippedSavings (lo + 1) hi t + hierarchyBranches t := by
+  induction t with
+  | terminal r => simp [clippedSavings, hierarchyBranches]
+  | branch r a b ha hb =>
+    have hr := clippedRank_adjacent_le lo hi r
+    simp only [clippedSavings, hierarchyBranches]
+    omega
+
+/-- The checked higher-cutoff bound can be reused without recomputing
+    the reward at the lower cutoff; the branch count is explicitly paid. -/
+theorem donor_reward_bound (D lower higher branches price : Int)
+    (hD : 0 ≤ D) (hstep : lower ≤ higher + branches)
+    (hprior : D * higher ≤ price) :
+    D * lower ≤ price + D * branches := by
+  have h := mul_le_mul_of_nonneg_left hstep hD
+  rw [mul_add] at h
+  omega
+
+/-- Optional members can only worsen a family slack by their negative
+    contributions. Unselected members are charged zero in the actual sum. -/
+theorem optional_slack_floor {α : Type*} [DecidableEq α]
+    (pool : Finset α) (selected : α → Bool) (delta : α → Int) :
+    (∑ i ∈ pool, min 0 (delta i)) ≤
+      ∑ i ∈ pool, if selected i then delta i else 0 := by
+  apply Finset.sum_le_sum
+  intro i hi
+  cases h : selected i
+  · simp [h, min_le_left]
+  · simp [h, min_le_right]
+
+/-- A checked upper bound and a realized lower reward meeting it give
+    exactness; neither the greedy construction nor its estimate alone does. -/
+theorem reward_sandwich_exact (realized optimum upper : Int)
+    (hl : realized ≤ optimum) (hu : optimum ≤ upper)
+    (h : realized = upper) : optimum = realized := by omega
+
+/-- Root-constrained spanning-forest bound, after graph witnesses pay
+    their bridging and maximum-spanning-tree inequalities. -/
+theorem root_constrained_tree_bound (childSum bridge treeMax bottleneck root : Int)
+    (hbridge : bottleneck ≤ bridge)
+    (htree : childSum + bridge ≤ treeMax) :
+    root + childSum ≤ treeMax - bottleneck + root := by omega
+
 end AgdaMirror.JMDMonsterAcquisition

@@ -181,3 +181,30 @@ theorem frontierMergeWeight (a b suffix : Nat) :
   exact (Nat.add_mul a b suffix).symm
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+/-- The literal two-channel update used in the §151 original source.
+The second channel observes the updated first charge. -/
+def coupledStep151 (x : Fin 3) (z : Fin 3 × Fin 3) : Fin 3 × Fin 3 :=
+  let u : Fin 3 := ⟨(z.1.val + x.val) % 3, Nat.mod_lt _ (by decide)⟩
+  let v : Fin 3 := ⟨(z.2.val + x.val * u.val +
+    (if z.2 = x then 1 else 0)) % 3, Nat.mod_lt _ (by decide)⟩
+  (u, v)
+
+theorem coupledHistoryOrder151 :
+    coupledStep151 1 (coupledStep151 0 (0, 0)) = (1, 0) ∧
+    coupledStep151 0 (coupledStep151 1 (0, 0)) = (1, 1) := by
+  decide
+
+-- Separate channel observations of these two populations have the same
+-- multiplicities. Their second-coordinate outputs differ after x=1.
+theorem coupledMarginalCounter151 :
+    coupledStep151 1 (0, 0) = (1, 1) ∧
+    coupledStep151 1 (1, 1) = (2, 1) ∧
+    coupledStep151 1 (0, 1) = (1, 0) ∧
+    coupledStep151 1 (1, 0) = (2, 2) := by
+  decide
+
+end PNPBooleanSeparator

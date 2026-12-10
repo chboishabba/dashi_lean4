@@ -2050,6 +2050,161 @@ theorem actualPairedDiscrepancyPrimitive_le_poly
 #print axioms actualPairedDiscrepancyPrimitive_center_zero
 #print axioms actualPairedDiscrepancyPrimitive_le_poly
 
+
+
+-- Reflection parity collapses the physical fixed-base gauge to TWO
+-- endpoint jets, not four independent coefficients. No RH premise.
+def actualPairedPrimitiveGauge (b t : ℝ) (k : ℕ) (q : ℝ) : ℝ :=
+  actualPairedDiscrepancyPrimitive b t k q-
+    actualPairedDiscrepancyPrimitive t t k q
+
+theorem actualPairedPrimitiveGauge_step
+    {t : ℝ} (ht : 0<t) (b a Q : ℝ) (k : ℕ) (hk : k<4) :
+    actualPairedPrimitiveGauge b t (k+1) Q-
+      actualPairedPrimitiveGauge b t (k+1) a=
+        ∫ q in a..Q,actualPairedPrimitiveGauge b t k q := by
+  unfold actualPairedPrimitiveGauge
+  rw [intervalIntegral.integral_sub
+    (actualPairedDiscrepancyPrimitive_intervalIntegrable ht b k a Q)
+    (actualPairedDiscrepancyPrimitive_intervalIntegrable ht t k a Q)]
+  linarith [actualPairedDiscrepancyPrimitive_step ht b a Q k hk,
+    actualPairedDiscrepancyPrimitive_step ht t a Q k hk]
+
+theorem actualPairedPrimitiveGauge_even_zero (b t : ℝ) :
+    actualPairedPrimitiveGauge b t 2 0=0 ∧
+    actualPairedPrimitiveGauge b t 4 0=0 := by
+  norm_num [actualPairedPrimitiveGauge,actualPairedDiscrepancyPrimitive]
+
+theorem QuarticFourSignedPolePair.actualPairedPrimitiveGauge_zero
+    {t : ℝ} (ht : 0<t) (W : QuarticFourSignedPolePair t) (b q : ℝ)
+    (hq : 0≤q) :
+    actualPairedPrimitiveGauge b t 0 q=0 := by
+  unfold actualPairedPrimitiveGauge
+  rw [W.actualPairedDiscrepancyPrimitive_zero ht b q hq,
+    W.actualPairedDiscrepancyPrimitive_zero ht t q hq,sub_self]
+
+theorem QuarticFourSignedPolePair.actualPairedPrimitiveGauge_exact
+    {t : ℝ} (ht : 0<t) (W : QuarticFourSignedPolePair t) (b : ℝ) :
+    let c1 := actualPairedPrimitiveGauge b t 1 0
+    let c3 := actualPairedPrimitiveGauge b t 3 0
+    ∀ q≥0,
+      actualPairedPrimitiveGauge b t 1 q=c1 ∧
+      actualPairedPrimitiveGauge b t 2 q=c1*q ∧
+      actualPairedPrimitiveGauge b t 3 q=c3+c1*q^2/2 ∧
+      actualPairedPrimitiveGauge b t 4 q=c3*q+c1*q^3/6 := by
+  dsimp only
+  let c1 := actualPairedPrimitiveGauge b t 1 0
+  let c3 := actualPairedPrimitiveGauge b t 3 0
+  have H0 (q : ℝ) (hq : 0≤q) := W.actualPairedPrimitiveGauge_zero ht b q hq
+  have H1 (q : ℝ) (hq : 0≤q) : actualPairedPrimitiveGauge b t 1 q=c1 := by
+    have h := actualPairedPrimitiveGauge_step ht b 0 q 0 (by norm_num)
+    have e : (∫ v in (0:ℝ)..q,actualPairedPrimitiveGauge b t 0 v)=0 := by
+      calc
+        _ = ∫ v in (0:ℝ)..q,(0:ℝ) := by
+          apply intervalIntegral.integral_congr
+          intro v hv
+          exact H0 v (Set.uIcc_of_le hq ▸ hv).1
+        _=0 := by simp
+    rw [e] at h
+    exact sub_eq_zero.mp h
+  have H2 (q : ℝ) (hq : 0≤q) : actualPairedPrimitiveGauge b t 2 q=c1*q := by
+    have h := actualPairedPrimitiveGauge_step ht b 0 q 1 (by norm_num)
+    have e : (∫ v in (0:ℝ)..q,actualPairedPrimitiveGauge b t 1 v)=c1*q := by
+      calc
+        _ = ∫ v in (0:ℝ)..q,c1 := by
+          apply intervalIntegral.integral_congr
+          intro v hv
+          exact H1 v (Set.uIcc_of_le hq ▸ hv).1
+        _=_ := by simp [intervalIntegral.integral_const,mul_comm]
+    rw [(actualPairedPrimitiveGauge_even_zero b t).1,e,sub_zero] at h
+    exact h
+  have H3 (q : ℝ) (hq : 0≤q) :
+      actualPairedPrimitiveGauge b t 3 q=c3+c1*q^2/2 := by
+    have h := actualPairedPrimitiveGauge_step ht b 0 q 2 (by norm_num)
+    have e : (∫ v in (0:ℝ)..q,actualPairedPrimitiveGauge b t 2 v)=c1*q^2/2 := by
+      calc
+        _ = ∫ v in (0:ℝ)..q,c1*v := by
+          apply intervalIntegral.integral_congr
+          intro v hv
+          exact H2 v (Set.uIcc_of_le hq ▸ hv).1
+        _=_ := by
+          have H (v : ℝ) : HasDerivAt (fun x : ℝ => c1*x^2/2) (c1*v) v := by
+            convert (((hasDerivAt_id v).pow 2).const_mul c1).div_const 2 using 1 <;> ring
+          have hh := intervalIntegral.integral_eq_sub_of_hasDerivAt
+            (fun v _ => H v) ((by fun_prop : Continuous (fun v : ℝ => c1*v)).intervalIntegrable 0 q)
+          simpa using hh
+    rw [e] at h
+    dsimp [c3]
+    linarith
+  have H4 (q : ℝ) (hq : 0≤q) :
+      actualPairedPrimitiveGauge b t 4 q=c3*q+c1*q^3/6 := by
+    have h := actualPairedPrimitiveGauge_step ht b 0 q 3 (by norm_num)
+    have e : (∫ v in (0:ℝ)..q,actualPairedPrimitiveGauge b t 3 v)=c3*q+c1*q^3/6 := by
+      calc
+        _ = ∫ v in (0:ℝ)..q,c3+c1*v^2/2 := by
+          apply intervalIntegral.integral_congr
+          intro v hv
+          exact H3 v (Set.uIcc_of_le hq ▸ hv).1
+        _=_ := by
+          have H (v : ℝ) : HasDerivAt (fun x : ℝ => c3*x+c1*x^3/6) (c3+c1*v^2/2) v := by
+            convert ((hasDerivAt_id v).const_mul c3).add
+              ((((hasDerivAt_id v).pow 3).const_mul c1).div_const 6) using 1 <;> ring
+          have hh := intervalIntegral.integral_eq_sub_of_hasDerivAt
+            (fun v _ => H v) ((by fun_prop : Continuous (fun v : ℝ => c3+c1*v^2/2)).intervalIntegrable 0 q)
+          simpa using hh
+    rw [(actualPairedPrimitiveGauge_even_zero b t).2,e,sub_zero] at h
+    exact h
+  intro q hq
+  exact ⟨H1 q hq,H2 q hq,H3 q hq,H4 q hq⟩
+
+-- Fixed positive left endpoint exposes precisely the classical S4
+-- scale obstruction when the classical normalization is restored.
+theorem actualPairedDiscrepancyPrimitive_four_fixed_left
+    {t L b : ℝ} (ht : 0<t) :
+    actualPairedDiscrepancyPrimitive b t 4 ((t-L)/(t/16)) =
+      actualPhysicalDiscrepancyPrimitive b 4 (2*t-L)-
+      actualPhysicalDiscrepancyPrimitive b 4 L := by
+  have hr : t/16≠0 := by positivity
+  unfold actualPairedDiscrepancyPrimitive
+  norm_num
+  rw [show t+t/16*((t-L)/(t/16))=2*t-L by field_simp [hr] <;> ring,
+    show t-t/16*((t-L)/(t/16))=L by field_simp [hr] <;> ring]
+
+-- Consume actual RvM on an arbitrary positive symmetric window. The
+-- result is a growth bound, not a signed RH margin.
+theorem QuarticFourSignedPolePair.exists_actualPairedPrimitive_positiveWindow_cap :
+    ∃ C : ℝ,0≤C ∧
+      ∀ {t Q : ℝ},(W : QuarticFourSignedPolePair t)→
+        0<t→0≤Q→5≤t-(t/16)*Q→
+        ∀ k≤4,∀ q∈Set.Icc 0 Q,
+        |actualPairedDiscrepancyPrimitive t t k q|≤
+          (2*C*(t/16)^4*Real.log (t+(t/16)*Q+4))*q^k/(k.factorial:ℝ) := by
+  obtain ⟨C,hC,hbound⟩ := QuarticFourSignedPolePair.exists_pairedDiscrepancy_positiveWindow_cap
+  refine ⟨C,hC,?_⟩
+  intro t Q W ht hQ hL
+  have hr : 0<t/16 := by positivity
+  have hlog0 : 0≤Real.log (t+(t/16)*Q+4) := Real.log_nonneg (by nlinarith)
+  apply actualPairedDiscrepancyPrimitive_le_poly ht (by positivity) hQ W
+  intro q hq
+  by_cases hz : q=0
+  · subst q
+    rw [← W.actualPairedDiscrepancyPrimitive_zero ht t 0 (by norm_num),
+      actualPairedDiscrepancyPrimitive_center_zero,abs_zero]
+    positivity
+  · have hqpos : 0<q := lt_of_le_of_ne hq.1 (Ne.symm hz)
+    have hLq : 5≤t-(t/16)*q := by nlinarith [mul_le_mul_of_nonneg_left hq.2 hr.le]
+    have hlog : Real.log (t+(t/16)*q+4)≤Real.log (t+(t/16)*Q+4) :=
+      Real.log_le_log (by nlinarith [mul_nonneg hr.le hq.1]) (by nlinarith [mul_le_mul_of_nonneg_left hq.2 hr.le])
+    exact (hbound W ht hqpos hLq).trans
+      (mul_le_mul_of_nonneg_left hlog (by positivity))
+
+#print axioms actualPairedPrimitiveGauge_step
+#print axioms actualPairedPrimitiveGauge_even_zero
+#print axioms QuarticFourSignedPolePair.actualPairedPrimitiveGauge_zero
+#print axioms QuarticFourSignedPolePair.actualPairedPrimitiveGauge_exact
+#print axioms actualPairedDiscrepancyPrimitive_four_fixed_left
+#print axioms QuarticFourSignedPolePair.exists_actualPairedPrimitive_positiveWindow_cap
+
 end Synthesis
 
 

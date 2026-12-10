@@ -732,4 +732,320 @@ theorem QuarticFourFrozenPrimeAperture.completedCluster_eq_off_prime_gamma
   have hp := A.poleChannel_zero ht
   linarith
 
+
+
+/-!
+## Positive discrete-to-wave construction of the original frozen ports
+
+Use the original C3 character cancellation and geometric Fourier product
+law, not the order-52 differential annihilator. Translation is on the
+real logarithmic source, with no cyclic wrap. The 17 positive factors
+preserve the original port plateau and contract each derivative L1 norm.
+See DASHI's GeometricFourierProductWeldExact and the RH roadmap for the
+full moment-jet and source-budget derivation. Source-written.
+-/
+
+def frozenTritNorm (h b : ℝ) : ℝ :=
+  Real.exp (b*h)+1+Real.exp (-b*h)
+
+theorem frozenTritNorm_pos (h b : ℝ) : 0<frozenTritNorm h b := by
+  unfold frozenTritNorm
+  positivity
+
+-- Shift convention: the atom at s=-h has weight exp(b*h).
+def frozenTritAverage (h b : ℝ) (g : ℝ → ℝ) (u : ℝ) : ℝ :=
+  (Real.exp (b*h)*g (u+h)+g u+Real.exp (-b*h)*g (u-h))/
+    frozenTritNorm h b
+
+def frozenTritDual (h b : ℝ) (f : ℝ → ℂ) (u : ℝ) : ℂ :=
+  ((Real.exp (b*h):ℂ)*f (u-h)+f u+
+    (Real.exp (-b*h):ℂ)*f (u+h))/(frozenTritNorm h b:ℂ)
+
+theorem frozenTritAverage_constant (h b c : ℝ) :
+    frozenTritAverage h b (fun _ => c)=fun _ => c := by
+  funext u
+  unfold frozenTritAverage frozenTritNorm
+  field_simp [show Real.exp (b*h)+1+Real.exp (-b*h)≠0 by positivity]
+  ring
+
+theorem frozenTritAverage_plateau (h b u c : ℝ) (g : ℝ → ℝ)
+    (hm : g (u-h)=c) (h0 : g u=c) (hp : g (u+h)=c) :
+    frozenTritAverage h b g u=c := by
+  unfold frozenTritAverage
+  rw [hm,h0,hp]
+  have H := congrFun (frozenTritAverage_constant h b c) u
+  exact H
+
+theorem frozenTritAverage_nonneg (h b : ℝ) {g : ℝ → ℝ}
+    (hg : ∀ u,0≤g u) (u : ℝ) : 0≤frozenTritAverage h b g u := by
+  unfold frozenTritAverage
+  exact div_nonneg (by positivity) (frozenTritNorm_pos h b).le
+
+theorem frozenTritAverage_contDiff (h b : ℝ) {g : ℝ → ℝ} {n : ℕ∞}
+    (hg : ContDiff ℝ n g) : ContDiff ℝ n (frozenTritAverage h b g) := by
+  unfold frozenTritAverage
+  exact (((hg.comp (contDiff_id.add contDiff_const)).const_mul _
+    ).add hg |>.add ((hg.comp (contDiff_id.sub contDiff_const)).const_mul _)).div_const _
+
+theorem frozenTritAverage_compact (h b : ℝ) {g : ℝ → ℝ}
+    (hg : HasCompactSupport g) : HasCompactSupport (frozenTritAverage h b g) := by
+  have hp : HasCompactSupport (fun u => g (u+h)) :=
+    hg.comp_homeomorph (Homeomorph.addRight h)
+  have hm : HasCompactSupport (fun u => g (u-h)) := by
+    simpa [sub_eq_add_neg] using hg.comp_homeomorph (Homeomorph.addRight (-h))
+  unfold frozenTritAverage
+  exact ((hp.const_mul _).add hg |>.add (hm.const_mul _)).div_right _
+
+-- Translation commutes with differentiation; no 52nd derivative is
+-- required for the frozen constraints themselves.
+theorem frozenTritAverage_hasDerivAt (h b u : ℝ)
+    {g g' : ℝ → ℝ} (hg : ∀ x, HasDerivAt g (g' x) x) :
+    HasDerivAt (frozenTritAverage h b g) (frozenTritAverage h b g' u) u := by
+  have hp := (hg (u+h)).comp u ((hasDerivAt_id u).add_const h)
+  have hm := (hg (u-h)).comp u ((hasDerivAt_id u).sub_const h)
+  unfold frozenTritAverage
+  convert (((hp.const_mul (Real.exp (b*h))).add (hg u)).add
+    (hm.const_mul (Real.exp (-b*h)))).div_const (frozenTritNorm h b) using 1 <;>
+      simp [Function.comp_def]
+
+theorem frozenTritAverage_L1 (h b : ℝ) {g : ℝ → ℝ}
+    (hg : Integrable g) :
+    (∫ u, |frozenTritAverage h b g u|)≤∫ u,|g u| := by
+  have hp : Integrable (fun u => |g (u+h)|) := hg.abs.comp_add_right h
+  have hm : Integrable (fun u => |g (u-h)|) := by
+    simpa [sub_eq_add_neg] using hg.abs.comp_add_right (-h)
+  have H : Integrable (frozenTritAverage h b (fun u => |g u|)) := by
+    unfold frozenTritAverage
+    exact (((hp.const_mul _).add hg.abs).add (hm.const_mul _)).div_const _
+  have hi : Integrable (frozenTritAverage h b g) := by
+    unfold frozenTritAverage
+    have hgp := hg.comp_add_right h
+    have hgm : Integrable (fun u => g (u-h)) := by
+      simpa [sub_eq_add_neg] using hg.comp_add_right (-h)
+    exact (((hgp.const_mul _).add hg).add (hgm.const_mul _)).div_const _
+  calc
+    _ ≤ ∫ u, frozenTritAverage h b (fun u => |g u|) u := by
+      apply integral_mono hi.abs H
+      intro u
+      unfold frozenTritAverage
+      rw [abs_div,abs_of_pos (frozenTritNorm_pos h b)]
+      apply div_le_div_of_nonneg_right _ (frozenTritNorm_pos h b).le
+      have h1 := abs_add (Real.exp (b*h)*g (u+h)+g u)
+        (Real.exp (-b*h)*g (u-h))
+      have h2 := abs_add (Real.exp (b*h)*g (u+h)) (g u)
+      rw [abs_mul,abs_of_pos (Real.exp_pos _)] at h1
+      rw [abs_mul,abs_of_pos (Real.exp_pos _)] at h2
+      linarith
+    _ = _ := by
+      unfold frozenTritAverage
+      rw [integral_div,integral_add ((hp.const_mul _).add hg.abs) (hm.const_mul _),
+        integral_add (hp.const_mul _) hg.abs,integral_const_mul,integral_const_mul]
+      rw [integral_add_right_eq_self (fun x => |g x|) h]
+      have he : (∫ x,|g (x-h)|)=∫ x,|g x| := by
+        simpa [sub_eq_add_neg] using integral_add_right_eq_self (fun x => |g x|) (-h)
+      rw [he]
+      unfold frozenTritNorm
+      field_simp [show Real.exp (b*h)+1+Real.exp (-b*h)≠0 by positivity]
+      ring
+
+-- The actual Lebesgue pairing. The three integrable terms are exactly
+-- the compact source times translated weights, not a replacement
+-- linear functional. Explicit hypotheses keep the integral well typed.
+theorem frozenTrit_pairing (h b : ℝ) (g : ℝ → ℝ) (W : ℝ → ℂ)
+    (hp : Integrable (fun u => (g (u+h):ℂ)*W u))
+    (h0 : Integrable (fun u => (g u:ℂ)*W u))
+    (hm : Integrable (fun u => (g (u-h):ℂ)*W u))
+    (dp : Integrable (fun u => (g u:ℂ)*W (u-h)))
+    (dm : Integrable (fun u => (g u:ℂ)*W (u+h))) :
+    (∫ u, (frozenTritAverage h b g u:ℂ)*W u)=
+      ∫ u, (g u:ℂ)*frozenTritDual h b W u := by
+  let a : ℂ := (Real.exp (b*h):ℂ)
+  let c : ℂ := (Real.exp (-b*h):ℂ)
+  let Z : ℂ := (frozenTritNorm h b:ℂ)
+  have hplus : (∫ u, (g (u+h):ℂ)*W u)=∫ u,(g u:ℂ)*W (u-h) := by
+    simpa only [add_sub_cancel_right] using
+      integral_add_right_eq_self (fun u => (g u:ℂ)*W (u-h)) h
+  have hminus : (∫ u, (g (u-h):ℂ)*W u)=∫ u,(g u:ℂ)*W (u+h) := by
+    simpa only [sub_eq_add_neg,add_assoc,neg_add_cancel,add_zero] using
+      integral_add_right_eq_self (fun u => (g u:ℂ)*W (u+h)) (-h)
+  have e1 : (fun u => (frozenTritAverage h b g u:ℂ)*W u)=
+      fun u => (a*((g (u+h):ℂ)*W u)+(g u:ℂ)*W u+
+        c*((g (u-h):ℂ)*W u))/Z := by
+    funext u
+    simp only [frozenTritAverage,Complex.ofReal_div,Complex.ofReal_add,Complex.ofReal_mul]
+    dsimp [a,c,Z]
+    ring
+  have e2 : (fun u => (g u:ℂ)*frozenTritDual h b W u)=
+      fun u => (a*((g u:ℂ)*W (u-h))+(g u:ℂ)*W u+
+        c*((g u:ℂ)*W (u+h)))/Z := by
+    funext u
+    unfold frozenTritDual
+    dsimp [a,c,Z]
+    ring
+  rw [e1,e2,integral_div,integral_div,
+    integral_add ((hp.const_mul a).add h0) (hm.const_mul c),
+    integral_add ((dp.const_mul a).add h0) (dm.const_mul c),
+    integral_add (hp.const_mul a) h0,integral_add (dp.const_mul a) h0]
+  simp only [integral_const_mul,hplus,hminus]
+
+def frozenTritMultiplier (h b : ℝ) (z : ℂ) : ℂ :=
+  ((Real.exp (b*h):ℂ)*Complex.exp (-z*(h:ℂ))+1+
+    (Real.exp (-b*h):ℂ)*Complex.exp (z*(h:ℂ)))/(frozenTritNorm h b:ℂ)
+
+theorem frozenTrit_dual_exponential (h b : ℝ) (z : ℂ) (u : ℝ) :
+    frozenTritDual h b (fun x => Complex.exp (z*(x:ℂ))) u =
+      frozenTritMultiplier h b z*Complex.exp (z*(u:ℂ)) := by
+  unfold frozenTritDual frozenTritMultiplier
+  push_cast
+  rw [show z*((u:ℂ)-(h:ℂ))=z*(u:ℂ)+(-z*(h:ℂ)) by ring,
+    show z*((u:ℂ)+(h:ℂ))=z*(u:ℂ)+z*(h:ℂ) by ring,
+    Complex.exp_add,Complex.exp_add]
+  ring
+
+-- The exact cubic phase root. This works for the imaginary frequency
+-- and also a real tilt, since the tilt is cancelled BEFORE projection.
+theorem frozenTrit_multiplier_zero (h b : ℝ) (z omega : ℂ)
+    (hcyc : omega^2+omega+1=0)
+    (hp : (Real.exp (-b*h):ℂ)*Complex.exp (z*(h:ℂ))=omega)
+    (hm : (Real.exp (b*h):ℂ)*Complex.exp (-z*(h:ℂ))=omega^2) :
+    frozenTritMultiplier h b z=0 := by
+  unfold frozenTritMultiplier
+  rw [hp,hm,show omega^2+1+omega=0 by linear_combination hcyc,zero_div]
+
+-- Polynomial-weighted wave is lowered one degree by a zero multiplier.
+-- This literal binomial coefficient identity is the finite jet used
+-- by the nine repeated online stages.
+def frozenWaveJet (z : ℂ) (k : ℕ) (u : ℝ) : ℂ :=
+  Complex.exp (z*(u:ℂ))*(u:ℂ)^k
+
+def frozenTritJetCoeff (h b : ℝ) (z : ℂ) (k j : ℕ) : ℂ :=
+  (k.choose j:ℂ)*
+    ((Real.exp (b*h):ℂ)*Complex.exp (-z*(h:ℂ))*(-(h:ℂ))^(k-j)+
+      (Real.exp (-b*h):ℂ)*Complex.exp (z*(h:ℂ))*(h:ℂ)^(k-j))/
+      (frozenTritNorm h b:ℂ)
+
+theorem frozenTrit_dual_jet (h b : ℝ) (z : ℂ) (k : ℕ) (u : ℝ) :
+    frozenTritDual h b (frozenWaveJet z k) u =
+      frozenTritMultiplier h b z*frozenWaveJet z k u+
+      ∑ j ∈ Finset.range k, frozenTritJetCoeff h b z k j*frozenWaveJet z j u := by
+  unfold frozenTritDual frozenWaveJet frozenTritJetCoeff frozenTritMultiplier
+  push_cast
+  rw [show z*((u:ℂ)-(h:ℂ))=z*(u:ℂ)+(-z*(h:ℂ)) by ring,
+    show z*((u:ℂ)+(h:ℂ))=z*(u:ℂ)+z*(h:ℂ) by ring,
+    Complex.exp_add,Complex.exp_add,sub_eq_add_neg,add_pow,add_pow]
+  rw [Finset.sum_range_succ,Finset.sum_range_succ]
+  simp only [Nat.choose_self,Nat.cast_one,Nat.sub_self,pow_zero,mul_one]
+  rw [Finset.mul_sum,Finset.mul_sum,Finset.sum_mul,Finset.sum_mul]
+  -- Distribute the common scalar denominator over the finite lower jet.
+  simp only [div_eq_mul_inv,add_mul,mul_add,Finset.sum_add_distrib]
+  ring_nf
+  congr 1 <;> try ring
+
+-- Actual stage schedule; each pole mode gets BOTH opposite real tilts.
+-- The source is on R and the shifts are ordinary translations.
+def frozenTritStep (r k : ℝ) : ℝ := 2*Real.pi/(3*k*r)
+
+def frozenTritSchedule (r : ℝ) : List (ℝ × ℝ) :=
+  List.replicate 9 (frozenTritStep r 1,0) ++
+  [(frozenTritStep r 14,1/2),(frozenTritStep r 14,-1/2),
+   (frozenTritStep r 15,1/2),(frozenTritStep r 15,-1/2),
+   (frozenTritStep r 17,1/2),(frozenTritStep r 17,-1/2),
+   (frozenTritStep r 18,1/2),(frozenTritStep r 18,-1/2)]
+
+def frozenTritApply : List (ℝ × ℝ) → (ℝ → ℝ) → (ℝ → ℝ)
+  | [],g => g
+  | p::ps,g => frozenTritAverage p.1 p.2 (frozenTritApply ps g)
+
+def frozenTritRadius : List (ℝ × ℝ) → ℝ
+  | [] => 0
+  | p::ps => |p.1|+frozenTritRadius ps
+
+theorem frozenTritApply_plateau (ps : List (ℝ × ℝ)) (g : ℝ → ℝ)
+    (u c : ℝ) (H : ∀ v, |v-u|≤frozenTritRadius ps → g v=c) :
+    frozenTritApply ps g u=c := by
+  induction ps generalizing u with
+  | nil => exact H u (by simp [frozenTritRadius])
+  | cons p ps ih =>
+    have hn : 0≤frozenTritRadius ps := by
+      induction ps with
+      | nil => simp [frozenTritRadius]
+      | cons p ps ih => exact add_nonneg (abs_nonneg _) ih
+    have local (x : ℝ) (hx : |x-u|≤|p.1|) :
+        frozenTritApply ps g x=c := by
+      apply ih x
+      intro v hv
+      apply H v
+      unfold frozenTritRadius
+      calc
+        |v-u|=|(v-x)+(x-u)| := by congr 1; ring
+        _≤|v-x|+|x-u| := abs_add _ _
+        _≤_ := by linarith
+    exact frozenTritAverage_plateau p.1 p.2 u c _
+      (local (u-p.1) (by rw [show u-p.1-u= -p.1 by ring,abs_neg]))
+      (local u (by simp))
+      (local (u+p.1) (by rw [add_sub_cancel_left]))
+
+theorem frozenTritApply_contDiff (ps : List (ℝ × ℝ)) {g : ℝ → ℝ} {n : ℕ∞}
+    (hg : ContDiff ℝ n g) : ContDiff ℝ n (frozenTritApply ps g) := by
+  induction ps with
+  | nil => exact hg
+  | cons p ps ih => exact frozenTritAverage_contDiff p.1 p.2 ih
+
+theorem frozenTritApply_compact (ps : List (ℝ × ℝ)) {g : ℝ → ℝ}
+    (hg : HasCompactSupport g) : HasCompactSupport (frozenTritApply ps g) := by
+  induction ps with
+  | nil => exact hg
+  | cons p ps ih => exact frozenTritAverage_compact p.1 p.2 ih
+
+theorem frozenTritApply_integrable (ps : List (ℝ × ℝ)) {g : ℝ → ℝ}
+    (hg : Integrable g) : Integrable (frozenTritApply ps g) := by
+  induction ps with
+  | nil => exact hg
+  | cons p ps ih =>
+    have hp := ih.comp_add_right p.1
+    have hm : Integrable (fun u => frozenTritApply ps g (u-p.1)) := by
+      simpa [sub_eq_add_neg] using ih.comp_add_right (-p.1)
+    exact (((hp.const_mul _).add ih).add (hm.const_mul _)).div_const _
+
+theorem frozenTritApply_L1 (ps : List (ℝ × ℝ)) {g : ℝ → ℝ}
+    (hg : Integrable g) : (∫ u, |frozenTritApply ps g u|)≤∫ u,|g u| := by
+  induction ps with
+  | nil => exact le_rfl
+  | cons p ps ih =>
+    exact (frozenTritAverage_L1 p.1 p.2 (frozenTritApply_integrable ps hg)).trans ih
+
+theorem frozenTrit_schedule_radius {r : ℝ} (hr : 1280≤r) :
+    frozenTritRadius (frozenTritSchedule r)<1/64 := by
+  have hr0 : 0<r := by linarith
+  have hp : 0<Real.pi := Real.pi_pos
+  unfold frozenTritSchedule
+  norm_num [List.replicate,frozenTritRadius,frozenTritStep,
+    abs_of_pos (by positivity : 0<2*Real.pi/(3*1*r)),
+    abs_of_pos (by positivity : 0<2*Real.pi/(3*14*r)),
+    abs_of_pos (by positivity : 0<2*Real.pi/(3*15*r)),
+    abs_of_pos (by positivity : 0<2*Real.pi/(3*17*r)),
+    abs_of_pos (by positivity : 0<2*Real.pi/(3*18*r))]
+  -- Exact radius factor 50899/5355, pi < 22/7.
+  field_simp [hr0.ne'] <;> nlinarith [Real.pi_lt_d4]
+
+
+#print axioms frozenTritNorm_pos
+#print axioms frozenTritAverage_constant
+#print axioms frozenTritAverage_plateau
+#print axioms frozenTritAverage_nonneg
+#print axioms frozenTritAverage_contDiff
+#print axioms frozenTritAverage_compact
+#print axioms frozenTritAverage_hasDerivAt
+#print axioms frozenTritAverage_L1
+#print axioms frozenTrit_pairing
+#print axioms frozenTrit_dual_exponential
+#print axioms frozenTrit_multiplier_zero
+#print axioms frozenTrit_dual_jet
+#print axioms frozenTritApply_plateau
+#print axioms frozenTritApply_contDiff
+#print axioms frozenTritApply_compact
+#print axioms frozenTritApply_integrable
+#print axioms frozenTritApply_L1
+#print axioms frozenTrit_schedule_radius
+
 end Synthesis

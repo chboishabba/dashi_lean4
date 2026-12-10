@@ -1,4 +1,5 @@
 import Synthesis.RiemannProjectiveQuarticFourWindowSignedPoleLocalRemainderBounds
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Series
 
 /-!
 # Eighth-order remainder after the signed sixth harmonic
@@ -1092,6 +1093,126 @@ def QuarticSignedPoleTenthTaylorBound : Prop :=
   ∀ a b : ℝ, |a| <= 1 → |b| <= 1 →
     |Real.cosh a * Real.cos b - quarticSignedPoleMixedDegreeEightTaylor a b|
       <= (66/(65*3628800) : ℝ) * (a^2+b^2)^5
+
+
+
+/-!
+The original tenth-order scalar input is a consequence of the even
+complex series, not a new hypothesis about the actual zero source.
+For x = |a+i b|² ≤ 2 the successive even tail terms have ratio ≤1/66.
+Retain the entire mixed eighth harmonic before taking the norm.
+-/
+
+private theorem mixedEvenTail_ratio {x : ℝ} (hx : 0≤x) (hx2 : x≤2)
+    (n : ℕ) :
+    x^(n+6)/((2*(n+6)).factorial:ℝ) ≤
+      (x^(n+5)/((2*(n+5)).factorial:ℝ))*(1/66:ℝ) := by
+  have hfac : ((2*(n+6)).factorial:ℝ)=
+      ((2*(n+5)).factorial:ℝ)*(2*(n:ℝ)+11)*(2*(n:ℝ)+12) := by
+    have h : 2*(n+6)=2*(n+5)+1+1 := by omega
+    rw [h,Nat.factorial_succ,Nat.factorial_succ]
+    push_cast
+    ring
+  have hpos : 0<((2*(n+5)).factorial:ℝ) := by positivity
+  have h11 : 11≤2*(n:ℝ)+11 := by positivity
+  have h12 : 12≤2*(n:ℝ)+12 := by positivity
+  have hd : 132≤(2*(n:ℝ)+11)*(2*(n:ℝ)+12) := by
+    nlinarith [mul_nonneg (show 0≤(n:ℝ) by positivity) (show 0≤(n:ℝ) by positivity)]
+  have h : x/((2*(n:ℝ)+11)*(2*(n:ℝ)+12))≤(1/66:ℝ) := by
+    apply (div_le_iff₀ (by positivity)).2
+    linarith
+  rw [hfac,show n+6=(n+5)+1 by omega,pow_succ]
+  calc
+    _ = (x^(n+5)/((2*(n+5)).factorial:ℝ))*
+      (x/((2*(n:ℝ)+11)*(2*(n:ℝ)+12))) := by ring
+    _ ≤ _ := mul_le_mul_of_nonneg_left h (by positivity)
+
+theorem mixedEvenTail_geometric {x : ℝ} (hx : 0≤x) (hx2 : x≤2)
+    (n : ℕ) :
+    x^(n+5)/((2*(n+5)).factorial:ℝ) ≤
+      (x^5/3628800)*(1/66:ℝ)^n := by
+  induction n with
+  | zero => norm_num [Nat.factorial]
+  | succ n ih =>
+    calc
+      _ ≤ (x^(n+5)/((2*(n+5)).factorial:ℝ))*(1/66:ℝ) := by
+        convert mixedEvenTail_ratio hx hx2 n using 1 <;> congr 2 <;> omega
+      _ ≤ _ := by
+        rw [pow_succ]
+        nlinarith [mul_le_mul_of_nonneg_right ih (by norm_num : (0:ℝ)≤1/66)]
+
+theorem mixedEvenTail_sum {x : ℝ} (hx : 0≤x) (hx2 : x≤2) :
+    Summable (fun n : ℕ => x^(n+5)/((2*(n+5)).factorial:ℝ)) ∧
+    (∑' n : ℕ,x^(n+5)/((2*(n+5)).factorial:ℝ)) ≤
+      (66/(65*3628800):ℝ)*x^5 := by
+  have hg : Summable (fun n : ℕ => (x^5/3628800)*(1/66:ℝ)^n) :=
+    (summable_geometric_of_lt_one (by norm_num : (0:ℝ)≤1/66)
+      (by norm_num : (1/66:ℝ)<1)).mul_left _
+  have hs := Summable.of_nonneg_of_le
+    (fun n : ℕ => show 0≤x^(n+5)/((2*(n+5)).factorial:ℝ) by positivity)
+    (mixedEvenTail_geometric hx hx2) hg
+  refine ⟨hs,?_⟩
+  calc
+    _ ≤ ∑' n : ℕ,(x^5/3628800)*(1/66:ℝ)^n :=
+      Summable.tsum_le_tsum (mixedEvenTail_geometric hx hx2) hs hg
+    _ = _ := by
+      rw [tsum_mul_left,tsum_geometric_of_lt_one (by norm_num : (0:ℝ)≤1/66)
+        (by norm_num : (1/66:ℝ)<1)]
+      ring
+
+theorem quarticSignedPoleTenthTaylorBound_proof :
+    QuarticSignedPoleTenthTaylorBound := by
+  intro a b ha hb
+  let z : ℂ := (a:ℂ)+(b:ℂ)*Complex.I
+  let x : ℝ := a^2+b^2
+  have hx : 0≤x := by dsimp [x]; positivity
+  have ha2 : a^2≤1 := by
+    have h := pow_le_pow_left₀ (abs_nonneg a) ha 2
+    simpa only [sq_abs,one_pow] using h
+  have hb2 : b^2≤1 := by
+    have h := pow_le_pow_left₀ (abs_nonneg b) hb 2
+    simpa only [sq_abs,one_pow] using h
+  have hx2 : x≤2 := by dsimp [x]; linarith
+  have hz2 : ‖z‖^2=x := by
+    rw [Complex.sq_norm,Complex.normSq_apply]
+    simp [z,x,Complex.add_re,Complex.add_im,Complex.mul_re,Complex.mul_im]
+  let c : ℕ → ℂ := fun n => z^(2*n)/((2*n).factorial:ℂ)
+  have hc : HasSum c (Complex.cosh z) := Complex.hasSum_cosh z
+  have hsplit := hc.summable.sum_add_tsum_nat_add 5
+  rw [hc.tsum_eq] at hsplit
+  have hhead :
+      (∑ n∈Finset.range 5,c n).re=quarticSignedPoleMixedDegreeEightTaylor a b := by
+    unfold quarticSignedPoleMixedDegreeEightTaylor quarticSignedPoleMixedDegreeSixTaylor
+    rw [quarticSignedPoleSixthPhaseReal_eq_complex_re,
+      quarticSignedPoleEighthPhaseReal_eq_complex_re]
+    norm_num [c,z,Finset.sum_range_succ, Nat.factorial,
+      Complex.add_re,Complex.mul_re,Complex.div_re,Complex.normSq_apply,pow_succ]
+    <;> ring
+  have hreal : (Complex.cosh z).re=Real.cosh a*Real.cos b := by
+    rw [Complex.cosh_eq,Real.cosh_eq]
+    simp [z,Complex.add_re,Complex.div_re,Complex.normSq_apply,Complex.exp_re,
+      Complex.neg_re,Complex.neg_im,Real.cos_neg]
+    <;> ring
+  have hnorm (n : ℕ) :
+      ‖c (n+5)‖=x^(n+5)/((2*(n+5)).factorial:ℝ) := by
+    dsimp [c]
+    rw [norm_div,norm_pow,pow_mul,hz2]
+    simp
+  have htail := mixedEvenTail_sum hx hx2
+  have hsumNorm : Summable (fun n : ℕ => ‖c (n+5)‖) := by
+    simp_rw [hnorm]
+    exact htail.1
+  have h := congrArg Complex.re hsplit
+  rw [Complex.add_re,hhead,hreal] at h
+  calc
+    _ = |(∑' n : ℕ,c (n+5)).re| := by rw [← h]; ring_nf
+    _ ≤ ‖∑' n : ℕ,c (n+5)‖ := Complex.abs_re_le_norm _
+    _ ≤ ∑' n : ℕ,‖c (n+5)‖ := norm_tsum_le_tsum_norm hsumNorm
+    _ ≤ _ := by simp_rw [hnorm]; exact htail.2
+
+#print axioms mixedEvenTail_geometric
+#print axioms mixedEvenTail_sum
+#print axioms quarticSignedPoleTenthTaylorBound_proof
 
 theorem QuarticFourSignedPolePair.completeJointBeyondEighthRemainder_abs_le_tenth
     {t alpha q : ℝ} (W : QuarticFourSignedPolePair t)

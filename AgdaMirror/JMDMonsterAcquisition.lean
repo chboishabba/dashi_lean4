@@ -239,4 +239,89 @@ theorem boundary_reachable {d : Nat} (P Q : Finset (Grid d))
   obtain ⟨p, hp, hm, hr⟩ := h q hq
   exact step p q (start p hp) hm hr
 
+/-- Any nonnegative coordinate list can be lowered to any smaller total.
+    The retained support remains feasible when a prefix overshoots the rank. -/
+theorem trimRank (xs : List Nat) : ∀ r ≤ xs.sum,
+    ∃ ys : List Nat, List.Forall₂ (· ≤ ·) ys xs ∧ ys.sum = r := by
+  induction xs with
+  | nil =>
+    intro r h
+    have hr : r = 0 := by simpa using h
+    exact ⟨[], .nil, by simp [hr]⟩
+  | cons x xs ih =>
+    intro r h
+    let k := min x r
+    have hkx : k ≤ x := min_le_left _ _
+    have hkr : k ≤ r := min_le_right _ _
+    have hrest : r - k ≤ xs.sum := by
+      simp only [List.sum_cons] at h
+      dsimp [k]
+      omega
+    obtain ⟨ys, hy, hs⟩ := ih (r - k) hrest
+    refine ⟨k :: ys, .cons hkx hy, ?_⟩
+    simp only [List.sum_cons, hs]
+    omega
+
+/-- Equal retained support with a greater prefix rank preserves every
+    sufficient suffix. This is a cover-consumer dominance, not trace identity. -/
+theorem support_rank_dominates (r a b suffix : Nat)
+    (hab : a ≤ b) (h : r ≤ a + suffix) : r ≤ b + suffix := by omega
+
+/-- A demand whose remaining coordinate capacity cannot reach the target
+    rank is not supported by any completion of this prefix. -/
+theorem suffix_exclusion (r prefix capacity suffix : Nat)
+    (hcap : suffix ≤ capacity) (hmiss : prefix + capacity < r) :
+    ¬ r ≤ prefix + suffix := by omega
+
+/-- Cumulative count of positive ranks in a fixed inclusive window. -/
+def clippedRank (lo hi r : Int) : Int := max 0 (min hi r - lo + 1)
+
+theorem clippedRank_mono (lo hi : Int) {a b : Int} (h : a ≤ b) :
+    clippedRank lo hi a ≤ clippedRank lo hi b := by
+  unfold clippedRank
+  have hmin : min hi a ≤ min hi b := min_le_min_left hi h
+  exact max_le_max_left 0 (by omega)
+
+/-- Raising a normalized branch cannot increase the cost of any rank window. -/
+theorem clipped_branch_raise (lo hi p b b' l r : Int) (h : b ≤ b') :
+    (clippedRank lo hi b' - clippedRank lo hi p) +
+    (clippedRank lo hi l - clippedRank lo hi b') +
+    (clippedRank lo hi r - clippedRank lo hi b') ≤
+    (clippedRank lo hi b - clippedRank lo hi p) +
+    (clippedRank lo hi l - clippedRank lo hi b) +
+    (clippedRank lo hi r - clippedRank lo hi b) := by
+  exact binary_branch_raise _ _ _ _ _ (clippedRank_mono lo hi h)
+
+/-- Separated components at the lower boundary cannot share any crossing
+    in the entire higher rank window. -/
+theorem window_component_separated {d : Nat} {lo : Nat}
+    {p u v : Grid d} (hr : lo ≤ gridRank p)
+    (hu : ∀ i, p i ≤ u i) (hv : ∀ i, p i ≤ v i)
+    (hsep : gridRank (gridMeet u v) < lo) : False := by
+  have h := predecessor_rank_le_meet hu hv
+  omega
+
+/-- Integer weighted set-cover certificate. A cover of U by F costs at
+    least the total demand weight divided by the maximum weight of one
+    admissible support. No numerical optimizer is trusted by this theorem. -/
+theorem weighted_cover_bound {α : Type*} [DecidableEq α]
+    (U : Finset α) (F : Finset (Finset α)) (w : α → Nat) (cap : Nat)
+    (cover : ∀ x ∈ U, ∃ s ∈ F, x ∈ s)
+    (bounded : ∀ s ∈ F, (∑ x ∈ U, if x ∈ s then w x else 0) ≤ cap) :
+    (∑ x ∈ U, w x) ≤ F.card * cap := by
+  classical
+  calc
+    (∑ x ∈ U, w x) ≤
+        ∑ x ∈ U, ∑ s ∈ F, if x ∈ s then w x else 0 := by
+      apply Finset.sum_le_sum
+      intro x hx
+      obtain ⟨s, hs, hxs⟩ := cover x hx
+      have h := Finset.single_le_sum
+        (f := fun s : Finset α => if x ∈ s then w x else 0)
+        (fun _ _ => Nat.zero_le _) hs
+      simpa [hxs] using h
+    _ = ∑ s ∈ F, ∑ x ∈ U, if x ∈ s then w x else 0 := Finset.sum_comm
+    _ ≤ ∑ s ∈ F, cap := Finset.sum_le_sum bounded
+    _ = F.card * cap := by simp
+
 end AgdaMirror.JMDMonsterAcquisition

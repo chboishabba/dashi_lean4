@@ -1701,6 +1701,194 @@ theorem QuarticFourSignedPolePair.canonicalBestHighCut_iff_farAllowance
 #print axioms QuarticFourSignedPolePair.outerUnanchoredInterior_abs_le
 #print axioms QuarticFourSignedPolePair.canonicalBestHighCut_iff_farAllowance
 
+
+
+/-!
+## Actual physical two-ended primitive ladder
+
+The donor is centeredZetaMuDiscrepancy, with its original half-open
+Ncount and exact Gamma density, not an abstract S_n function. The
+classical S_n normalization and asymptotic donor are separate; see
+Fujii (2002), Thm 4, and Carneiro--Chirre--Milinovich (2019), sec 1.2.
+-/
+
+theorem centeredZetaMuDiscrepancy_fixed_base
+    {b a x : ℝ} (ha : a≤b) (hx : a≤x) :
+    centeredZetaMuDiscrepancy b x=
+      zetaMuCumulativeDiscrepancy a x-zetaMuCumulativeDiscrepancy a b := by
+  by_cases h : b≤x
+  · rw [centeredZetaMuDiscrepancy_of_le h,
+      zetaMuCumulativeDiscrepancy_add ha h]
+    ring
+  · exact (by
+      rw [centeredZetaMuDiscrepancy_of_lt (lt_of_not_ge h),
+        zetaMuCumulativeDiscrepancy_add hx (le_of_lt (lt_of_not_ge h))]
+      ring)
+
+theorem centeredZetaMuDiscrepancy_base_difference
+    {b L R : ℝ} (hLR : L≤R) :
+    centeredZetaMuDiscrepancy b R-centeredZetaMuDiscrepancy b L=
+      zetaMuCumulativeDiscrepancy L R := by
+  let a := min b L
+  have hab : a≤b := min_le_left _ _
+  have haL : a≤L := min_le_right _ _
+  rw [centeredZetaMuDiscrepancy_fixed_base hab (haL.trans hLR),
+    centeredZetaMuDiscrepancy_fixed_base hab haL,
+    zetaMuCumulativeDiscrepancy_add haL hLR]
+  ring
+
+-- Local integrability on every finite interval, without a good-height
+-- restriction, including windows crossing zero or the fixed base.
+theorem centeredZetaMuDiscrepancy_intervalIntegrable_all (b A B : ℝ) :
+    IntervalIntegrable (centeredZetaMuDiscrepancy b) volume A B := by
+  wlog hAB : A≤B generalizing A B with hsym
+  · exact (hsym B A (le_of_not_ge hAB)).symm
+  let a := min b A
+  have haA : a≤A := min_le_right _ _
+  have hab : a≤b := min_le_left _ _
+  have haB := haA.trans hAB
+  have h1 := phi_mul_Ncount_intervalIntegrable haB
+    (continuous_const.intervalIntegrable a B :
+      IntervalIntegrable (fun _ : ℝ => (1:ℝ)) volume a B)
+  have h2 := phi_mul_zetaMuPrimitive_intervalIntegrable
+    (continuous_const.intervalIntegrable a B :
+      IntervalIntegrable (fun _ : ℝ => (1:ℝ)) volume a B)
+  have hD : IntervalIntegrable (zetaMuCumulativeDiscrepancy a) volume a B := by
+    unfold zetaMuCumulativeDiscrepancy
+    simpa only [one_mul] using h1.sub h2
+  have hsub := hD.sub (continuous_const.intervalIntegrable a B :
+    IntervalIntegrable (fun _ : ℝ => zetaMuCumulativeDiscrepancy a b) volume a B)
+  have hm := hsub.mono_set (by
+    rw [Set.uIoc_of_le hAB,Set.uIoc_of_le haB]
+    intro x hx
+    exact ⟨haA.trans_lt hx.1,hx.2⟩)
+  refine hm.congr_ae ?_
+  rw [Filter.EventuallyEq,MeasureTheory.ae_restrict_iff' measurableSet_uIoc]
+  filter_upwards with x hx
+  rw [Set.uIoc_of_le hAB] at hx
+  exact (centeredZetaMuDiscrepancy_fixed_base hab (haA.trans hx.1.le)).symm
+
+def actualPhysicalDiscrepancyPrimitive (b : ℝ) : ℕ → ℝ → ℝ
+  | 0 => centeredZetaMuDiscrepancy b
+  | k+1 => fun x => ∫ y in b..x, actualPhysicalDiscrepancyPrimitive b k y
+
+theorem actualPhysicalDiscrepancyPrimitive_intervalIntegrable
+    (b : ℝ) (k : ℕ) (A B : ℝ) :
+    IntervalIntegrable (actualPhysicalDiscrepancyPrimitive b k) volume A B := by
+  induction k generalizing A B with
+  | zero => exact centeredZetaMuDiscrepancy_intervalIntegrable_all b A B
+  | succ k ih =>
+    change IntervalIntegrable (fun x => ∫ y in b..x, actualPhysicalDiscrepancyPrimitive b k y) volume A B
+    exact (intervalIntegral.continuous_primitive (fun a c => by
+      -- use the induction statement at arbitrary endpoints
+      exact ih a c) b).intervalIntegrable A B
+
+-- The complete two-ended lift, with alternating reflection sign.
+-- Use natural k<=4 in the actual quartic consumer.
+def actualPairedDiscrepancyPrimitive (b t : ℝ) (k : ℕ) (q : ℝ) : ℝ :=
+  (t/16)^(4-k)*
+    (actualPhysicalDiscrepancyPrimitive b k (t+(t/16)*q)-
+      (-1:ℝ)^k*actualPhysicalDiscrepancyPrimitive b k (t-(t/16)*q))
+
+theorem QuarticFourSignedPolePair.actualPairedDiscrepancyPrimitive_zero
+    {t : ℝ} (ht : 0<t) (W : QuarticFourSignedPolePair t)
+    (b q : ℝ) (hq : 0≤q) :
+    actualPairedDiscrepancyPrimitive b t 0 q=
+      W.quarticScaleSymmetricWindowDiscrepancy q := by
+  unfold actualPairedDiscrepancyPrimitive actualPhysicalDiscrepancyPrimitive
+    QuarticFourSignedPolePair.quarticScaleSymmetricWindowDiscrepancy
+  simp only [Nat.sub_zero,pow_zero,one_mul]
+  rw [centeredZetaMuDiscrepancy_base_difference (by nlinarith)]
+
+theorem actualPhysicalDiscrepancyPrimitive_step
+    (b : ℝ) (k : ℕ) (L R : ℝ) :
+    actualPhysicalDiscrepancyPrimitive b (k+1) R-
+      actualPhysicalDiscrepancyPrimitive b (k+1) L=
+      ∫ y in L..R, actualPhysicalDiscrepancyPrimitive b k y := by
+  change (∫ y in b..R, actualPhysicalDiscrepancyPrimitive b k y)-
+      (∫ y in b..L, actualPhysicalDiscrepancyPrimitive b k y)=_
+  have H := intervalIntegral.integral_add_adjacent_intervals
+    (actualPhysicalDiscrepancyPrimitive_intervalIntegrable b k b L)
+    (actualPhysicalDiscrepancyPrimitive_intervalIntegrable b k L R)
+  linarith
+
+-- Integral transport (rather than pointwise derivatives of step
+-- counts) pays the complete primitive recurrence, including negative
+-- ordinates, arbitrary endpoints, and reflection.
+theorem actualPairedDiscrepancyPrimitive_step {t : ℝ} (ht : 0<t)
+    (b a Q : ℝ) (k : ℕ) (hk : k<4) :
+    actualPairedDiscrepancyPrimitive b t (k+1) Q-
+      actualPairedDiscrepancyPrimitive b t (k+1) a =
+      ∫ q in a..Q, actualPairedDiscrepancyPrimitive b t k q := by
+  let r : ℝ := t/16
+  let F := actualPhysicalDiscrepancyPrimitive b k
+  have hr : 0<r := by dsimp [r]; positivity
+  have hp := intervalIntegral.smul_integral_comp_mul_add (f:=F) (a:=a) (b:=Q) r t
+  have hm := intervalIntegral.smul_integral_comp_mul_add (f:=F) (a:=a) (b:=Q) (-r) t
+  simp only [smul_eq_mul] at hp hm
+  have hplus : r*(∫ q in a..Q,F (t+r*q))=
+      ∫ y in (t+r*a)..(t+r*Q),F y := by
+    simpa only [mul_comm r,add_comm t] using hp
+  have hminus : (-r)*(∫ q in a..Q,F (t-r*q))=
+      ∫ y in (t-r*a)..(t-r*Q),F y := by
+    simpa only [neg_mul,sub_eq_add_neg,mul_comm r,add_comm t] using hm
+  have hFi (L R : ℝ) := actualPhysicalDiscrepancyPrimitive_intervalIntegrable b k L R
+  have hpi : IntervalIntegrable (fun q => F (t+r*q)) volume a Q := by
+    simpa only [add_comm t,mul_comm r] using
+      (hFi (a*r+t) (Q*r+t)).comp_mul_add (show r≠0 from hr.ne')
+  have hmi : IntervalIntegrable (fun q => F (t-r*q)) volume a Q := by
+    simpa only [sub_eq_add_neg,neg_mul,add_comm t,mul_comm r] using
+      (hFi (a*(-r)+t) (Q*(-r)+t)).comp_mul_add (show -r≠0 by positivity)
+  unfold actualPairedDiscrepancyPrimitive
+  change r^(4-(k+1))*(actualPhysicalDiscrepancyPrimitive b (k+1) (t+r*Q)-
+    (-1:ℝ)^(k+1)*actualPhysicalDiscrepancyPrimitive b (k+1) (t-r*Q))-
+    r^(4-(k+1))*(actualPhysicalDiscrepancyPrimitive b (k+1) (t+r*a)-
+    (-1:ℝ)^(k+1)*actualPhysicalDiscrepancyPrimitive b (k+1) (t-r*a))=_
+  rw [intervalIntegral.integral_const_mul,
+    intervalIntegral.integral_sub hpi (hmi.const_mul _),
+    intervalIntegral.integral_const_mul]
+  have H₁ := actualPhysicalDiscrepancyPrimitive_step b k (t+r*a) (t+r*Q)
+  have H₂ := actualPhysicalDiscrepancyPrimitive_step b k (t-r*a) (t-r*Q)
+  change _ = r^(4-k)*((∫ q in a..Q,F (t+r*q))-
+    (-1:ℝ)^k*(∫ q in a..Q,F (t-r*q)))
+  have he : 4-k=(4-(k+1))+1 := by omega
+  rw [he,pow_succ,pow_succ]
+  linear_combination r^(4-(k+1))*(H₁+(-1:ℝ)^k*H₂-hplus-(-1:ℝ)^k*hminus)
+
+-- Direct actual-source finite bound for the existing normalized
+-- symmetric discrepancy (both endpoints on the positive donor range).
+theorem QuarticFourSignedPolePair.exists_pairedDiscrepancy_positiveWindow_cap :
+    ∃ C : ℝ, 0≤C ∧
+      ∀ {t q : ℝ}, (W : QuarticFourSignedPolePair t) →
+        0<t → 0<q → 5≤t-(t/16)*q →
+        |W.quarticScaleSymmetricWindowDiscrepancy q|≤
+          2*C*(t/16)^4*Real.log (t+(t/16)*q+4) := by
+  obtain ⟨C,hC,hD⟩ := exists_zetaMuWindowDiscrepancy_arbitrary_bound_at_five
+  refine ⟨C,hC,?_⟩
+  intro t q W ht hq hL
+  have hr : 0<t/16 := by positivity
+  have hLR : t-(t/16)*q<t+(t/16)*q := by nlinarith
+  have hb := hD _ _ hL hLR
+  have hl : Real.log (t-(t/16)*q+3)≤Real.log (t+(t/16)*q+4) :=
+    Real.log_le_log (by linarith) (by linarith)
+  unfold QuarticFourSignedPolePair.quarticScaleSymmetricWindowDiscrepancy
+  rw [abs_mul,abs_of_nonneg (by positivity),zetaMuCumulativeDiscrepancy_endpoint]
+  calc
+    _≤(t/16)^4*(C*(Real.log (t-(t/16)*q+3)+Real.log (t+(t/16)*q+4))) :=
+      mul_le_mul_of_nonneg_left hb (by positivity)
+    _≤_ := by
+      have H := mul_le_mul_of_nonneg_left (add_le_add_right hl _) (show 0≤(t/16)^4*C by positivity)
+      nlinarith only [H]
+
+#print axioms centeredZetaMuDiscrepancy_fixed_base
+#print axioms centeredZetaMuDiscrepancy_base_difference
+#print axioms centeredZetaMuDiscrepancy_intervalIntegrable_all
+#print axioms actualPhysicalDiscrepancyPrimitive_intervalIntegrable
+#print axioms QuarticFourSignedPolePair.actualPairedDiscrepancyPrimitive_zero
+#print axioms actualPhysicalDiscrepancyPrimitive_step
+#print axioms actualPairedDiscrepancyPrimitive_step
+#print axioms QuarticFourSignedPolePair.exists_pairedDiscrepancy_positiveWindow_cap
+
 end Synthesis
 
 

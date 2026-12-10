@@ -165,4 +165,78 @@ theorem hierarchy_telescopes (t : RankHierarchy) :
     simp only [rootRank, edgeCost, terminalRanks, branchRanks]
     omega
 
+/-- Three demands can be pairwise compatible but collectively incompatible. -/
+theorem triple_rank_separated {d : Nat} {r : Nat} {p a b c : Grid d}
+    (hr : gridRank p = r) (ha : ∀ i, p i ≤ a i)
+    (hb : ∀ i, p i ≤ b i) (hc : ∀ i, p i ≤ c i)
+    (hsep : gridRank (gridMeet (gridMeet a b) c) < r) : False := by
+  have h := predecessor_rank_le_meet
+    (u := gridMeet a b) (v := c) (p := p)
+    (fun i => le_min (ha i) (hb i)) hc
+  omega
+
+/-- A triple certificate guarantees at least two distinct crossing vertices. -/
+theorem triple_crossings_not_all_equal {d : Nat} {r : Nat}
+    {p q s a b c : Grid d}
+    (hr : gridRank p = r)
+    (ha : ∀ i, p i ≤ a i) (hb : ∀ i, q i ≤ b i)
+    (hc : ∀ i, s i ≤ c i)
+    (hsep : gridRank (gridMeet (gridMeet a b) c) < r) :
+    p ≠ q ∨ p ≠ s := by
+  by_cases hq : p = q
+  · right
+    intro hs
+    apply triple_rank_separated hr ha
+      (fun i => by rw [hq]; exact hb i)
+      (fun i => by rw [hs]; exact hc i) hsep
+  · exact Or.inl hq
+
+/-- A monotone unit-rank walk retains its entire sequence of vertices.
+    The unit coordinate steps of the original executor imply these guards. -/
+inductive UnitRankWalk {d : Nat} : Grid d → Grid d → List (Grid d) → Prop where
+  | stop (u : Grid d) : UnitRankWalk u u [u]
+  | step {u v w : Grid d} {xs : List (Grid d)}
+      (mono : ∀ i, u i ≤ v i)
+      (inc : gridRank v = gridRank u + 1)
+      (tail : UnitRankWalk v w xs) : UnitRankWalk u w (u :: xs)
+
+theorem unitRankWalk_mono {d : Nat} {u v : Grid d} {xs : List (Grid d)}
+    (h : UnitRankWalk u v xs) : ∀ i, u i ≤ v i := by
+  induction h with
+  | stop u => intro i; exact le_rfl
+  | step hm hi ht ih => intro i; exact le_trans (hm i) (ih i)
+
+/-- Every intermediate rank has a crossing on the original walk, and
+    that vertex is a coordinatewise predecessor of the original endpoint. -/
+theorem unitRankWalk_crossing {d : Nat} {u v : Grid d} {xs : List (Grid d)}
+    (h : UnitRankWalk u v xs) :
+    ∀ r, gridRank u ≤ r → r ≤ gridRank v →
+      ∃ p ∈ xs, gridRank p = r ∧ ∀ i, p i ≤ v i := by
+  induction h with
+  | stop u =>
+    intro r hl hu
+    exact ⟨u, by simp, by omega, fun _ => le_rfl⟩
+  | @step u v w xs hm hi ht ih =>
+    intro r hl hu
+    by_cases he : r = gridRank u
+    · exact ⟨u, by simp, he.symm,
+        fun i => le_trans (hm i) (unitRankWalk_mono ht i)⟩
+    · obtain ⟨p, hp, hr, hmono⟩ := ih r (by omega) hu
+      exact ⟨p, by simp [hp], hr, hmono⟩
+
+/-- Adjacent boundary compatibility: a retained vertex has an actual
+    predecessor in the previous boundary, not merely a previous count. -/
+def BoundaryCompatible {d : Nat} (P Q : Finset (Grid d)) : Prop :=
+  ∀ q ∈ Q, ∃ p ∈ P, (∀ i, p i ≤ q i) ∧ gridRank q = gridRank p + 1
+
+theorem boundary_reachable {d : Nat} (P Q : Finset (Grid d))
+    (h : BoundaryCompatible P Q) (Reach : Grid d → Prop)
+    (start : ∀ p ∈ P, Reach p)
+    (step : ∀ p q, Reach p → (∀ i, p i ≤ q i) →
+      gridRank q = gridRank p + 1 → Reach q) :
+    ∀ q ∈ Q, Reach q := by
+  intro q hq
+  obtain ⟨p, hp, hm, hr⟩ := h q hq
+  exact step p q (start p hp) hm hr
+
 end AgdaMirror.JMDMonsterAcquisition

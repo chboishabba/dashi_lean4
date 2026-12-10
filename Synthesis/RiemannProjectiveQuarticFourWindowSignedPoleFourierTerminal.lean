@@ -3534,4 +3534,203 @@ theorem QuarticFourSignedPolePair.physicalFourthCapPair_eq_primitive
 #print axioms quarticSymmetricCapPair_eq_integral
 #print axioms QuarticFourSignedPolePair.physicalFourthCapPair_eq_primitive
 
+
+
+-- Center base: use the literal recurrence, not a hypothetical fourth
+-- primitive, to access the already-proved cubic Cesaro identity.
+theorem QuarticFourSignedPolePair.actualPairedPrimitive_four_center_cesaro
+    {t q : ℝ} (ht : 0<t) (W : QuarticFourSignedPolePair t) (hq : 0≤q) :
+    actualPairedDiscrepancyPrimitive t t 4 q=
+      ∫ v in 0..q,(q-v)^3/6*W.quarticScaleSymmetricWindowDiscrepancy v := by
+  let A := W.quarticScaleSymmetricWindowDiscrepancy
+  let P := actualPairedDiscrepancyPrimitive t t
+  have step (k : ℕ) (hk : k<4) (v : ℝ) :
+      P (k+1) v=∫ x in 0..v,P k x := by
+    simpa only [P,actualPairedDiscrepancyPrimitive_center_zero,sub_zero] using
+      actualPairedDiscrepancyPrimitive_step ht t 0 v k hk
+  have h1 (v : ℝ) (hv : 0≤v) : P 1 v=anchoredPrimitive1 A 0 v := by
+    rw [step 0 (by norm_num),anchoredPrimitive1]
+    apply intervalIntegral.integral_congr
+    intro x hx
+    exact W.actualPairedDiscrepancyPrimitive_zero ht t x (Set.uIcc_of_le hv ▸ hx).1
+  have h2 (v : ℝ) (hv : 0≤v) : P 2 v=anchoredPrimitive2 A 0 v := by
+    rw [step 1 (by norm_num),anchoredPrimitive2]
+    apply intervalIntegral.integral_congr
+    intro x hx
+    exact h1 x (Set.uIcc_of_le hv ▸ hx).1
+  have h3 (v : ℝ) (hv : 0≤v) : P 3 v=anchoredPrimitive3 A 0 v := by
+    rw [step 2 (by norm_num),anchoredPrimitive3]
+    apply intervalIntegral.integral_congr
+    intro x hx
+    exact h2 x (Set.uIcc_of_le hv ▸ hx).1
+  have h4 : P 4 q=anchoredPrimitive4 A 0 q := by
+    rw [step 3 (by norm_num),anchoredPrimitive4]
+    apply intervalIntegral.integral_congr
+    intro x hx
+    exact h3 x (Set.uIcc_of_le hq ▸ hx).1
+  have hi : IntervalIntegrable A volume 0 q := by
+    refine (actualPairedDiscrepancyPrimitive_intervalIntegrable ht t 0 0 q).congr_ae ?_
+    rw [Filter.EventuallyEq,MeasureTheory.ae_restrict_iff' measurableSet_uIoc]
+    filter_upwards with x hx
+    rw [Set.uIoc_of_le hq] at hx
+    exact W.actualPairedDiscrepancyPrimitive_zero ht t x hx.1.le
+  exact h4.trans (anchoredPrimitive4_eq_cubic_cesaro hq hi)
+
+-- Literal cap pairing in the center-base chart, in normalized coordinates.
+def normalizedCenterCap (t r v y : ℝ) : ℝ :=
+  (max 0 (v-|y-t|/r))^4/24
+
+theorem normalizedCenterCap_continuous (t r v : ℝ) :
+    Continuous (normalizedCenterCap t r v) := by
+  unfold normalizedCenterCap
+  fun_prop
+
+theorem normalizedCenterCap_eq_physical
+    {t r v y : ℝ} (hr : 0<r) :
+    r^4*normalizedCenterCap t r v y=quarticSymmetricCapWeight t 0 (r*v) y := by
+  unfold normalizedCenterCap quarticSymmetricCapWeight
+  rw [max_eq_right (abs_nonneg _)]
+  have h : r*max 0 (v-|y-t|/r)=max 0 (r*v-|y-t|) := by
+    by_cases H : 0≤v-|y-t|/r
+    · rw [max_eq_right H,max_eq_right (by
+        have H' := mul_nonneg hr.le H
+        have he : r*(v-|y-t|/r)=r*v-|y-t| := by field_simp [hr.ne'] <;> ring
+        rwa [he] at H')]
+      field_simp [hr.ne'] <;> ring
+    · rw [max_eq_left (le_of_not_ge H),max_eq_left (by
+        have H' := mul_nonpos_of_nonneg_of_nonpos hr.le (le_of_not_ge H)
+        have he : r*(v-|y-t|/r)=r*v-|y-t| := by field_simp [hr.ne'] <;> ring
+        rwa [he] at H')]
+      ring
+  rw [← h,mul_pow]
+  ring
+
+theorem QuarticFourSignedPolePair.actualPairedPrimitive_four_center_cap
+    {t v : ℝ} (ht : 0<t) (W : QuarticFourSignedPolePair t) (hv : 0≤v) :
+    actualPairedDiscrepancyPrimitive t t 4 v=
+      (t/16)^4*zetaWindowMinusMuPair (t-(t/16)*v) (t+(t/16)*v)
+        (normalizedCenterCap t (t/16) v) := by
+  let r := t/16
+  have hr : 0<r := by dsimp [r]; positivity
+  let f : ℝ→ℝ := fun s=>(r*v-s)^3/6*zetaMuCumulativeDiscrepancy (t-s) (t+s)
+  have H := quarticSymmetricCapPair_eq_integral
+    (t:=t) (s0:=0) (S:=r*v) (by norm_num) (mul_nonneg hr.le hv)
+  have hs := intervalIntegral.smul_integral_comp_mul_add (f:=f) (a:=0) (b:=v) r 0
+  simp only [mul_zero,add_zero,smul_eq_mul] at hs
+  have he : (fun q=> (v-q)^3/6*W.quarticScaleSymmetricWindowDiscrepancy q)=
+      fun q=>r*f (r*q) := by
+    funext q
+    unfold QuarticFourSignedPolePair.quarticScaleSymmetricWindowDiscrepancy
+    dsimp [r,f]
+    ring
+  rw [W.actualPairedPrimitive_four_center_cesaro ht hv,he,
+    intervalIntegral.integral_const_mul,hs,← H]
+  rw [← zetaWindowMinusMuPair_smul _ _ _ (normalizedCenterCap_continuous t r v)]
+  congr 1
+  funext y
+  exact (normalizedCenterCap_eq_physical (t:=t) (v:=v) (y:=y) hr).symm
+
+theorem normalizedCenterCap_zero_outside
+    {t r v y : ℝ} (hr : 0<r) (hy : r*v≤|y-t|) :
+    normalizedCenterCap t r v y=0 := by
+  unfold normalizedCenterCap
+  rw [max_eq_left (sub_nonpos.mpr ((le_div_iff₀ hr).2 (by simpa [mul_comm] using hy)))]
+  norm_num
+
+-- Re-evaluate all five caps on one common outer window, where every
+-- newly admitted endpoint receives exactly zero weight.
+theorem QuarticFourSignedPolePair.actualPairedPrimitive_four_common_cap
+    {t v V : ℝ} (ht : 0<t) (W : QuarticFourSignedPolePair t)
+    (hv : 0≤v) (hV : v≤V) :
+    actualPairedDiscrepancyPrimitive t t 4 v=
+      (t/16)^4*zetaWindowMinusMuPair (t-(t/16)*V) (t+(t/16)*V)
+        (normalizedCenterCap t (t/16) v) := by
+  let r := t/16
+  have hr : 0<r := by dsimp [r]; positivity
+  have hh := mul_le_mul_of_nonneg_left hV hr.le
+  have hv' := mul_nonneg hr.le hv
+  rw [W.actualPairedPrimitive_four_center_cap ht hv]
+  congr 1
+  symm
+  apply zetaWindowMinusMuPair_zero_extend
+    (show t-r*V≤t-r*v by linarith)
+    (show t-r*v≤t+r*v by linarith)
+    (show t+r*v≤t+r*V by linarith)
+    (normalizedCenterCap_continuous t r v)
+  · intro y hy
+    apply normalizedCenterCap_zero_outside hr
+    exact le_trans (by linarith [hy.2]) (neg_le_abs (y-t))
+  · intro y hy
+    apply normalizedCenterCap_zero_outside hr
+    exact le_trans (by linarith [hy.1]) (le_abs_self (y-t))
+
+-- The exact actual five-box observation. No shell approximation and
+-- no independent zero-count estimate occurs in this equality.
+theorem QuarticFourSignedPolePair.actualPairedFourthFive_eq_fourBoxPair
+    {t q h : ℝ} (ht : 0<t) (W : QuarticFourSignedPolePair t)
+    (b : ℝ) (hh : 0<h) (hq : 2*h≤q) :
+    pairedFourthFive (actualPairedDiscrepancyPrimitive b t 4) q h=
+      h^4*W.actualFourBoxPair q h := by
+  rw [W.actualPairedFourthFive_base_invariant ht b q h hh.le hq]
+  let r := t/16
+  let V := q+2*h
+  let A := t-r*V
+  let B := t+r*V
+  let K := normalizedCenterCap t r
+  let J := zetaWindowMinusMuPair A B
+  have hc (v : ℝ) := normalizedCenterCap_continuous t r v
+  have H (v : ℝ) (hv : 0≤v) (hV : v≤V) :
+      actualPairedDiscrepancyPrimitive t t 4 v=r^4*J (K v) :=
+    W.actualPairedPrimitive_four_common_cap ht hv hV
+  have h1 := H (q-2*h) (by linarith) (by dsimp [V]; linarith)
+  have h2 := H (q-h) (by linarith) (by dsimp [V]; linarith)
+  have h3 := H q (by linarith) (by dsimp [V]; linarith)
+  have h4 := H (q+h) (by linarith) (by dsimp [V]; linarith)
+  have h5 := H (q+2*h) (by linarith) (by dsimp [V]; linarith)
+  let f1 := K (q-2*h)
+  let f2 := fun y=>4*K (q-h) y
+  let f3 := fun y=>6*K q y
+  let f4 := fun y=>4*K (q+h) y
+  let f5 := K (q+2*h)
+  have hf1 : Continuous f1 := hc _
+  have hf2 : Continuous f2 := continuous_const.mul (hc _)
+  have hf3 : Continuous f3 := continuous_const.mul (hc _)
+  have hf4 : Continuous f4 := continuous_const.mul (hc _)
+  have hf5 : Continuous f5 := hc _
+  have he : (fun y=>f1 y-f2 y+f3 y-f4 y+f5 y)=
+      fun y=>h^4*pairedFourBoxCDF h (q-|y-t|/r) := by
+    funext y
+    have H := pairedFourthFive_hinge_eq_CDF q (|y-t|/r) h hh.ne'
+    simpa only [pairedFourthFive,normalizedCenterCap,K,f1,f2,f3,f4,f5] using H
+  have hj : J (fun y=>f1 y-f2 y+f3 y-f4 y+f5 y)=
+      J f1-J f2+J f3-J f4+J f5 := by
+    dsimp [J]
+    rw [zetaWindowMinusMuPair_add _ _ (((hf1.sub hf2).add hf3).sub hf4) hf5,
+      zetaWindowMinusMuPair_sub _ _ ((hf1.sub hf2).add hf3) hf4,
+      zetaWindowMinusMuPair_add _ _ (hf1.sub hf2) hf3,
+      zetaWindowMinusMuPair_sub _ _ hf1 hf2]
+  have hcont : Continuous (fun y=>pairedFourBoxCDF h (q-|y-t|/r)) := by
+    unfold pairedFourBoxCDF
+    fun_prop
+  rw [he] at hj
+  dsimp [J] at hj
+  rw [zetaWindowMinusMuPair_smul _ _ _ hcont] at hj
+  dsimp [f1,f2,f3,f4,f5] at hj
+  rw [zetaWindowMinusMuPair_smul _ _ _ (hc _),
+    zetaWindowMinusMuPair_smul _ _ _ (hc _),
+    zetaWindowMinusMuPair_smul _ _ _ (hc _)] at hj
+  unfold pairedFourthFive
+  rw [h1,h2,h3,h4,h5]
+  unfold QuarticFourSignedPolePair.actualFourBoxPair
+  dsimp [J,A,B,V,K,r] at *
+  linear_combination -(t/16)^4*hj
+
+#print axioms QuarticFourSignedPolePair.actualPairedPrimitive_four_center_cesaro
+#print axioms normalizedCenterCap_continuous
+#print axioms normalizedCenterCap_eq_physical
+#print axioms QuarticFourSignedPolePair.actualPairedPrimitive_four_center_cap
+#print axioms normalizedCenterCap_zero_outside
+#print axioms QuarticFourSignedPolePair.actualPairedPrimitive_four_common_cap
+#print axioms QuarticFourSignedPolePair.actualPairedFourthFive_eq_fourBoxPair
+
 end Synthesis

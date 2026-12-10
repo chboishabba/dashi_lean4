@@ -1,5 +1,7 @@
 import Synthesis.RiemannProjectiveQuarticFourWindowSignedPoleConeDecomposition
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
+import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
+import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
 
 /-!
 # Quantitative local remainder bounds for the joint quartic G3 kernel
@@ -3624,7 +3626,9 @@ theorem horizontalAperture_atom_error {a d u : ℝ} (hu : |a*u| ≤ 1) :
         ((mul_le_mul_of_nonneg_left hb (abs_nonneg _)).trans
           (by simpa using hh))
         (mul_le_mul_of_nonneg_left hc (by positivity))
-    _ = _ := by rw [pow_abs, pow_abs]; norm_num <;> ring
+    _ = _ := by
+      rw [show |a*u|^4=(a*u)^4 by rw [show (4:ℕ)=2*2 by norm_num,pow_mul,sq_abs,pow_mul],sq_abs]
+      ring
 
 noncomputable def centeredHorizontalApertureAt (t : ℝ) (n : ℕ) (u : ℝ) : ℝ := by
   classical
@@ -3714,5 +3718,98 @@ theorem centeredHorizontalApertureAt_positive (t : ℝ) (n : ℕ) (u : ℝ)
 #print axioms centeredHorizontalApertureAt_error
 #print axioms centeredHorizontalCurvatureAt_le_aperture
 #print axioms centeredHorizontalApertureAt_positive
+
+
+
+-- Existing Mathlib exponential integral gives the classical resolvent.
+-- This is the exact finite-cloud weld, not an infinite Weil interchange.
+private theorem horizontalLaplaceCos {v : ℝ} (hv : 0<v) (d : ℝ) :
+    IntegrableOn (fun u : ℝ => Real.exp (-v*u)*Real.cos (d*u)) (Ioi 0) ∧
+      (∫ u in Ioi (0:ℝ),Real.exp (-v*u)*Real.cos (d*u))=v/(v^2+d^2) := by
+  let z : ℂ := -(v:ℂ)+(d:ℂ)*Complex.I
+  have hz : z.re<0 := by simp [z]; linarith
+  have he (u : ℝ) : (Complex.exp (z*(u:ℂ))).re=Real.exp (-v*u)*Real.cos (d*u) := by
+    rw [Complex.exp_re]
+    simp [z,Complex.mul_re,Complex.mul_im]
+  have hi := integrableOn_exp_mul_complex_Ioi hz 0
+  have hir : IntegrableOn (fun u : ℝ => (Complex.exp (z*(u:ℂ))).re) (Ioi 0) :=
+    Complex.reCLM.integrable_comp hi
+  refine ⟨by simpa only [he] using hir,?_⟩
+  have h := congrArg Complex.re (integral_exp_mul_complex_Ioi hz 0)
+  rw [← integral_re hi] at h
+  simp only [he,mul_zero,Complex.exp_zero] at h
+  rw [h]
+  rw [show (-1:ℂ)/z= -z⁻¹ by ring,Complex.neg_re,Complex.inv_re,Complex.normSq_apply]
+  simp [z]
+  ring
+
+theorem horizontalAperture_atom_laplace {w a : ℝ} (ha : |a|<w) (d : ℝ) :
+    IntegrableOn (fun u : ℝ => Real.exp (-w*u)*
+      ((Real.cosh (a*u)-1)*Real.cos (d*u))) (Ioi 0) ∧
+    2*(∫ u in Ioi (0:ℝ),Real.exp (-w*u)*
+      ((Real.cosh (a*u)-1)*Real.cos (d*u))) =
+      (w-a)/((w-a)^2+d^2)+(w+a)/((w+a)^2+d^2)-2*w/(w^2+d^2) := by
+  have h := abs_lt.mp ha
+  have hw : 0<w := (abs_nonneg a).trans_lt ha
+  obtain ⟨hm,hmi⟩ := horizontalLaplaceCos (show 0<w-a by linarith) d
+  obtain ⟨hp,hpi⟩ := horizontalLaplaceCos (show 0<w+a by linarith) d
+  obtain ⟨h0,h0i⟩ := horizontalLaplaceCos hw d
+  let fm := fun u : ℝ => Real.exp (-(w-a)*u)*Real.cos (d*u)
+  let fp := fun u : ℝ => Real.exp (-(w+a)*u)*Real.cos (d*u)
+  let f0 := fun u : ℝ => Real.exp (-w*u)*Real.cos (d*u)
+  have he (u : ℝ) : Real.exp (-w*u)*((Real.cosh (a*u)-1)*Real.cos (d*u)) =
+      (fm u+fp u)/2-f0 u := by
+    unfold fm fp f0
+    rw [Real.cosh_eq,show -(w-a)*u= -w*u+a*u by ring,
+      show -(w+a)*u= -w*u+ -(a*u) by ring,Real.exp_add,Real.exp_add]
+    ring
+  constructor
+  · simp only [he]
+    exact ((hm.add hp).div_const 2).sub h0
+  · simp only [he]
+    rw [integral_sub ((hm.add hp).div_const 2) h0,integral_div,integral_add hm hp]
+    change 2*(((∫ u in Ioi (0:ℝ),fm u)+(∫ u in Ioi (0:ℝ),fp u))/2-
+      (∫ u in Ioi (0:ℝ),f0 u))=_
+    rw [show (∫ u in Ioi (0:ℝ),fm u)=_ from hmi,
+      show (∫ u in Ioi (0:ℝ),fp u)=_ from hpi,
+      show (∫ u in Ioi (0:ℝ),f0 u)=_ from h0i]
+    ring
+
+theorem centeredHorizontalApertureAt_laplace (t : ℝ) (n : ℕ) (w : ℝ)
+    (hw : ∀ rho ∈ centeredZeroFinset t n, |heightOf rho|<w) :
+    2*(∫ u in Ioi (0:ℝ),Real.exp (-w*u)*centeredHorizontalApertureAt t n u) =
+      ∑ rho ∈ centeredZeroFinset t n,
+        ((zetaZeroConfig).mult (rho : ℂ):ℝ) *
+          ((w-heightOf rho)/((w-heightOf rho)^2+((rho:ℂ).im-t)^2)+
+           (w+heightOf rho)/((w+heightOf rho)^2+((rho:ℂ).im-t)^2)-
+           2*w/(w^2+((rho:ℂ).im-t)^2)) := by
+  classical
+  let atom := fun (rho : Zeros) (u : ℝ) =>
+    ((zetaZeroConfig).mult (rho : ℂ):ℝ) *
+      (Real.exp (-w*u)*((Real.cosh (heightOf rho*u)-1)*Real.cos (((rho:ℂ).im-t)*u)))
+  have hi : ∀ rho ∈ centeredZeroFinset t n,
+      IntegrableOn (atom rho) (Ioi (0:ℝ)) := by
+    intro rho hr
+    exact (horizontalAperture_atom_laplace (hw rho hr) ((rho:ℂ).im-t)).1.const_mul _
+  have he (u : ℝ) : Real.exp (-w*u)*centeredHorizontalApertureAt t n u=
+      ∑ rho ∈ centeredZeroFinset t n,atom rho u := by
+    unfold centeredHorizontalApertureAt
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro rho hr
+    dsimp [atom]
+    ring
+  simp only [he]
+  rw [integral_finset_sum _ hi,Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro rho hr
+  dsimp [atom]
+  rw [integral_const_mul]
+  have h := (horizontalAperture_atom_laplace (hw rho hr) ((rho:ℂ).im-t)).2
+  have h' := congrArg (fun x : ℝ => ((zetaZeroConfig).mult (rho:ℂ):ℝ)*x) h
+  linarith only [h']
+
+#print axioms horizontalAperture_atom_laplace
+#print axioms centeredHorizontalApertureAt_laplace
 
 end Synthesis

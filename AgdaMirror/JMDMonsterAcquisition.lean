@@ -361,9 +361,29 @@ theorem anchored_rank_exists {d : Nat} (a m : Grid d)
       · intro j
         by_cases hj : j = i
         · subst j
-          simpa [next] using hi
+          simpa [next] using (Nat.succ_le_of_lt hi)
         · simpa [next, hj] using hqm j
-      · simp [gridRank, next, Finset.sum_add_distrib, ← gridRank, hqr]
+      · have hsum : gridRank next = gridRank q + 1 := by
+          unfold gridRank
+          simp [next, Finset.sum_add_distrib]
+        omega
+
+
+/-- Necessary and sufficient geometric condition, including the
+    predecessor anchor. This is independent of any enumeration cap. -/
+theorem anchored_rank_iff {d : Nat} (a m : Grid d) (r : Nat) :
+    (∃ q : Grid d, (∀ i, a i ≤ q i) ∧
+      (∀ i, q i ≤ m i) ∧ gridRank q = r) ↔
+    (∀ i, a i ≤ m i) ∧ gridRank a ≤ r ∧ r ≤ gridRank m := by
+  constructor
+  · rintro ⟨q, haq, hqm, hqr⟩
+    refine ⟨fun i => le_trans (haq i) (hqm i), ?_, ?_⟩
+    · rw [← hqr]
+      exact gridRank_mono haq
+    · rw [← hqr]
+      exact gridRank_mono hqm
+  · rintro ⟨ham, ha, hm⟩
+    exact anchored_rank_exists a m ham r ha hm
 
 /-- A support includes exactly the original demands above a vertex. -/
 def rankSupport {d : Nat} (U : Finset (Grid d)) (p : Grid d) :

@@ -442,4 +442,72 @@ theorem clipped_forest_savings (lo hi : Int) (t : RankHierarchy) :
       simp [positiveForest, h, List.map_append, List.sum_append,
         ha, hb, clippedSavings, hz]
 
+/-- The resources of a packing dual may be original terminal identities or
+    additional conflict cliques. Each is consumed by at most one selected group. -/
+theorem packing_dual_bound {G R : Type*} [DecidableEq G] [DecidableEq R]
+    (selected : Finset G) (resources : Finset R)
+    (incidence : G → R → Bool) (price : R → Nat)
+    (reward : G → Nat) (scale : Nat)
+    (dominates : ∀ g ∈ selected, scale * reward g ≤
+      ∑ r ∈ resources, if incidence g r then price r else 0)
+    (exclusive : ∀ r ∈ resources, ∀ g ∈ selected, ∀ h ∈ selected,
+      incidence g r = true → incidence h r = true → g = h) :
+    scale * (∑ g ∈ selected, reward g) ≤ ∑ r ∈ resources, price r := by
+  classical
+  have hcap : ∀ r ∈ resources,
+      (∑ g ∈ selected, if incidence g r then price r else 0) ≤ price r := by
+    intro r hr
+    by_cases hex : ∃ g ∈ selected, incidence g r = true
+    · obtain ⟨g, hg, hi⟩ := hex
+      have heq :
+          (∑ h ∈ selected, if incidence h r then price r else 0) =
+            (if incidence g r then price r else 0) := by
+        apply Finset.sum_eq_single g
+        · intro h hh hne
+          have hf : incidence h r = false := by
+            cases hb : incidence h r
+            · rfl
+            · exact False.elim (hne (exclusive r hr h hh g hg hb hi))
+          simp [hf]
+        · intro hn
+          exact False.elim (hn hg)
+      rw [heq]
+      simp [hi]
+    · have hz : (∑ g ∈ selected, if incidence g r then price r else 0) = 0 := by
+        apply Finset.sum_eq_zero
+        intro g hg
+        have hf : incidence g r = false := by
+          cases hb : incidence g r
+          · rfl
+          · exact False.elim (hex ⟨g, hg, hb⟩)
+        simp [hf]
+      rw [hz]
+      exact Nat.zero_le _
+  calc
+    scale * (∑ g ∈ selected, reward g) =
+        ∑ g ∈ selected, scale * reward g := by rw [Finset.mul_sum]
+    _ ≤ ∑ g ∈ selected, ∑ r ∈ resources,
+        if incidence g r then price r else 0 := Finset.sum_le_sum dominates
+    _ = ∑ r ∈ resources, ∑ g ∈ selected,
+        if incidence g r then price r else 0 := Finset.sum_comm
+    _ ≤ ∑ r ∈ resources, price r := Finset.sum_le_sum hcap
+
+/-- Pairwise-intersecting groups constitute an exclusive resource for
+    a disjoint forest packing, even without a common terminal. -/
+theorem conflict_clique_exclusive {α : Type*} [DecidableEq α]
+    (selected clique : Finset (Finset α))
+    (disjointGroups : ∀ g ∈ selected, ∀ h ∈ selected, g ≠ h →
+      Disjoint g h)
+    (conflicts : ∀ g ∈ clique, ∀ h ∈ clique, g ≠ h →
+      ¬ Disjoint g h) :
+    ∀ g ∈ selected, ∀ h ∈ selected, g ∈ clique → h ∈ clique → g = h := by
+  intro g hg h hh gc hc
+  by_contra hne
+  exact conflicts g gc h hc hne (disjointGroups g hg h hh hne)
+
+/-- Reconcile an integer upper bound on forest savings with a lower
+    bound on clipped acquisition expenditure. -/
+theorem window_cost_lower (baseline saving cap : Int) (h : saving ≤ cap) :
+    baseline - cap ≤ baseline - saving := by omega
+
 end AgdaMirror.JMDMonsterAcquisition

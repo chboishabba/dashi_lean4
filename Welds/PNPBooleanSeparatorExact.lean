@@ -437,3 +437,61 @@ theorem deadSuffixReuse155 {Row Var : Type*}
   exact dead ⟨x, (frontierContinuation_iff Inc live future scope a b same x).2 hx⟩
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+-- §156: original row identities are never quotiented by physical storage.
+-- Slots may be reused only on disjoint closed owner-stage lifetimes.
+def slotObservation156 {Row Slot : Type*} (live : Row → Prop)
+    (slot : Row → Slot) (covered : Row → Prop) (k : Slot) : Prop :=
+  ∃ r, live r ∧ slot r = k ∧ covered r
+
+theorem slotDecode156 {Row Slot : Type*} (live : Row → Prop)
+    (slot : Row → Slot) (covered : Row → Prop)
+    (inj : ∀ r s, live r → live s → slot r = slot s → r = s)
+    (r : Row) (hr : live r) :
+    slotObservation156 live slot covered (slot r) ↔ covered r := by
+  constructor
+  · rintro ⟨s, hs, eq, hc⟩
+    have h := inj s r hs hr eq
+    exact h ▸ hc
+  · intro hc
+    exact ⟨r, hr, rfl, hc⟩
+
+-- Copying the physical bank needs no slot permutation: continuing rows
+-- retain their slot; retired and not-yet-born rows have zero coverage.
+theorem slotCopy156 {Row Slot : Type*} (old next : Row → Prop)
+    (slot : Row → Slot) (covered : Row → Prop)
+    (scope : ∀ r, covered r → old r ∧ next r) (k : Slot) :
+    slotObservation156 old slot covered k ↔
+      slotObservation156 next slot covered k := by
+  constructor
+  · rintro ⟨r, _, hk, hc⟩
+    exact ⟨r, (scope r hc).2, hk, hc⟩
+  · rintro ⟨r, _, hk, hc⟩
+    exact ⟨r, (scope r hc).1, hk, hc⟩
+
+-- Slot equality is sufficient for the same-stage witness consumer only;
+-- it is not equality of incoming original source histories.
+theorem slotDeadReuse156 {Row Var Slot : Type*}
+    (Inc : Row → Var → Prop) (live : Row → Prop) (future : Var → Prop)
+    (slot : Row → Slot) (a b : Row → Prop)
+    (inj : ∀ r s, live r → live s → slot r = slot s → r = s)
+    (scope : ∀ j v, future v → Inc j v → live j)
+    (same : ∀ k, slotObservation156 live slot a k ↔
+      slotObservation156 live slot b k)
+    (dead : ¬ ∃ x, FrontierAccept Inc live future a x) :
+    ¬ ∃ x, FrontierAccept Inc live future b x := by
+  apply deadSuffixReuse155 Inc live future scope a b
+  · intro r hr
+    exact (slotDecode156 live slot a inj r hr).symm.trans
+      ((same (slot r)).trans (slotDecode156 live slot b inj r hr))
+  · exact dead
+
+-- The inactive default trit is literally reject on old one, zero on old zero.
+theorem inactiveCell156 :
+    readCell155 1 false = some false ∧ readCell155 1 true = none := by
+  decide
+
+end PNPBooleanSeparator

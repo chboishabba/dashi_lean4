@@ -25,3 +25,7 @@ The mirror keeps these distinctions exact:
 
 The Lean mirror does not strengthen the Agda claim.
 Agda remains golden.
+
+## F8 conformal wall mirror
+
+[AgdaMirror/F8ConformalWall.lean](AgdaMirror/F8ConformalWall.lean) mirrors the exact signed characteristic pair, cross-channel cancellation, cone margins, and conformal lower rows of the golden Agda F8 owner. It does not assert a continuum PDE theorem, native evolution, or physical admission. Lean kernel execution is pending; the Agda repository retains the analytical proof and source replay.

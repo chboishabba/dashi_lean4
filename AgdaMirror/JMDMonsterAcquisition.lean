@@ -80,4 +80,89 @@ theorem optimum_exact (t : CostTree) :
     Realizes t (optimum t) ∧ ∀ n, Realizes t n → optimum t ≤ n :=
   ⟨optimum_realizes t, fun _ h => optimum_lower h⟩
 
+/-! Unit-grid rank-cut certificates and binary hierarchy accounting.
+The executable subset search is in the Agda companion repository.
+Neither theorem assumes that a greedy hierarchy is optimal. -/
+abbrev Grid (d : Nat) := Fin d → Nat
+
+def gridRank {d : Nat} (v : Grid d) : Nat := ∑ i, v i
+
+def gridMeet {d : Nat} (u v : Grid d) : Grid d :=
+  fun i => min (u i) (v i)
+
+/-- A shared predecessor cannot exceed the meet rank. -/
+theorem predecessor_rank_le_meet {d : Nat} {p u v : Grid d}
+    (hu : ∀ i, p i ≤ u i) (hv : ∀ i, p i ≤ v i) :
+    gridRank p ≤ gridRank (gridMeet u v) := by
+  unfold gridRank gridMeet
+  exact Finset.sum_le_sum (fun i _ => le_min (hu i) (hv i))
+
+/-- Two demands separated at rank r cannot use the same rank-r node. -/
+theorem rank_cut_separated {d : Nat} {r : Nat} {p u v : Grid d}
+    (hp : gridRank p = r) (hu : ∀ i, p i ≤ u i)
+    (hv : ∀ i, p i ≤ v i) (hsep : gridRank (gridMeet u v) < r) :
+    False := by
+  have h := predecessor_rank_le_meet hu hv
+  omega
+
+/-- All certified witness pairs (rank, demand) inject into the network
+    by their actual rank-crossing vertex. Different ranks also separate.
+    The caller must supply crossings from the original unit-step paths. -/
+theorem rank_cut_card_le {d : Nat}
+    (W : Finset (Nat × Grid d)) (N : Finset (Grid d))
+    (crossing : Nat × Grid d → Grid d)
+    (mem : ∀ a ∈ W, crossing a ∈ N)
+    (hr : ∀ a ∈ W, gridRank (crossing a) = a.1)
+    (below : ∀ a ∈ W, ∀ i, crossing a i ≤ a.2 i)
+    (sep : ∀ a ∈ W, ∀ b ∈ W, a ≠ b → a.1 = b.1 →
+      gridRank (gridMeet a.2 b.2) < a.1) :
+    W.card ≤ N.card := by
+  classical
+  apply Finset.card_le_card_of_injOn crossing mem
+  intro a ha b hb heq
+  by_contra hne
+  have hrs : a.1 = b.1 := (hr a ha).symm.trans
+    ((congrArg gridRank heq).trans (hr b hb))
+  apply rank_cut_separated (hr a ha) (below a ha)
+    (fun i => by rw [heq]; exact below b hb i) (sep a ha b hb hne hrs)
+
+/-- Local signed accounting for a binary branch. Increasing the
+    branch rank by delta reduces total incoming-plus-outgoing cost
+    by delta, provided the new point stays between parent and children. -/
+theorem binary_branch_raise (p b b' l r : Int)
+    (h : b ≤ b') :
+    (b' - p) + (l - b') + (r - b') ≤
+      (b - p) + (l - b) + (r - b) := by omega
+
+/-- A binary hierarchy of rank-labelled vertices, with a root-to-node
+    entry charged separately. Signed telescoping avoids truncated subtraction. -/
+inductive RankHierarchy where
+  | terminal : Int → RankHierarchy
+  | branch : Int → RankHierarchy → RankHierarchy → RankHierarchy
+
+def rootRank : RankHierarchy → Int
+  | .terminal r => r
+  | .branch r _ _ => r
+
+def terminalRanks : RankHierarchy → Int
+  | .terminal r => r
+  | .branch _ a b => terminalRanks a + terminalRanks b
+
+def branchRanks : RankHierarchy → Int
+  | .terminal _ => 0
+  | .branch r a b => r + branchRanks a + branchRanks b
+
+def edgeCost : RankHierarchy → Int
+  | .terminal _ => 0
+  | .branch r a b =>
+      rootRank a - r + (rootRank b - r) + edgeCost a + edgeCost b
+
+theorem hierarchy_telescopes (t : RankHierarchy) :
+    rootRank t + edgeCost t = terminalRanks t - branchRanks t := by
+  induction t with
+  | terminal r => simp [rootRank, edgeCost, terminalRanks, branchRanks]
+  | branch r a b ha hb =>
+    simp only [rootRank, edgeCost, terminalRanks, branchRanks]
+    omega
+
 end AgdaMirror.JMDMonsterAcquisition

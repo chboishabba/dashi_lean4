@@ -313,3 +313,46 @@ theorem equalEndpointFuture152 {A S Y : Type*} (step : A → S → S)
   rw [same]
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+-- A path rank selects one child interval. Empty suffix blocks contain
+-- no rank. Rebase to the child without identifying incoming paths.
+theorem rankBlockSplit153 (base a b rank : Nat)
+    (lo : base ≤ rank) (hi : rank < base + (a + b)) :
+    (base ≤ rank ∧ rank < base + a) ∨
+    (base + a ≤ rank ∧ rank < base + a + b) := by
+  omega
+
+theorem rankBlockRebase153 (base size rank : Nat)
+    (lo : base ≤ rank) (hi : rank < base + size) :
+    rank - base < size ∧ base + (rank - base) = rank := by
+  omega
+
+theorem rankBlockDisjoint153 (base a b rank : Nat) :
+    ¬ ((base ≤ rank ∧ rank < base + a) ∧
+       (base + a ≤ rank ∧ rank < base + a + b)) := by
+  omega
+
+theorem readWordAppend153 {A S : Type*} (step : A → S → S)
+    (xs ys : List A) (s : S) :
+    readWord151 step (xs ++ ys) s =
+      readWord151 step ys (readWord151 step xs s) := by
+  induction xs generalizing s with
+  | nil => rfl
+  | cons a xs ih => exact ih (step a s)
+
+-- Skip contributes a model event, not a selected column. This mirrors
+-- the Blaze source-boundary distinction, not its literal clock.
+def skipPoint153 {V A : Type*} (p : V × List (Option A)) :
+    V × List (Option A) := (p.1, none :: p.2)
+
+theorem skipPointDistinct153 {V A : Type*} (p : V × List (Option A)) :
+    p.1 = (skipPoint153 p).1 ∧ p ≠ skipPoint153 p := by
+  refine ⟨rfl, ?_⟩
+  intro h
+  have e := congrArg (fun q : V × List (Option A) => q.2.length) h
+  simp [skipPoint153] at e
+
+end PNPBooleanSeparator

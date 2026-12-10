@@ -750,16 +750,18 @@ theorem phasePathSound161 {V : Type*} (edge : V → V → Prop)
   classical
   induction path with
   | nil u => simp
-  | @step u v w p path ih =>
-    have he := opp v w ‹edge v w›
+  | @step u v w p path hEdge ih =>
+    have he := opp v w hEdge
     cases p <;> simp at ih ⊢ <;> tauto
 
 theorem oddPhaseImpossible161 {V : Type*} (edge : V → V → Prop)
     (x : V → Prop) (opp : ∀ u v, edge u v → (x v ↔ ¬ x u))
     (u : V) (cycle : PhasePath161 edge u u true) : False := by
-  have h := phasePathSound161 edge x opp cycle
-  simp at h
-  tauto
+  have h : x u ↔ ¬ x u := by
+    simpa using phasePathSound161 edge x opp cycle
+  by_cases hx : x u
+  · exact (h.mp hx) hx
+  · exact hx (h.mpr hx)
 
 theorem phaseOverlapImpossible161 {Row Var : Type*}
     (Inc : Row → Var → Prop) (live : Row → Prop) (future : Var → Prop)

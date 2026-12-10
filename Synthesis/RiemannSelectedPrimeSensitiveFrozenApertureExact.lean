@@ -1048,4 +1048,141 @@ theorem frozenTrit_schedule_radius {r : ℝ} (hr : 1280≤r) :
 #print axioms frozenTritApply_L1
 #print axioms frozenTrit_schedule_radius
 
+
+
+-- Finite jet filtration on the actual dual translated waves.
+def frozenTritJetSpan (z : ℂ) (n : ℕ) (W : ℝ → ℂ) : Prop :=
+  ∃ c : Fin n → ℂ, ∀ u, W u=∑ j : Fin n,c j*frozenWaveJet z j.val u
+
+theorem frozenTritDual_sum (h b : ℝ) {ι : Type*} (S : Finset ι)
+    (F : ι → ℝ → ℂ) (u : ℝ) :
+    frozenTritDual h b (fun x => ∑ j∈S,F j x) u=
+      ∑ j∈S,frozenTritDual h b (F j) u := by
+  classical
+  unfold frozenTritDual
+  rw [Finset.mul_sum,Finset.mul_sum,← Finset.sum_add_distrib,
+    ← Finset.sum_add_distrib,Finset.sum_div]
+
+theorem frozenTritDual_smul (h b : ℝ) (c : ℂ) (F : ℝ → ℂ) (u : ℝ) :
+    frozenTritDual h b (fun x => c*F x) u=c*frozenTritDual h b F u := by
+  unfold frozenTritDual
+  ring
+
+-- A source wave of degree k has no degree-k output if its multiplier
+-- vanishes. The actual lower coefficients are retained, not discarded.
+theorem frozenTrit_dual_jet_lower (h b : ℝ) (z : ℂ) (k : ℕ)
+    (hz : frozenTritMultiplier h b z=0) :
+    frozenTritJetSpan z k (frozenTritDual h b (frozenWaveJet z k)) := by
+  refine ⟨fun j => frozenTritJetCoeff h b z k j.val,?_⟩
+  intro u
+  rw [frozenTrit_dual_jet,hz,zero_mul,zero_add,← Fin.sum_univ_eq_sum_range]
+
+-- Jet closure under *any* three-tap translation, and degree drop under
+-- a zero multiplier, are the same triangular finite coefficient chart.
+theorem frozenTrit_jetSpan_lower (h b : ℝ) (z : ℂ) (n : ℕ)
+    (W : ℝ → ℂ) (hz : frozenTritMultiplier h b z=0)
+    (hw : frozenTritJetSpan z (n+1) W) :
+    frozenTritJetSpan z n (frozenTritDual h b W) := by
+  classical
+  obtain ⟨c,hc⟩ := hw
+  refine ⟨fun j => ∑ k : Fin (n+1), if j.val<k.val then
+    c k*frozenTritJetCoeff h b z k.val j.val else 0,?_⟩
+  intro u
+  have he : W=(fun x => ∑ k : Fin (n+1),c k*frozenWaveJet z k.val x) := funext hc
+  rw [he,frozenTritDual_sum]
+  simp only [frozenTritDual_smul,frozenTrit_dual_jet,hz,zero_mul,zero_add]
+  simp_rw [Finset.sum_mul,Finset.mul_sum]
+  rw [Finset.sum_comm]
+  apply Finset.sum_congr rfl
+  intro k hk
+  rw [Fin.sum_univ_eq_sum_range]
+  have he' : (∑ j ∈ Finset.range n,
+      (if j<k.val then c k*frozenTritJetCoeff h b z k.val j else 0)*
+        frozenWaveJet z j u)=
+      ∑ j∈Finset.range k.val,c k*frozenTritJetCoeff h b z k.val j*frozenWaveJet z j u := by
+    rw [← Finset.sum_filter]
+    · apply Finset.sum_congr
+      · ext j
+        simp only [Finset.mem_filter,Finset.mem_range]
+        omega
+      · intro j hj
+        rfl
+    · intro j hj
+      split_ifs <;> simp_all
+  simpa only [mul_assoc] using he'.symm
+
+def frozenTritDualIter (h b : ℝ) : ℕ → (ℝ → ℂ) → (ℝ → ℂ)
+  | 0,W => W
+  | n+1,W => frozenTritDualIter h b n (frozenTritDual h b W)
+
+theorem frozenTrit_dual_iter_annihilate (h b : ℝ) (z : ℂ) (n : ℕ)
+    (hz : frozenTritMultiplier h b z=0) (W : ℝ → ℂ)
+    (hW : frozenTritJetSpan z n W) :
+    frozenTritDualIter h b n W=0 := by
+  induction n generalizing W with
+  | zero =>
+    obtain ⟨c,hc⟩ := hW
+    funext u
+    simp [frozenTritDualIter,hc u]
+  | succ n ih =>
+    exact ih _ (frozenTrit_jetSpan_lower h b z n W hz hW)
+
+theorem frozenTrit_monomial_span (z : ℂ) {n k : ℕ} (hk : k<n) :
+    frozenTritJetSpan z n (frozenWaveJet z k) := by
+  classical
+  let i : Fin n := ⟨k,hk⟩
+  refine ⟨fun j => if j=i then 1 else 0,?_⟩
+  intro u
+  simp [Finset.sum_ite_eq',i]
+
+theorem frozenTrit_nine_online_jet (h : ℝ) (z : ℂ) (k : ℕ)
+    (hk : k≤8) (hz : frozenTritMultiplier h 0 z=0) :
+    frozenTritDualIter h 0 9 (frozenWaveJet z k)=0 :=
+  frozenTrit_dual_iter_annihilate h 0 z 9 hz _ (frozenTrit_monomial_span z (by omega))
+
+-- All translation stages commute on the real source: ordinary finite
+-- convolution, no frequency alias or circular wrap in the logarithmic variable.
+theorem frozenTritAverage_commute (h b k c : ℝ) (g : ℝ → ℝ) :
+    frozenTritAverage h b (frozenTritAverage k c g)=
+      frozenTritAverage k c (frozenTritAverage h b g) := by
+  funext u
+  unfold frozenTritAverage
+  have h1 : frozenTritNorm h b≠0 := (frozenTritNorm_pos h b).ne'
+  have h2 : frozenTritNorm k c≠0 := (frozenTritNorm_pos k c).ne'
+  field_simp [h1,h2]
+  simp only [sub_eq_add_neg]
+  ring_nf
+
+theorem frozenTritAverage_reflection (h b : ℝ) (g : ℝ → ℝ) (u : ℝ) :
+    frozenTritAverage h b g (-u)=
+      frozenTritAverage h (-b) (fun x => g (-x)) u := by
+  unfold frozenTritAverage frozenTritNorm
+  simp only [neg_mul,neg_neg,neg_add,neg_sub,sub_eq_add_neg]
+  ring
+
+theorem frozenTrit_tiltPair_even (h b : ℝ) (g : ℝ → ℝ)
+    (hg : ∀ u,g (-u)=g u) (u : ℝ) :
+    frozenTritAverage h b (frozenTritAverage h (-b) g) (-u)=
+      frozenTritAverage h b (frozenTritAverage h (-b) g) u := by
+  rw [frozenTritAverage_reflection]
+  have he : (fun x => frozenTritAverage h (-b) g (-x))=
+      frozenTritAverage h b g := by
+    funext x
+    rw [frozenTritAverage_reflection,neg_neg]
+    congr 1
+    funext y
+    exact hg y
+  rw [he,frozenTritAverage_commute]
+
+#print axioms frozenTritDual_sum
+#print axioms frozenTritDual_smul
+#print axioms frozenTrit_dual_jet_lower
+#print axioms frozenTrit_jetSpan_lower
+#print axioms frozenTrit_dual_iter_annihilate
+#print axioms frozenTrit_monomial_span
+#print axioms frozenTrit_nine_online_jet
+#print axioms frozenTritAverage_commute
+#print axioms frozenTritAverage_reflection
+#print axioms frozenTrit_tiltPair_even
+
 end Synthesis

@@ -1521,6 +1521,135 @@ theorem QuarticFourSignedPolePair.exists_upperIBPBoundary_invSq_bound
     rw [div_le_div_iff₀ hQ2]
     nlinarith
 
+
+
+/-!
+## Anchoring correction on the original outer Abel source
+
+The fourth physical primitive is anchored at the canonical local
+radius. A donor giving a bounded *unanchored* fourth primitive
+cannot be inserted into OuterFourthPrimitiveUniformBound without
+its four endpoint jets. Retain the original finite-interval IBP
+and its lower boundary exactly. The actual discrepancy remains
+quarticScaleSymmetricWindowDiscrepancy, not a synthetic density.
+-/
+
+theorem QuarticFourSignedPolePair.normalizedOuterPairedAbelAt_unanchored
+    {t : ℝ} (ht : 0<t) (W : QuarticFourSignedPolePair t)
+    (n : ℕ)
+    (hn : quarticSignedPoleCanonicalPhysicalHalfWidth t≤(n:ℝ))
+    (P1 P2 P3 P4 : ℝ→ℝ)
+    (h1 : AbsolutelyContinuousOnInterval P1 quarticSignedPoleCanonicalLocalRadius ((n:ℝ)/(t/16)))
+    (h2 : AbsolutelyContinuousOnInterval P2 quarticSignedPoleCanonicalLocalRadius ((n:ℝ)/(t/16)))
+    (h3 : AbsolutelyContinuousOnInterval P3 quarticSignedPoleCanonicalLocalRadius ((n:ℝ)/(t/16)))
+    (h4 : AbsolutelyContinuousOnInterval P4 quarticSignedPoleCanonicalLocalRadius ((n:ℝ)/(t/16)))
+    (hd1 : ∀ᵐ x : ℝ, x∈Set.uIcc quarticSignedPoleCanonicalLocalRadius ((n:ℝ)/(t/16)) →
+      deriv P1 x=W.quarticScaleSymmetricWindowDiscrepancy x)
+    (hd2 : ∀ᵐ x : ℝ, x∈Set.uIcc quarticSignedPoleCanonicalLocalRadius ((n:ℝ)/(t/16)) →
+      deriv P2 x=P1 x)
+    (hd3 : ∀ᵐ x : ℝ, x∈Set.uIcc quarticSignedPoleCanonicalLocalRadius ((n:ℝ)/(t/16)) →
+      deriv P3 x=P2 x)
+    (hd4 : ∀ᵐ x : ℝ, x∈Set.uIcc quarticSignedPoleCanonicalLocalRadius ((n:ℝ)/(t/16)) →
+      deriv P4 x=P3 x) :
+    W.normalizedOuterPairedAbelAt n =
+      fourfoldIBPBoundary
+        W.normalizedOrdinateCosineD1
+        (compactCosineD2 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t))
+        (compactCosineD3 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t))
+        (compactCosineD4 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t))
+        P1 P2 P3 P4 quarticSignedPoleCanonicalLocalRadius ((n:ℝ)/(t/16)) +
+      ∫ q in quarticSignedPoleCanonicalLocalRadius..((n:ℝ)/(t/16)),
+        compactCosineD5 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) q * P4 q := by
+  rw [W.normalizedOuterPairedAbelAt_eq_literalSymmetric ht n hn]
+  unfold QuarticFourSignedPolePair.normalizedOrdinateCosineD1
+  exact compactCosineD1_fourfold_ibp_ac_ae
+    (quarticFourSignedPoleCombinedProfile_continuous W.Rpos)
+    (quarticFourSignedPoleCombinedProfile_compact W.Rpos)
+    h1 h2 h3 h4 hd1 hd2 hd3 hd4
+
+-- The explicit cubic gauge is the initial jet of an unanchored
+-- primitive. These derivative identities are used in reanchoring;
+-- neither boundedness nor a strict sign of the actual donor is assumed.
+def outerPrimitiveJet1 (a c1 : ℝ) (q : ℝ) : ℝ := c1
+def outerPrimitiveJet2 (a c1 c2 : ℝ) (q : ℝ) : ℝ := c2+c1*(q-a)
+def outerPrimitiveJet3 (a c1 c2 c3 : ℝ) (q : ℝ) : ℝ :=
+  c3+c2*(q-a)+c1*(q-a)^2/2
+def outerPrimitiveJet4 (a c1 c2 c3 c4 : ℝ) (q : ℝ) : ℝ :=
+  c4+c3*(q-a)+c2*(q-a)^2/2+c1*(q-a)^3/6
+
+theorem outerPrimitiveJet_ladder (a c1 c2 c3 c4 q : ℝ) :
+    HasDerivAt (outerPrimitiveJet1 a c1) 0 q ∧
+    HasDerivAt (outerPrimitiveJet2 a c1 c2) (outerPrimitiveJet1 a c1 q) q ∧
+    HasDerivAt (outerPrimitiveJet3 a c1 c2 c3) (outerPrimitiveJet2 a c1 c2 q) q ∧
+    HasDerivAt (outerPrimitiveJet4 a c1 c2 c3 c4) (outerPrimitiveJet3 a c1 c2 c3 q) q := by
+  unfold outerPrimitiveJet1 outerPrimitiveJet2 outerPrimitiveJet3 outerPrimitiveJet4
+  refine ⟨hasDerivAt_const q c1,?_ ,?_ ,?_⟩
+  · convert (hasDerivAt_const q c2).add
+      (((hasDerivAt_id q).sub_const a).const_mul c1) using 1 <;> ring
+  · have H := ((hasDerivAt_const q c3).add
+      (((hasDerivAt_id q).sub_const a).const_mul c2)).add
+      ((((hasDerivAt_id q).sub_const a).pow 2).const_mul c1 |>.div_const 2)
+    convert H using 1 <;> ring
+  · have H := (((hasDerivAt_const q c4).add
+      (((hasDerivAt_id q).sub_const a).const_mul c3)).add
+      ((((hasDerivAt_id q).sub_const a).pow 2).const_mul c2 |>.div_const 2)).add
+      ((((hasDerivAt_id q).sub_const a).pow 3).const_mul c1 |>.div_const 6)
+    convert H using 1 <;> ring
+
+theorem outerPrimitiveJet_at_anchor (a c1 c2 c3 c4 : ℝ) :
+    outerPrimitiveJet1 a c1 a=c1 ∧ outerPrimitiveJet2 a c1 c2 a=c2 ∧
+    outerPrimitiveJet3 a c1 c2 c3 a=c3 ∧ outerPrimitiveJet4 a c1 c2 c3 c4 a=c4 := by
+  simp [outerPrimitiveJet1,outerPrimitiveJet2,outerPrimitiveJet3,outerPrimitiveJet4]
+
+-- Exact polynomial-gauge integral using the existing IBP compiler
+-- on zero discrepancy. No new analytic receiver is introduced.
+theorem outerPrimitiveJet_fourfold_correction {P : ℝ→ℝ}
+    (hp : Continuous P) (hc : HasCompactSupport P)
+    (a Q c1 c2 c3 c4 : ℝ) :
+    (∫ q in a..Q,compactCosineD5 P q*outerPrimitiveJet4 a c1 c2 c3 c4 q) =
+      -fourfoldIBPBoundary
+        (compactCosineD1 P) (compactCosineD2 P) (compactCosineD3 P) (compactCosineD4 P)
+        (outerPrimitiveJet1 a c1) (outerPrimitiveJet2 a c1 c2)
+        (outerPrimitiveJet3 a c1 c2 c3) (outerPrimitiveJet4 a c1 c2 c3 c4) a Q := by
+  have H := compactCosineD1_fourfold_ibp (P:=P) (A:=fun _ => (0:ℝ))
+    (P1:=outerPrimitiveJet1 a c1) (P2:=outerPrimitiveJet2 a c1 c2)
+    (P3:=outerPrimitiveJet3 a c1 c2 c3) (P4:=outerPrimitiveJet4 a c1 c2 c3 c4)
+    hp hc (by simp : IntervalIntegrable (fun _ : ℝ => (0:ℝ)) volume a Q)
+    (by unfold outerPrimitiveJet1; fun_prop)
+    (by unfold outerPrimitiveJet2; fun_prop)
+    (by unfold outerPrimitiveJet3; fun_prop)
+    (by unfold outerPrimitiveJet4; fun_prop)
+    (fun q => (outerPrimitiveJet_ladder a c1 c2 c3 c4 q).1)
+    (fun q => (outerPrimitiveJet_ladder a c1 c2 c3 c4 q).2.1)
+    (fun q => (outerPrimitiveJet_ladder a c1 c2 c3 c4 q).2.2.1)
+    (fun q => (outerPrimitiveJet_ladder a c1 c2 c3 c4 q).2.2.2)
+  simp only [mul_zero,intervalIntegral.integral_zero] at H
+  linarith
+
+-- Even a bounded smooth primitive can acquire cubic growth after
+-- anchoring. This exact endpoint witness is not a zeta discrepancy.
+theorem outerPrimitive_bounded_donor_counterexample :
+    |Real.sin (2*Real.pi)|≤1 ∧
+      1 < |Real.sin (2*Real.pi)-outerPrimitiveJet4 0 (-1) 0 1 0 (2*Real.pi)| := by
+  refine ⟨Real.abs_sin_le_one _,?_⟩
+  rw [Real.sin_two_pi]
+  unfold outerPrimitiveJet4
+  have hp : 3<Real.pi := Real.pi_gt_three
+  have h : 1 < (2*Real.pi)^3/6-2*Real.pi := by
+    have H := mul_pos (show 0<2*Real.pi by positivity)
+      (show 0<(2*Real.pi)^2/6-5 by nlinarith [sq_nonneg (Real.pi-3)])
+    nlinarith
+  have he : (0:ℝ)-(0+1*(2*Real.pi-0)+0*(2*Real.pi-0)^2/2+
+      (-1)*(2*Real.pi-0)^3/6)=(2*Real.pi)^3/6-2*Real.pi := by ring
+  rw [he,abs_of_pos (by linarith)]
+  exact h
+
+#print axioms QuarticFourSignedPolePair.normalizedOuterPairedAbelAt_unanchored
+#print axioms outerPrimitiveJet_ladder
+#print axioms outerPrimitiveJet_at_anchor
+#print axioms outerPrimitiveJet_fourfold_correction
+#print axioms outerPrimitive_bounded_donor_counterexample
+
 end Synthesis
 
 

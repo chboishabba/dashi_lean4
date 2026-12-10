@@ -356,3 +356,39 @@ theorem skipPointDistinct153 {V A : Type*} (p : V × List (Option A)) :
   simp [skipPoint153] at e
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+-- §154: exact row observation equals at-least-one plus all pair
+-- exclusions. This is the local semantic premise of compact ingress;
+-- source-clause ownership in both directions is independently checked.
+theorem exactOnePair154 {V : Type*} (row : V → Prop) (chosen : V → Prop) :
+    (∃! v, row v ∧ chosen v) ↔
+      (∃ v, row v ∧ chosen v) ∧
+      (∀ u v, row u → row v → chosen u → chosen v → u = v) := by
+  constructor
+  · rintro ⟨x, hx, unique⟩
+    refine ⟨⟨x, hx⟩, ?_⟩
+    intro u v hu hv cu cv
+    exact (unique u ⟨hu, cu⟩).trans (unique v ⟨hv, cv⟩).symm
+  · rintro ⟨⟨x, hx⟩, pairs⟩
+    exact ⟨x, hx, fun y hy => pairs y x hy.1 hx.1 hy.2 hx.2⟩
+
+-- Source-specialized event guard: no overlap, all retired demands paid.
+-- Retained coverage is computed by union then restriction, not by a
+-- quotient of original selected IDs.
+theorem eventCommit154 {Row : Type*}
+    (covered added retired keep : Row → Prop)
+    (disjoint : ∀ j, covered j → added j → False)
+    (paid : ∀ j, retired j → covered j ∨ added j) :
+    (∀ j, keep j → ((covered j ∨ added j) ∧ keep j ↔ covered j ∨ added j)) ∧
+    (∀ j, retired j → covered j ∨ added j) ∧
+    (∀ j, ¬ (covered j ∧ added j)) := by
+  refine ⟨?_, paid, ?_⟩
+  · intro j hk
+    exact ⟨fun h => h.1, fun h => ⟨h, hk⟩⟩
+  · intro j h
+    exact disjoint j h.1 h.2
+
+end PNPBooleanSeparator

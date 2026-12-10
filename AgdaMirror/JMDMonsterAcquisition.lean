@@ -324,4 +324,102 @@ theorem weighted_cover_bound {α : Type*} [DecidableEq α]
     _ ≤ ∑ s ∈ F, cap := Finset.sum_le_sum bounded
     _ = F.card * cap := by simp
 
+/-- Monotonicity of the original coordinate rank. -/
+theorem gridRank_mono {d : Nat} {a b : Grid d}
+    (h : ∀ i, a i ≤ b i) : gridRank a ≤ gridRank b := by
+  unfold gridRank
+  exact Finset.sum_le_sum (fun i _ => h i)
+
+/-- An anchored coordinate box contains every intermediate integer rank. -/
+theorem anchored_rank_exists {d : Nat} (a m : Grid d)
+    (ham : ∀ i, a i ≤ m i) :
+    ∀ r, gridRank a ≤ r → r ≤ gridRank m →
+      ∃ q : Grid d, (∀ i, a i ≤ q i) ∧
+        (∀ i, q i ≤ m i) ∧ gridRank q = r := by
+  classical
+  intro r
+  induction r with
+  | zero =>
+    intro ha hm
+    exact ⟨a, fun _ => le_rfl, ham, by omega⟩
+  | succ r ih =>
+    intro ha hm
+    by_cases he : gridRank a = r + 1
+    · exact ⟨a, fun _ => le_rfl, ham, he⟩
+    · obtain ⟨q, haq, hqm, hqr⟩ := ih (by omega) (by omega)
+      have hex : ∃ i, q i < m i := by
+        by_contra hn
+        push_neg at hn
+        have heq : q = m := funext (fun i => le_antisymm (hqm i) (hn i))
+        rw [heq] at hqr
+        omega
+      obtain ⟨i, hi⟩ := hex
+      let next : Grid d := fun j => q j + if j = i then 1 else 0
+      refine ⟨next, ?_, ?_, ?_⟩
+      · intro j
+        exact le_trans (haq j) (Nat.le_add_right _ _)
+      · intro j
+        by_cases hj : j = i
+        · subst j
+          simpa [next] using hi
+        · simpa [next, hj] using hqm j
+      · simp [gridRank, next, Finset.sum_add_distrib, ← gridRank, hqr]
+
+/-- A support includes exactly the original demands above a vertex. -/
+def rankSupport {d : Nat} (U : Finset (Grid d)) (p : Grid d) :
+    Finset (Grid d) :=
+  U.filter (fun u => ∀ i, p i ≤ u i)
+
+/-- Given a maximal rank-r support, an anchored point beneath its common
+    coordinate bound realizes that exact support. The bound is supplied
+    by the meet owner; maximality is not inferred from a partial search. -/
+theorem maximal_support_reopens {d : Nat} (U S : Finset (Grid d))
+    (a m : Grid d) (r : Nat)
+    (hSU : S ⊆ U)
+    (hbound : ∀ u ∈ S, ∀ i, m i ≤ u i)
+    (ham : ∀ i, a i ≤ m i)
+    (ha : gridRank a ≤ r) (hm : r ≤ gridRank m)
+    (hmax : ∀ q : Grid d, gridRank q = r →
+      S ⊆ rankSupport U q → rankSupport U q ⊆ S) :
+    ∃ q : Grid d, (∀ i, a i ≤ q i) ∧
+      (∀ i, q i ≤ m i) ∧ gridRank q = r ∧ rankSupport U q = S := by
+  classical
+  obtain ⟨q, haq, hqm, hqr⟩ := anchored_rank_exists a m ham r ha hm
+  have hs : S ⊆ rankSupport U q := by
+    intro u hu
+    exact Finset.mem_filter.mpr ⟨hSU hu, fun i => le_trans (hqm i) (hbound u hu i)⟩
+  refine ⟨q, haq, hqm, hqr, ?_⟩
+  exact Finset.Subset.antisymm (hmax q hqr hs) hs
+
+/-- A branch below the window contributes exactly zero clipped reward. -/
+theorem clippedRank_below (lo hi b : Int) (h : b < lo) :
+    clippedRank lo hi b = 0 := by
+  unfold clippedRank
+  have hb : min hi b ≤ b := min_le_right _ _
+  exact max_eq_left (by omega)
+
+def clippedSavings (lo hi : Int) : RankHierarchy → Int
+  | .terminal _ => 0
+  | .branch r a b =>
+      clippedRank lo hi r + clippedSavings lo hi a + clippedSavings lo hi b
+
+/-- Cut only below-window branching vertices; retain complete subtrees. -/
+def positiveForest (lo : Int) : RankHierarchy → List RankHierarchy
+  | .terminal r => [.terminal r]
+  | .branch r a b =>
+      if lo ≤ r then [.branch r a b]
+      else positiveForest lo a ++ positiveForest lo b
+
+theorem clipped_forest_savings (lo hi : Int) (t : RankHierarchy) :
+    ((positiveForest lo t).map (clippedSavings lo hi)).sum =
+      clippedSavings lo hi t := by
+  induction t with
+  | terminal r => simp [positiveForest, clippedSavings]
+  | branch r a b ha hb =>
+    by_cases h : lo ≤ r
+    · simp [positiveForest, h]
+    · have hz := clippedRank_below lo hi r (by omega)
+      simp [positiveForest, h, List.map_append, List.sum_append,
+        ha, hb, clippedSavings, hz]
+
 end AgdaMirror.JMDMonsterAcquisition

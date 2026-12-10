@@ -266,12 +266,12 @@ theorem zetaWindowMinusMuPair_intervalIntegral_swap
     exact ⟨⟨hz.1.1.le,hz.1.2⟩,⟨hz.2.1.le,hz.2.2⟩⟩
   have hrectProd : Integrable (Function.uncurry G)
       ((volume.restrict (Set.uIoc a Q)).prod (volume.restrict (Set.uIoc A B))) := by
-    rw [Measure.restrict_prod_restrict]
+    rw [Measure.prod_restrict]
     exact hrect
   have hinner : IntervalIntegrable (fun q=>∫ y in A..B,G q y) volume a Q := by
     rw [intervalIntegrable_iff]
     simpa only [intervalIntegral.integral_of_le hAB,Set.uIoc_of_le hAB] using
-      hrectProd.integral_prod_right
+      hrectProd.integral_prod_left
   have hswap := MeasureTheory.intervalIntegral_intervalIntegral_swap hrect
   unfold zetaWindowMinusMuPair zetaWindowWeightedPair
   simp only [finsum_mem_eq_finite_toFinset_sum _ (zetaZeroConfig.finite_window A B)]

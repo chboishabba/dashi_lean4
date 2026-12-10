@@ -1764,4 +1764,124 @@ theorem frozenCluster_relative_cap_at_1215 :
 #print axioms frozenGamma_derivative_two_constant
 #print axioms frozenCluster_relative_cap_at_1215
 
+
+
+-- A base port supported away from the physical origin stays zero
+-- there after the whole positive stencil, not merely zero in a
+-- projected Fourier coordinate.
+theorem frozenTritPort_zero_near_origin {r : ℝ} (hr : 1215≤r)
+    {g : ℝ → ℝ} (hg : ∀ x, |x|≤(2/5:ℝ)+17/1024 → g x=0)
+    (u : ℝ) (hu : |u|≤2/5) :
+    frozenTritPort r g u=0 := by
+  have hrad := (frozenTrit_schedule_radius_wide hr).le
+  have hlocal (v : ℝ) (hv : |v|≤2/5) :
+      frozenTritApply (frozenTritSchedule r) g v=0 := by
+    apply frozenTritApply_plateau
+    intro x hx
+    apply hg x
+    calc
+      |x|=|(x-v)+v| := by congr 1; ring
+      _≤|x-v|+|v| := abs_add _ _
+      _≤_ := by linarith [hx.trans hrad]
+  unfold frozenTritPort
+  rw [hlocal u hu,hlocal (-u) (by simpa only [abs_neg] using hu)]
+  ring
+
+theorem frozenTritPort_cosine_mass_zero {r : ℝ} (hr : 1215≤r)
+    {g : ℝ → ℝ} (hg : ContDiff ℝ 2 g) (hc : HasCompactSupport g)
+    (hgap : ∀ x, |x|≤(2/5:ℝ)+17/1024 → g x=0) (y : ℝ) :
+    (∫ tau : ℝ,compactCosineTransform (frozenTritPort r g) (tau-y))=0 :=
+  frozenCosine_center_mass_zero
+    (frozenTritPort_contDiff r hg) (frozenTritPort_compact r hc)
+    (frozenTritPort_even r g)
+    (frozenTritPort_zero_near_origin hr hgap 0 (by norm_num)) y
+
+-- The extended cluster is literally the same original SameOrd fibre,
+-- using original zeroHeightDefect (and thus its multiplicity).
+def QuarticFourFrozenPrimeAperture.extendedZeroDefect
+    {t : ℝ} (A : QuarticFourFrozenPrimeAperture t) (rho : Zeros) : ℝ :=
+  A.W.poleTwo*zeroHeightDefect A.half (t/16) rho-
+    A.W.poleHalf*zeroHeightDefect A.two (t/16) rho
+
+def QuarticFourFrozenPrimeAperture.zeroIncrement
+    {t : ℝ} (A : QuarticFourFrozenPrimeAperture t) (rho : Zeros) : ℝ :=
+  A.extendedZeroDefect rho-A.W.combinedZeroHeightDefect rho
+
+theorem QuarticFourFrozenPrimeAperture.extendedZeroDefect_summable
+    {t : ℝ} (A : QuarticFourFrozenPrimeAperture t) :
+    Summable (fun z : SameOrd t => A.extendedZeroDefect (z : Zeros)) := by
+  have h1 := summable_zeroHeightDefect A.halfSmooth A.halfCompact A.halfEven t (t/16)
+  have h2 := summable_zeroHeightDefect A.twoSmooth A.twoCompact A.twoEven t (t/16)
+  exact (h1.mul_left A.W.poleTwo).sub (h2.mul_left A.W.poleHalf)
+
+theorem QuarticFourFrozenPrimeAperture.extendedCluster_eq_tsum
+    {t : ℝ} (A : QuarticFourFrozenPrimeAperture t) :
+    A.channel clusterHeightDefect=
+      ∑' z : SameOrd t,A.extendedZeroDefect (z : Zeros) := by
+  have h1 := summable_zeroHeightDefect A.halfSmooth A.halfCompact A.halfEven t (t/16)
+  have h2 := summable_zeroHeightDefect A.twoSmooth A.twoCompact A.twoEven t (t/16)
+  unfold QuarticFourFrozenPrimeAperture.channel
+    QuarticFourFrozenPrimeAperture.extendedZeroDefect
+  rw [clusterHeightDefect_eq_tsum A.halfSmooth A.halfCompact A.halfEven t (t/16),
+    clusterHeightDefect_eq_tsum A.twoSmooth A.twoCompact A.twoEven t (t/16),
+    ← tsum_mul_left,← tsum_mul_left]
+  exact ((h1.mul_left A.W.poleTwo).tsum_sub (h2.mul_left A.W.poleHalf)).symm
+
+theorem QuarticFourFrozenPrimeAperture.zeroIncrement_summable
+    {t : ℝ} (ht : 0<t) (A : QuarticFourFrozenPrimeAperture t) :
+    Summable (fun z : SameOrd t => A.zeroIncrement (z : Zeros)) :=
+  A.extendedZeroDefect_summable.sub (A.W.combinedSource_summable ht)
+
+theorem QuarticFourFrozenPrimeAperture.clusterIncrement_eq_tsum
+    {t : ℝ} (ht : 0<t) (A : QuarticFourFrozenPrimeAperture t) :
+    A.increment clusterHeightDefect=
+      ∑' z : SameOrd t,A.zeroIncrement (z : Zeros) := by
+  unfold QuarticFourFrozenPrimeAperture.increment
+  rw [A.extendedCluster_eq_tsum,A.baseCluster_eq_original,A.W.combinedCluster_eq_tsum ht]
+  exact (A.extendedZeroDefect_summable.tsum_sub (A.W.combinedSource_summable ht)).symm
+
+-- Relative cluster bound retains every actual multiplicity and requires
+-- no separate logarithmic census. The atom inequality must be paid by
+-- the actual port estimate; it is not silently replaced by a count.
+theorem QuarticFourFrozenPrimeAperture.clusterIncrement_relative
+    {t eta : ℝ} (ht : 0<t) (heta : 0≤eta)
+    (A : QuarticFourFrozenPrimeAperture t)
+    (hAtom : ∀ z : SameOrd t, |A.zeroIncrement (z : Zeros)|≤
+      eta*A.W.combinedZeroHeightDefect (z : Zeros)) :
+    |A.increment clusterHeightDefect|≤eta*A.W.combinedCluster := by
+  rw [A.clusterIncrement_eq_tsum ht,A.W.combinedCluster_eq_tsum ht]
+  have hs := A.zeroIncrement_summable ht
+  have hb := (A.W.combinedSource_summable ht).mul_left eta
+  have ha : Summable (fun z : SameOrd t => |A.zeroIncrement (z : Zeros)|) :=
+    Summable.of_nonneg_of_le (fun _ => abs_nonneg _) hAtom hb
+  calc
+    _≤ ∑' z : SameOrd t, |A.zeroIncrement (z : Zeros)| := by
+      simpa only [Real.norm_eq_abs] using (norm_tsum_le_tsum_norm hs)
+    _≤ ∑' z : SameOrd t, eta*A.W.combinedZeroHeightDefect (z : Zeros) :=
+      Summable.tsum_le_tsum hAtom ha hb
+    _=_ := tsum_mul_left
+
+-- Reverse inequality: completed signed source can change the old
+-- cluster only by the actual relative correction, independently of
+-- how large the individual prime and off-ordinate channels are.
+theorem QuarticFourFrozenPrimeAperture.completed_source_relative
+    {t eta : ℝ} (ht : 200≤t) (heta : 0≤eta)
+    (A : QuarticFourFrozenPrimeAperture t)
+    (hAtom : ∀ z : SameOrd t, |A.zeroIncrement (z : Zeros)|≤
+      eta*A.W.combinedZeroHeightDefect (z : Zeros)) :
+    |A.increment offOrdProjectiveDefect+
+      A.channel primeProjectiveDefect+A.increment gammaProjectiveDefect|
+      ≤eta*A.W.combinedCluster := by
+  rw [A.signed_increment_exact ht]
+  exact A.clusterIncrement_relative (by linarith) heta hAtom
+
+#print axioms frozenTritPort_zero_near_origin
+#print axioms frozenTritPort_cosine_mass_zero
+#print axioms QuarticFourFrozenPrimeAperture.extendedZeroDefect_summable
+#print axioms QuarticFourFrozenPrimeAperture.extendedCluster_eq_tsum
+#print axioms QuarticFourFrozenPrimeAperture.zeroIncrement_summable
+#print axioms QuarticFourFrozenPrimeAperture.clusterIncrement_eq_tsum
+#print axioms QuarticFourFrozenPrimeAperture.clusterIncrement_relative
+#print axioms QuarticFourFrozenPrimeAperture.completed_source_relative
+
 end Synthesis

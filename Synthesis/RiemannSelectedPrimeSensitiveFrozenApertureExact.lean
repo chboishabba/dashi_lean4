@@ -1,4 +1,5 @@
 import Synthesis.RiemannSelectedPrimeSensitiveTwoScale
+import Mathlib.Analysis.SpecialFunctions.Complex.Log
 
 /-!
 # RH P0: the original two-prime Weil source on a frozen-online aperture carrier
@@ -1343,5 +1344,132 @@ theorem frozenTritPort_plateau {r : ℝ} (hr : 1280≤r) (g : ℝ → ℝ) (p c 
 #print axioms frozenTritPort_even
 #print axioms frozenTritPort_contDiff
 #print axioms frozenTritPort_plateau
+
+
+
+-- Actual phase addresses: k=1 or 2 modulo 3. Retain both opposite
+-- imaginary signs and the real tilt before applying the cube relation.
+theorem frozenTrit_cubic_phase (k : ℕ) (hk : ¬3∣k) :
+    let v : ℂ := 2*(Real.pi:ℂ)*Complex.I*(k:ℂ)/3
+    let w := Complex.exp v
+    w^2+w+1=0 ∧ Complex.exp (-v)=w^2 := by
+  dsimp only
+  let v : ℂ := 2*(Real.pi:ℂ)*Complex.I*(k:ℂ)/3
+  let w := Complex.exp v
+  change w^2+w+1=0 ∧ Complex.exp (-v)=w^2
+  have hc : w^3=1 := by
+    dsimp [w]
+    rw [pow_succ,pow_succ,pow_one,← Complex.exp_add,← Complex.exp_add]
+    apply Complex.exp_eq_one_iff.mpr
+    refine ⟨(k:ℤ),?_⟩
+    dsimp [v]
+    push_cast
+    ring
+  have hn : w≠1 := by
+    intro h
+    exact hk ((Complex.exp_two_pi_mul_I_mul_div_eq_one_iff
+      (k:=k) (N:=3) (by norm_num)).mp h)
+  have hfactor : (w-1)*(w^2+w+1)=0 := by
+    calc
+      _=w^3-1 := by ring
+      _=0 := by rw [hc,sub_self]
+  have hpoly := (mul_eq_zero.mp hfactor).resolve_left (sub_ne_zero.mpr hn)
+  have hneg : Complex.exp (-v)=w^2 := by
+    calc
+      _=Complex.exp (v+v) := by
+        apply Complex.exp_eq_exp_iff_exp_sub_eq_one.mpr
+        apply Complex.exp_eq_one_iff.mpr
+        refine ⟨-(k:ℤ),?_⟩
+        dsimp [v]
+        push_cast
+        ring
+      _=w^2 := by rw [Complex.exp_add,pow_two]
+  exact ⟨hpoly,hneg⟩
+
+theorem frozenTrit_multiplier_actual (h b xi : ℝ) (k : ℕ)
+    (hk : ¬3∣k) (hphase : xi*h=2*Real.pi*k/3) :
+    frozenTritMultiplier h b ((b:ℂ)+(xi:ℂ)*Complex.I)=0 ∧
+    frozenTritMultiplier h b ((b:ℂ)-(xi:ℂ)*Complex.I)=0 := by
+  let v : ℂ := 2*(Real.pi:ℂ)*Complex.I*(k:ℂ)/3
+  let w := Complex.exp v
+  have hv : (xi:ℂ)*(h:ℂ)*Complex.I=v := by
+    have H := congrArg (fun x : ℝ => (x:ℂ)) hphase
+    dsimp [v]
+    push_cast at H
+    linear_combination H*Complex.I
+  have hp := frozenTrit_cubic_phase k hk
+  change w^2+w+1=0 ∧ Complex.exp (-v)=w^2 at hp
+  have h1 : (Real.exp (-b*h):ℂ)*
+      Complex.exp (((b:ℂ)+(xi:ℂ)*Complex.I)*(h:ℂ))=w := by
+    rw [Complex.ofReal_exp,← Complex.exp_add]
+    dsimp [w]
+    congr 1
+    push_cast
+    linear_combination hv
+  have h2 : (Real.exp (b*h):ℂ)*
+      Complex.exp (-((b:ℂ)+(xi:ℂ)*Complex.I)*(h:ℂ))=w^2 := by
+    rw [Complex.ofReal_exp,← Complex.exp_add,← hp.2]
+    congr 1
+    push_cast
+    linear_combination -hv
+  refine ⟨frozenTrit_multiplier_zero h b _ w hp.1 h1 h2,?_⟩
+  have h3 : (Real.exp (-b*h):ℂ)*
+      Complex.exp (((b:ℂ)-(xi:ℂ)*Complex.I)*(h:ℂ))=w^2 := by
+    rw [Complex.ofReal_exp,← Complex.exp_add,← hp.2]
+    congr 1
+    push_cast
+    linear_combination -hv
+  have h4 : (Real.exp (b*h):ℂ)*
+      Complex.exp (-((b:ℂ)-(xi:ℂ)*Complex.I)*(h:ℂ))=w := by
+    rw [Complex.ofReal_exp,← Complex.exp_add]
+    dsimp [w]
+    congr 1
+    push_cast
+    linear_combination hv
+  unfold frozenTritMultiplier
+  rw [h3,h4,show w+1+w^2=0 by linear_combination hp.1,zero_div]
+
+theorem frozenTrit_actual_online (r : ℝ) (hr : 0<r) (k : ℕ)
+    (hk : k=1 ∨ k=2) {g : ℝ → ℝ}
+    (hg : ContDiff ℝ 2 g) (hc : HasCompactSupport g) :
+    ∀ j<9,
+      frozenTritMoment (frozenTritApply (frozenTritSchedule r) g)
+        (((k*r:ℝ):ℂ)*Complex.I) j=0 ∧
+      frozenTritMoment (frozenTritApply (frozenTritSchedule r) g)
+        (-((k*r:ℝ):ℂ)*Complex.I) j=0 := by
+  have hphase : (k*r)*frozenTritStep r 1=2*Real.pi*k/3 := by
+    unfold frozenTritStep
+    field_simp [hr.ne'] <;> ring
+  have hd : ¬3∣k := by rcases hk with h|h <;> subst k <;> norm_num
+  have H := frozenTrit_multiplier_actual (frozenTritStep r 1) 0 (k*r) k hd hphase
+  simp only [Complex.ofReal_zero,zero_add,zero_sub] at H
+  intro j hj
+  exact ⟨frozenTrit_schedule_online r _ hg hc H.1 j hj,
+    by simpa only [neg_mul] using frozenTrit_schedule_online r _ hg hc H.2 j hj⟩
+
+theorem frozenTrit_actual_pole (r : ℝ) (hr : 0<r) (k : ℕ)
+    (hk : k=14 ∨ k=15 ∨ k=17 ∨ k=18)
+    (b : ℝ) (hb : b=1/2 ∨ b= -1/2)
+    {g : ℝ → ℝ} (hg : ContDiff ℝ 2 g) (hc : HasCompactSupport g) :
+    frozenTritMoment (frozenTritApply (frozenTritSchedule r) g)
+      ((b:ℂ)+((k*r:ℝ):ℂ)*Complex.I) 0=0 ∧
+    frozenTritMoment (frozenTritApply (frozenTritSchedule r) g)
+      ((b:ℂ)-((k*r:ℝ):ℂ)*Complex.I) 0=0 := by
+  have hk0 : (k:ℝ)≠0 := by rcases hk with h|h|h|h <;> subst k <;> norm_num
+  have hphase : (k*r)*frozenTritStep r k=2*Real.pi*1/3 := by
+    unfold frozenTritStep
+    field_simp [hr.ne',hk0] <;> ring
+  have hm : (frozenTritStep r k,b)∈frozenTritSchedule r := by
+    rcases hk with h|h|h|h <;> subst k <;>
+      rcases hb with h|h <;> subst b <;> simp [frozenTritSchedule]
+  have H := frozenTrit_multiplier_actual (frozenTritStep r k) b (k*r) 1
+    (by norm_num) hphase
+  exact ⟨frozenTrit_schedule_pole _ _ hg hc ⟨_,hm,H.1⟩,
+    frozenTrit_schedule_pole _ _ hg hc ⟨_,hm,H.2⟩⟩
+
+#print axioms frozenTrit_cubic_phase
+#print axioms frozenTrit_multiplier_actual
+#print axioms frozenTrit_actual_online
+#print axioms frozenTrit_actual_pole
 
 end Synthesis

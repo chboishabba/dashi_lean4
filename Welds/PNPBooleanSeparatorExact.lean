@@ -392,3 +392,48 @@ theorem eventCommit154 {Row : Type*}
     exact disjoint j h.1 h.2
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+-- Actual §155 tape cell: a trit digit is reject, write zero, write one.
+def encodeCell155 : Option Bool → Nat
+  | none => 0
+  | some false => 1
+  | some true => 2
+
+def decodeCell155 : Nat → Option Bool
+  | 1 => some false
+  | 2 => some true
+  | _ => none
+
+def packCell155 (zero one : Option Bool) : Nat :=
+  encodeCell155 zero + 3 * encodeCell155 one
+
+def readCell155 (flag : Nat) (old : Bool) : Option Bool :=
+  decodeCell155 ((if old then flag / 3 else flag) % 3)
+
+theorem packedCellExact155 (zero one : Option Bool) (old : Bool) :
+    readCell155 (packCell155 zero one) old = if old then one else zero := by
+  cases zero with
+  | none =>
+    cases one with
+    | none => cases old <;> decide
+    | some b => cases b <;> cases old <;> decide
+  | some a =>
+    cases one with
+    | none => cases a <;> cases old <;> decide
+    | some b => cases a <;> cases b <;> cases old <;> decide
+
+-- A cached empty suffix is reusable only for the same original stage
+-- and future incidence, with agreement on every live row.
+theorem deadSuffixReuse155 {Row Var : Type*}
+    (Inc : Row → Var → Prop) (live : Row → Prop) (future : Var → Prop)
+    (scope : ∀ j v, future v → Inc j v → live j)
+    (a b : Row → Prop) (same : ∀ j, live j → (a j ↔ b j))
+    (dead : ¬ ∃ x, FrontierAccept Inc live future a x) :
+    ¬ ∃ x, FrontierAccept Inc live future b x := by
+  rintro ⟨x, hx⟩
+  exact dead ⟨x, (frontierContinuation_iff Inc live future scope a b same x).2 hx⟩
+
+end PNPBooleanSeparator

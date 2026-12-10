@@ -3124,4 +3124,154 @@ theorem pairedGauge_two_positive_reopen {h c1 c3 : ℝ} (hh : h≠0)
 #print axioms actualPairedForwardDiff_one_integral
 #print axioms pairedGauge_two_positive_reopen
 
+
+
+-- Polynomial growth of the actual center-based primitives pays the
+-- upper endpoint, using the *existing* compact cosine rapid decay.
+theorem QuarticFourSignedPolePair.exists_actualPairedOuterBoundary_invSq
+    {t : ℝ} (ht : 0<t) (W : QuarticFourSignedPolePair t) :
+    ∃ B : ℝ,0≤B ∧ ∀ q≥1,
+      |W.actualPairedOuterBoundary t q|≤B/q^2 := by
+  obtain ⟨K,hK,hcap⟩ := QuarticFourSignedPolePair.exists_actualPairedPrimitive_global_cap
+  let r : ℝ := t/16
+  let M : ℝ := 2*K*r^4*(t+r+5)
+  have hr : 0<r := by dsimp [r]; positivity
+  have hM : 0≤M := by dsimp [M]; positivity
+  have hpoly (q : ℝ) (hq : 1≤q) (k : ℕ) (hk : k≤4) :
+      |actualPairedDiscrepancyPrimitive t t k q|≤M*q^(k+1) := by
+    have hlog := Real.log_le_sub_one_of_pos (show 0<t+r*q+4 by positivity)
+    have hh : 1+Real.log (t+r*q+4)≤(t+r+5)*q := by
+      nlinarith [mul_nonneg (show 0≤t+4 by positivity) (show 0≤q-1 by linarith)]
+    have hfac : (1:ℝ)≤(k.factorial:ℝ) := by
+      exact_mod_cast Nat.factorial_pos k
+    have hfacpos : 0<(k.factorial:ℝ) := by positivity
+    have hbound := hcap W ht (by linarith : 0≤q) k hk
+    change _≤2*K*r^4*(1+Real.log (t+r*q+4))*q^k/(k.factorial:ℝ) at hbound
+    calc
+      _≤_ := hbound
+      _≤2*K*r^4*((t+r+5)*q)*q^k/(k.factorial:ℝ) := by gcongr
+      _≤2*K*r^4*((t+r+5)*q)*q^k := by
+        apply (div_le_iff₀ hfacpos).2
+        exact le_mul_of_one_le_right (by positivity) hfac
+      _=M*q^(k+1) := by dsimp [M]; rw [pow_succ]; ring
+  let P := quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t
+  have hp : ContDiff ℝ (⊤ : ℕ∞) P :=
+    quarticFourSignedPoleCombinedProfile_contDiff_n W.Rpos ⊤
+  have hc : HasCompactSupport P := quarticFourSignedPoleCombinedProfile_compact W.Rpos
+  obtain ⟨K1,hK1,h1⟩ := compactCosineD1_rapid_decay hc hp 4
+  obtain ⟨K2,hK2,h2⟩ := compactCosineD2_rapid_decay hc hp 5
+  obtain ⟨K3,hK3,h3⟩ := compactCosineD3_rapid_decay hc hp 6
+  obtain ⟨K4,hK4,h4⟩ := compactCosineD4_rapid_decay hc hp 7
+  refine ⟨(K1+K2+K3+K4)*M,by positivity,?_⟩
+  intro q hq
+  have b1 := mul_abs_le_invSq_of_rapid_decay_and_poly hq rfl hK1.le hM
+    (h1 q) (hpoly q hq 1 (by norm_num))
+  have b2 := mul_abs_le_invSq_of_rapid_decay_and_poly hq rfl hK2.le hM
+    (h2 q) (hpoly q hq 2 (by norm_num))
+  have b3 := mul_abs_le_invSq_of_rapid_decay_and_poly hq rfl hK3.le hM
+    (h3 q) (hpoly q hq 3 (by norm_num))
+  have b4 := mul_abs_le_invSq_of_rapid_decay_and_poly hq rfl hK4.le hM
+    (h4 q) (hpoly q hq 4 (by norm_num))
+  unfold QuarticFourSignedPolePair.actualPairedOuterBoundary
+    fourfoldIBPUpperBoundary QuarticFourSignedPolePair.normalizedOrdinateCosineD1
+  dsimp [P] at *
+  have hs := abs_sub
+    (compactCosineD1 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) q*
+      actualPairedDiscrepancyPrimitive t t 1 q-
+     compactCosineD2 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) q*
+      actualPairedDiscrepancyPrimitive t t 2 q+
+     compactCosineD3 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) q*
+      actualPairedDiscrepancyPrimitive t t 3 q)
+    (compactCosineD4 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) q*
+      actualPairedDiscrepancyPrimitive t t 4 q)
+  have ha := abs_add
+    (compactCosineD1 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) q*
+      actualPairedDiscrepancyPrimitive t t 1 q-
+     compactCosineD2 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) q*
+      actualPairedDiscrepancyPrimitive t t 2 q)
+    (compactCosineD3 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) q*
+      actualPairedDiscrepancyPrimitive t t 3 q)
+  have hb := abs_sub
+    (compactCosineD1 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) q*
+      actualPairedDiscrepancyPrimitive t t 1 q)
+    (compactCosineD2 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) q*
+      actualPairedDiscrepancyPrimitive t t 2 q)
+  linarith only [hs,ha,hb,b1,b2,b3,b4,
+    show K1*M/q^2+K2*M/q^2+K3*M/q^2+K4*M/q^2=(K1+K2+K3+K4)*M/q^2 by ring]
+
+theorem QuarticFourSignedPolePair.actualPairedOuterBoundary_tendsto_zero
+    {t : ℝ} (ht : 0<t) (W : QuarticFourSignedPolePair t) :
+    Tendsto (W.actualPairedOuterBoundary t) atTop (𝓝 0) := by
+  obtain ⟨K,hK,hb⟩ := W.exists_actualPairedOuterBoundary_invSq ht
+  have hinv : Tendsto (fun q : ℝ=>q⁻¹) atTop (𝓝 0) := tendsto_inv_atTop_zero
+  have hg : Tendsto (fun q : ℝ=>K/q^2) atTop (𝓝 0) := by
+    simpa [div_eq_mul_inv,inv_pow] using
+      (tendsto_const_nhds.mul (hinv.pow 2) :
+        Tendsto (fun q : ℝ=>K*(q⁻¹)^2) atTop (𝓝 (K*0^2)))
+  have hnorm : Tendsto (fun q=>|W.actualPairedOuterBoundary t q|) atTop (𝓝 0) := by
+    apply squeeze_zero'
+    · exact Filter.Eventually.of_forall fun _=>abs_nonneg _
+    · filter_upwards [eventually_ge_atTop (1:ℝ)] with q hq
+      exact hb q hq
+    · exact hg
+  exact tendsto_zero_iff_norm_tendsto_zero.mpr (by simpa only [Real.norm_eq_abs] using hnorm)
+
+-- Exact signed fifth-interior exhaustion on the original selected W.
+-- No small absolute S4 estimate is required.
+def QuarticFourSignedPolePair.actualFifthInteriorAt
+    {t : ℝ} (W : QuarticFourSignedPolePair t) (n : ℕ) : ℝ :=
+  ∫ q in quarticSignedPoleCanonicalLocalRadius..((n:ℝ)/(t/16)),
+    compactCosineD5 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) q*
+      actualPairedDiscrepancyPrimitive t t 4 q
+
+theorem exists_actualFifthInterior_tendsto :
+    ∃ T : ℝ,1≤T ∧
+      ∀ {t : ℝ},(W : QuarticFourSignedPolePair t)→T≤t→
+        Tendsto W.actualFifthInteriorAt atTop
+          (𝓝 (W.actualPairedOuterBoundary t quarticSignedPoleCanonicalLocalRadius-
+            (t/16)^6*W.signedNMuPair-(t/16)^6*W.canonicalLocalPairedAbel)) := by
+  obtain ⟨T,hT,hA⟩ := exists_quarticFourSignedPole_normalizedOuterPairedAbel_tendsto
+  refine ⟨T,hT,?_⟩
+  intro t W ht
+  have ht0 : 0<t := by linarith [hT.trans ht]
+  have hQ : Tendsto (fun n : ℕ=>(n:ℝ)/(t/16)) atTop atTop := by
+    exact tendsto_natCast_atTop_atTop.atTop_div_const (by positivity)
+  have hb := (W.actualPairedOuterBoundary_tendsto_zero ht0).comp hQ
+  have h := ((hA W ht).sub hb).add_const
+    (W.actualPairedOuterBoundary t quarticSignedPoleCanonicalLocalRadius)
+  have he : ∀ᶠ n : ℕ in atTop,
+    W.actualFifthInteriorAt n=
+      W.normalizedOuterPairedAbelAt n-
+        W.actualPairedOuterBoundary t ((n:ℝ)/(t/16))+
+        W.actualPairedOuterBoundary t quarticSignedPoleCanonicalLocalRadius := by
+    filter_upwards [eventually_ge_atTop (quarticSignedPoleCanonicalLocalExhaustionIndex t)] with n hn
+    have hN := quarticSignedPoleCanonicalLocalExhaustionIndex_spec t
+    have hcut : quarticSignedPoleCanonicalPhysicalHalfWidth t≤(n:ℝ) :=
+      hN.le.trans (by exact_mod_cast hn)
+    have H := W.normalizedOuterPairedAbelAt_actualPhysical ht0 t n hcut
+    unfold QuarticFourSignedPolePair.actualFifthInteriorAt
+    linarith
+  have H := h.congr' he.symm
+  convert H using 1 <;> ring
+
+theorem exists_actualFifthInterior_onLine_tendsto :
+    ∃ T : ℝ,200≤T ∧
+      ∀ {t : ℝ},(W : QuarticFourSignedPolePair t)→T≤t→
+        (∀ rho : Zeros,heightOf rho=0)→
+        Tendsto W.actualFifthInteriorAt atTop
+          (𝓝 (W.actualPairedOuterBoundary t quarticSignedPoleCanonicalLocalRadius+
+            2*(t/16)^6*W.signedHorizontalRemainder-
+            (t/16)^6*W.canonicalLocalPairedAbel)) := by
+  obtain ⟨T0,hT0,h⟩ := exists_actualFifthInterior_tendsto
+  refine ⟨max 200 T0,le_max_left _ _,?_⟩
+  intro t W ht hline
+  have H := h W ((le_max_right 200 T0).trans ht)
+  rw [W.signedNMuPair_onLine ((le_max_left 200 T0).trans ht) hline] at H
+  convert H using 1 <;> ring
+
+#print axioms QuarticFourSignedPolePair.exists_actualPairedOuterBoundary_invSq
+#print axioms QuarticFourSignedPolePair.actualPairedOuterBoundary_tendsto_zero
+#print axioms exists_actualFifthInterior_tendsto
+#print axioms exists_actualFifthInterior_onLine_tendsto
+
 end Synthesis

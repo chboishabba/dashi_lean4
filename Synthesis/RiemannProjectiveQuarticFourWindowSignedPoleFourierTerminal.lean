@@ -4002,4 +4002,88 @@ theorem pairedShellWaveError_two_width
 #print axioms pairedShellWaveError_fourth_bound
 #print axioms pairedShellWaveError_two_width
 
+
+
+/-! Collapse the actual fifth-interior cap to the original wave plus
+four endpoint jets. The finite interval is deliberately retained. -/
+
+def compactCosineCapJet (P : ℝ→ℝ) (q s : ℝ) : ℝ :=
+  compactCosineTransform P q
+    -compactCosineD1 P q*(q-s)
+    +compactCosineD2 P q*(q-s)^2/2
+    -compactCosineD3 P q*(q-s)^3/6
+    +compactCosineD4 P q*(q-s)^4/24
+
+theorem compactCosineCapJet_deriv {P : ℝ→ℝ}
+    (hp : Continuous P) (hc : HasCompactSupport P) (q s : ℝ) :
+    HasDerivAt (fun x=>compactCosineCapJet P x s)
+      (compactCosineD5 P q*(q-s)^4/24) q := by
+  let D := (hasDerivAt_id q).sub_const s
+  have h0 := compactCosineTransform_hasDerivAt hp hc q
+  have h1 := (compactCosineD1_deriv hp hc q).mul D
+  have h2 := ((compactCosineD2_deriv hp hc q).mul (D.pow 2)).div_const 2
+  have h3 := ((compactCosineD3_deriv hp hc q).mul (D.pow 3)).div_const 6
+  have h4 := ((compactCosineD4_deriv hp hc q).mul (D.pow 4)).div_const 24
+  unfold compactCosineCapJet
+  convert (((h0.sub h1).add h2).sub h3).add h4 using 1 <;> ring
+
+theorem compactCosineCapJet_self (P : ℝ→ℝ) (s : ℝ) :
+    compactCosineCapJet P s s=compactCosineTransform P s := by
+  simp [compactCosineCapJet]
+
+theorem compactCosineFifth_cap_eq_jet
+    {P : ℝ→ℝ} (hp : Continuous P) (hc : HasCompactSupport P)
+    {a Q s : ℝ} (haQ : a≤Q) (hs : s≤Q) :
+    (∫ q in a..Q,compactCosineD5 P q*(max 0 (q-s))^4/24)=
+      compactCosineCapJet P Q s-compactCosineCapJet P (max a s) s := by
+  have hi (L R : ℝ) :
+      IntervalIntegrable (fun q=>compactCosineD5 P q*(max 0 (q-s))^4/24)
+        volume L R :=
+    (((compactCosineD5_continuous hp hc).mul
+      ((continuous_const.max (continuous_id.sub continuous_const)).pow 4)).div_const 24).intervalIntegrable _ _
+  have H (L : ℝ) :
+      (∫ q in L..Q,compactCosineD5 P q*(q-s)^4/24)=
+        compactCosineCapJet P Q s-compactCosineCapJet P L s :=
+    intervalIntegral.integral_eq_sub_of_hasDerivAt
+      (fun q _=>compactCosineCapJet_deriv hp hc q s)
+      (((compactCosineD5_continuous hp hc).mul
+        ((continuous_id.sub continuous_const).pow 4)).div_const 24).intervalIntegrable _ _
+  by_cases h : s≤a
+  · rw [max_eq_left h,← H a]
+    apply intervalIntegral.integral_congr
+    intro q hq
+    rw [max_eq_right (sub_nonneg.mpr (h.trans (Set.uIcc_of_le haQ ▸ hq).1))]
+  · have has : a≤s := le_of_not_ge h
+    rw [max_eq_right has,← H s,
+      ← intervalIntegral.integral_add_adjacent_intervals (hi a s) (hi s Q)]
+    have hz : (∫ q in a..s,compactCosineD5 P q*(max 0 (q-s))^4/24)=0 := by
+      calc
+        _=∫ q in a..s,(0:ℝ) := by
+          apply intervalIntegral.integral_congr
+          intro q hq
+          rw [max_eq_left (sub_nonpos.mpr (Set.uIcc_of_le has ▸ hq).2)]
+          ring
+        _=0 := by simp
+    rw [hz,zero_add]
+    apply intervalIntegral.integral_congr
+    intro q hq
+    rw [max_eq_right (sub_nonneg.mpr (Set.uIcc_of_le hs ▸ hq).1)]
+
+theorem QuarticFourSignedPolePair.actualFifthAtomCap_eq_waveJet
+    {t : ℝ} (W : QuarticFourSignedPolePair t) {a Q s : ℝ}
+    (haQ : a≤Q) (hs : s≤Q) :
+    (∫ q in a..Q,
+      compactCosineD5 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) q*
+        (max 0 (q-s))^4/24)=
+      compactCosineCapJet (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) Q s-
+      compactCosineCapJet (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) (max a s) s :=
+  compactCosineFifth_cap_eq_jet
+    (quarticFourSignedPoleCombinedProfile_continuous W.Rpos)
+    (quarticFourSignedPoleCombinedProfile_compact W.Rpos) haQ hs
+
+#print axioms compactCosineCapJet_deriv
+#print axioms compactCosineCapJet_self
+#print axioms compactCosineFifth_cap_eq_jet
+#print axioms QuarticFourSignedPolePair.actualFifthAtomCap_eq_waveJet
+
 end Synthesis

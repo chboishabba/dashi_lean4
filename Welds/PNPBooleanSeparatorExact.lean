@@ -523,3 +523,46 @@ theorem slotDeadReuseFuture156 {Row Var Slot : Type*}
   · exact dead
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+-- §157: the actual original suffix determines the entire live coverage.
+-- This is a language obstruction, NOT a lower bound on finding one witness.
+theorem frontierSuffixDetermines157 {Row Var : Type*}
+    (Inc : Row → Var → Prop) (live : Row → Prop) (future : Var → Prop)
+    (covered : Row → Prop) (x : Var → Prop)
+    (h : FrontierAccept Inc live future covered x)
+    (r : Row) (hr : live r) :
+    covered r ↔ ¬ ∃ v, Inc r v ∧ x v := by
+  classical
+  constructor
+  · intro hc
+    rintro ⟨v, hi, hv⟩
+    exact (h.1 v hv).2 r hi hc
+  · intro hn
+    by_contra hc
+    obtain ⟨v, hv, _⟩ := h.2 r ⟨hr, hc⟩
+    exact hn ⟨v, hv⟩
+
+theorem commonSuffixCoverage157 {Row Var : Type*}
+    (Inc : Row → Var → Prop) (live : Row → Prop) (future : Var → Prop)
+    (a b : Row → Prop) (x : Var → Prop)
+    (ha : FrontierAccept Inc live future a x)
+    (hb : FrontierAccept Inc live future b x) :
+    ∀ r, live r → (a r ↔ b r) := by
+  intro r hr
+  exact (frontierSuffixDetermines157 Inc live future a x ha r hr).trans
+    (frontierSuffixDetermines157 Inc live future b x hb r hr).symm
+
+theorem inhabitedLanguageRigid157 {Row Var : Type*}
+    (Inc : Row → Var → Prop) (live : Row → Prop) (future : Var → Prop)
+    (a b : Row → Prop)
+    (same : ∀ x, FrontierAccept Inc live future a x ↔
+      FrontierAccept Inc live future b x)
+    (inhabited : ∃ x, FrontierAccept Inc live future a x) :
+    ∀ r, live r → (a r ↔ b r) := by
+  obtain ⟨x, hx⟩ := inhabited
+  exact commonSuffixCoverage157 Inc live future a b x hx ((same x).1 hx)
+
+end PNPBooleanSeparator

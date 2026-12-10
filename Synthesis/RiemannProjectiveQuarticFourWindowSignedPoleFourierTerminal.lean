@@ -4086,4 +4086,138 @@ theorem QuarticFourSignedPolePair.actualFifthAtomCap_eq_waveJet
 #print axioms compactCosineFifth_cap_eq_jet
 #print axioms QuarticFourSignedPolePair.actualFifthAtomCap_eq_waveJet
 
+
+
+-- Full interior shell adjoint using only two polynomial pieces.
+-- The two primitive values at h match exactly, so their boundary
+-- terms cancel before any norm is taken.
+def pairedFourBoxTailInner (h x : ℝ) : ℝ :=
+  ((2*h-x)^4-4*(h-x)^4)/(24*h^4)
+
+def pairedFourBoxTailOuter (h x : ℝ) : ℝ :=
+  (2*h-x)^4/(24*h^4)
+
+def pairedFourBoxDensityInner (h x : ℝ) : ℝ :=
+  ((2*h-x)^3-4*(h-x)^3)/(6*h^4)
+
+def pairedFourBoxDensityOuter (h x : ℝ) : ℝ :=
+  (2*h-x)^3/(6*h^4)
+
+theorem pairedFourBoxTailInner_deriv (h x : ℝ) :
+    HasDerivAt (pairedFourBoxTailInner h) (-pairedFourBoxDensityInner h x) x := by
+  have d1 := (((hasDerivAt_const x (2*h)).sub (hasDerivAt_id x)).pow 4)
+  have d2 := (((hasDerivAt_const x h).sub (hasDerivAt_id x)).pow 4).const_mul 4
+  unfold pairedFourBoxTailInner pairedFourBoxDensityInner
+  convert (d1.sub d2).div_const (24*h^4) using 1 <;> ring
+
+theorem pairedFourBoxTailOuter_deriv (h x : ℝ) :
+    HasDerivAt (pairedFourBoxTailOuter h) (-pairedFourBoxDensityOuter h x) x := by
+  have d := (((hasDerivAt_const x (2*h)).sub (hasDerivAt_id x)).pow 4)
+  unfold pairedFourBoxTailOuter pairedFourBoxDensityOuter
+  convert d.div_const (24*h^4) using 1 <;> ring
+
+theorem pairedFourBoxTail_endpoints {h : ℝ} (hh : 0<h) :
+    pairedFourBoxTailInner h 0=1/2 ∧
+    pairedFourBoxTailInner h h=pairedFourBoxTailOuter h h ∧
+    pairedFourBoxTailOuter h (2*h)=0 := by
+  unfold pairedFourBoxTailInner pairedFourBoxTailOuter
+  constructor
+  · field_simp [hh.ne'] <;> ring
+  · constructor <;> ring
+
+theorem pairedShellWaveError_eq_waveAverage
+    {h s : ℝ} (hh : 0<h) (C C1 : ℝ→ℝ)
+    (hd : ∀ x,HasDerivAt C (C1 x) x) (hc1 : Continuous C1) :
+    pairedShellWaveError h s C1=
+      C s-
+      ((∫ x in (0:ℝ)..h,pairedFourBoxDensityInner h x*(C (s-x)+C (s+x)))+
+       (∫ x in h..(2*h),pairedFourBoxDensityOuter h x*(C (s-x)+C (s+x)))) := by
+  let V : ℝ→ℝ := fun x=>C (s-x)+C (s+x)
+  let V1 : ℝ→ℝ := fun x=>C1 (s+x)-C1 (s-x)
+  have hdV (x : ℝ) : HasDerivAt V (V1 x) x := by
+    have hL := (hd (s-x)).comp x ((hasDerivAt_const x s).sub (hasDerivAt_id x))
+    have hR := (hd (s+x)).comp x ((hasDerivAt_const x s).add (hasDerivAt_id x))
+    dsimp [V,V1]
+    convert hL.add hR using 1 <;> ring
+  have hcV : Continuous V := continuous_iff_continuousAt.2 fun x=>(hdV x).continuousAt
+  have hcV1 : Continuous V1 := by dsimp [V1]; fun_prop
+  let H := pairedFourBoxTailInner h
+  let K := pairedFourBoxTailOuter h
+  let B := pairedFourBoxDensityInner h
+  let D := pairedFourBoxDensityOuter h
+  have hH : Continuous H := by dsimp [H,pairedFourBoxTailInner]; fun_prop
+  have hK : Continuous K := by dsimp [K,pairedFourBoxTailOuter]; fun_prop
+  have hB : Continuous B := by dsimp [B,pairedFourBoxDensityInner]; fun_prop
+  have hD : Continuous D := by dsimp [D,pairedFourBoxDensityOuter]; fun_prop
+  have h1 := intervalIntegral.integral_mul_deriv_eq_deriv_mul
+    (u:=H) (v:=V) (u':=fun x=> -B x) (v':=V1)
+    (a:=(0:ℝ)) (b:=h)
+    (fun x _=>pairedFourBoxTailInner_deriv h x)
+    (fun x _=>hdV x)
+    (hB.neg.intervalIntegrable _ _) (hcV1.intervalIntegrable _ _)
+  have h2 := intervalIntegral.integral_mul_deriv_eq_deriv_mul
+    (u:=K) (v:=V) (u':=fun x=> -D x) (v':=V1)
+    (a:=h) (b:=2*h)
+    (fun x _=>pairedFourBoxTailOuter_deriv h x)
+    (fun x _=>hdV x)
+    (hD.neg.intervalIntegrable _ _) (hcV1.intervalIntegrable _ _)
+  have hf : Continuous (fun x=>pairedFourBoxCDF h (-x)*(C1 (s-x)-C1 (s+x))) := by
+    unfold pairedFourBoxCDF
+    fun_prop
+  have hi1 : (∫ x in (0:ℝ)..h,pairedFourBoxCDF h (-x)*(C1 (s-x)-C1 (s+x)))=
+      -(∫ x in (0:ℝ)..h,H x*V1 x) := by
+    rw [← intervalIntegral.integral_neg]
+    apply intervalIntegral.integral_congr
+    intro x hx
+    have hx' := Set.uIcc_of_le hh.le ▸ hx
+    rw [pairedFourBoxCDF_neg_inner hh hx'.1 hx'.2]
+    dsimp [H,V1,pairedFourBoxTailInner]
+    ring
+  have hi2 : (∫ x in h..(2*h),pairedFourBoxCDF h (-x)*(C1 (s-x)-C1 (s+x)))=
+      -(∫ x in h..(2*h),K x*V1 x) := by
+    rw [← intervalIntegral.integral_neg]
+    apply intervalIntegral.integral_congr
+    intro x hx
+    have hx' := Set.uIcc_of_le (show h≤2*h by linarith) ▸ hx
+    rw [pairedFourBoxCDF_neg_outer hh hx'.1 hx'.2]
+    dsimp [K,V1,pairedFourBoxTailOuter]
+    ring
+  unfold pairedShellWaveError
+  rw [← intervalIntegral.integral_add_adjacent_intervals
+    (hf.intervalIntegrable 0 h) (hf.intervalIntegrable h (2*h)),hi1,hi2]
+  simp only [neg_mul,intervalIntegral.integral_neg] at h1 h2
+  obtain ⟨ha,hb,hc⟩ := pairedFourBoxTail_endpoints hh
+  change H 0=1/2 at ha
+  change H h=K h at hb
+  change K (2*h)=0 at hc
+  rw [ha,hb] at h1
+  rw [hc,zero_mul] at h2
+  have hv0 : V 0=2*C s := by dsimp [V]; rw [sub_zero,add_zero]; ring
+  rw [hv0] at h1
+  change _=C s-((∫ x in 0..h,B x*V x)+(∫ x in h..(2*h),D x*V x))
+  linarith only [h1,h2]
+
+theorem QuarticFourSignedPolePair.actualShellWaveError_eq_waveAverage
+    {t : ℝ} (W : QuarticFourSignedPolePair t) {h : ℝ} (hh : 0<h) (s : ℝ) :
+    let P := quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t
+    let C := compactCosineTransform P
+    pairedShellWaveError h s (compactCosineD1 P)=
+      C s-
+      ((∫ x in (0:ℝ)..h,pairedFourBoxDensityInner h x*(C (s-x)+C (s+x)))+
+       (∫ x in h..(2*h),pairedFourBoxDensityOuter h x*(C (s-x)+C (s+x)))) := by
+  dsimp only
+  exact pairedShellWaveError_eq_waveAverage hh _ _
+    (compactCosineTransform_hasDerivAt
+      (quarticFourSignedPoleCombinedProfile_continuous W.Rpos)
+      (quarticFourSignedPoleCombinedProfile_compact W.Rpos))
+    (compactCosineD1_continuous
+      (quarticFourSignedPoleCombinedProfile_continuous W.Rpos)
+      (quarticFourSignedPoleCombinedProfile_compact W.Rpos))
+
+#print axioms pairedFourBoxTailInner_deriv
+#print axioms pairedFourBoxTailOuter_deriv
+#print axioms pairedFourBoxTail_endpoints
+#print axioms pairedShellWaveError_eq_waveAverage
+#print axioms QuarticFourSignedPolePair.actualShellWaveError_eq_waveAverage
+
 end Synthesis

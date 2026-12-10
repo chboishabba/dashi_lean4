@@ -551,4 +551,39 @@ theorem attachment_below_cut (cut a m : Int) (ha : a ≤ cut) (ham : a ≤ m) :
   have h : a ≤ min cut m := le_min ha ham
   omega
 
+/-- The branch suppressed by deleting a leaf lies below both the deleted
+    terminal and any terminal of its sibling subtree. Its clipped reward
+    is bounded by that actual pair's meet reward. -/
+theorem deleted_parent_reward_le_pair {d : Nat} (lo hi : Int)
+    {b t u : Grid d} (ht : ∀ i, b i ≤ t i) (hu : ∀ i, b i ≤ u i) :
+    clippedRank lo hi (gridRank b : Int) ≤
+      clippedRank lo hi (gridRank (gridMeet t u) : Int) := by
+  apply clippedRank_mono
+  exact_mod_cast predecessor_rank_le_meet ht hu
+
+/-- Family deletion: the price of the omitted terminal covers the maximum
+    possible lost branch reward. Verifying the residual dual suffices.
+    The marginal bound is obtained by leaf suppression and normalization;
+    it does not say that the omitted groups have the same geometry. -/
+theorem priced_leaf_deletion (D p rest full small marginal : Int)
+    (hD : 0 ≤ D) (hLoss : full ≤ small + marginal)
+    (hPrice : D * marginal ≤ p)
+    (hResidual : D * small ≤ rest) :
+    D * full ≤ rest + p := by
+  calc
+    D * full ≤ D * (small + marginal) :=
+      mul_le_mul_of_nonneg_left hLoss hD
+    _ = D * small + D * marginal := by ring
+    _ ≤ rest + p := add_le_add hResidual hPrice
+
+/-- Strict price surplus may exclude a group under a known slack budget.
+    Non-strict deletion is enough for verification but not for selection. -/
+theorem priced_leaf_slack (D p rest full small marginal : Int)
+    (hD : 0 ≤ D) (hLoss : full ≤ small + marginal) :
+    (rest - D * small) + (p - D * marginal) ≤
+      rest + p - D * full := by
+  have h := mul_le_mul_of_nonneg_left hLoss hD
+  rw [mul_add] at h
+  omega
+
 end AgdaMirror.JMDMonsterAcquisition

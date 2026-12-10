@@ -566,3 +566,46 @@ theorem inhabitedLanguageRigid157 {Row Var : Type*}
   exact commonSuffixCoverage157 Inc live future a b x hx ((same x).1 hx)
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+-- §158: complementary integer rows, not modular equality of mass.
+def edgePaid158 (p c : Bool) : Prop :=
+  ((if !p then 0 else 1 : Nat) + (if c then 0 else 1) = 1) ∧
+  ((if !p then 1 else 0 : Nat) + (if c then 1 else 0) = 1)
+
+theorem edgePaid_iff158 (p c : Bool) : edgePaid158 p c ↔ p = c := by
+  cases p <;> cases c <;> decide
+
+-- A completed independent component cannot make an empty independent
+-- suffix inhabited. No assertion about a shared-boundary residual.
+theorem independentRetirement158 {A B : Type*} (P : A → Prop) (Q : B → Prop)
+    (empty : ¬ ∃ b, Q b) : ¬ ∃ a b, P a ∧ Q b := by
+  rintro ⟨a, b, ha, hb⟩
+  exact empty ⟨b, hb⟩
+
+theorem independentJoin158 {A B : Type*} (P : A → Prop) (Q : B → Prop) :
+    (∃ a b, P a ∧ Q b) ↔ (∃ a, P a) ∧ (∃ b, Q b) := by
+  constructor
+  · rintro ⟨a, b, ha, hb⟩
+    exact ⟨⟨a, ha⟩, ⟨b, hb⟩⟩
+  · rintro ⟨⟨a, ha⟩, ⟨b, hb⟩⟩
+    exact ⟨a, b, ha, hb⟩
+
+-- Query of original one-based rank r is first zero at its own sweep.
+-- Binary decrement implementation still requires the literal refinement.
+theorem firstZero158 (r i : Nat) (pos : 0 < i) :
+    (r - i = 0 ∧ r - (i-1) ≠ 0) ↔ i = r := by
+  omega
+
+theorem publicationCubic158 (n A m F T : Nat) (hn : 0 < n)
+    (ha : A ≤ 10*n) (hm : m ≤ n) (hf : F ≤ 128*n^2)
+    (ht : T ≤ (5*A+2*m+8)*F) : T ≤ 7680*n^3 := by
+  have h : 5*A+2*m+8 ≤ 60*n := by omega
+  calc
+    T ≤ (5*A+2*m+8)*F := ht
+    _ ≤ (60*n)*(128*n^2) := Nat.mul_le_mul h hf
+    _ = 7680*n^3 := by ring
+
+end PNPBooleanSeparator

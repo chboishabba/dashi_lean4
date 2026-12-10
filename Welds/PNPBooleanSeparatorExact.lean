@@ -609,3 +609,44 @@ theorem publicationCubic158 (n A m F T : Nat) (hn : 0 < n)
     _ = 7680*n^3 := by ring
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+-- §159: the sparse active set is the same original residual before and
+-- after a committed cover choice, not a projected approximation.
+theorem eligibleAfter159 {Row Var : Type*} (Inc : Row → Var → Prop)
+    (future : Var → Prop) (covered : Row → Prop) (v u : Var) :
+    FrontierEligible Inc future (fun r => covered r ∨ Inc r v) u ↔
+      FrontierEligible Inc future covered u ∧
+      (∀ r, Inc r u → ¬ Inc r v) := by
+  constructor
+  · rintro ⟨hf, h⟩
+    exact ⟨⟨hf, fun r hr hc => h r hr (Or.inl hc)⟩,
+      fun r hr hv => h r hr (Or.inr hv)⟩
+  · rintro ⟨⟨hf, hc⟩, hv⟩
+    refine ⟨hf, ?_⟩
+    intro r hr h
+    exact h.elim (hc r hr) (hv r hr)
+
+-- Partition the old incidence posting into retained and retired IDs.
+-- The exact inverse uses the same retired IDs once, not an estimate.
+theorem degreePartition159 {V : Type*} [DecidableEq V]
+    (A : Finset V) (p : V → Prop) [DecidablePred p] :
+    (A.filter p).card + (A.filter (fun v => ¬ p v)).card = A.card := by
+  have hd : Disjoint (A.filter p) (A.filter (fun v => ¬ p v)) := by
+    apply Finset.disjoint_left.mpr
+    intro v hv hw
+    exact (Finset.mem_filter.mp hw).2 (Finset.mem_filter.mp hv).2
+  have hu : A.filter p ∪ A.filter (fun v => ¬ p v) = A := by
+    ext v
+    simp only [Finset.mem_union, Finset.mem_filter]
+    by_cases h : p v <;> simp [h]
+  rw [← Finset.card_union_of_disjoint hd, hu]
+
+theorem degreeUndo159 (old remaining retired : Nat)
+    (partition : remaining + retired = old) :
+    old - retired = remaining ∧ remaining + retired = old := by
+  omega
+
+end PNPBooleanSeparator

@@ -1547,4 +1547,50 @@ theorem frozenTrit_widened_support_budget :
 #print axioms frozenTrit_widened_mass
 #print axioms frozenTrit_widened_support_budget
 
+
+
+-- Higher derivatives are the same translated derivative chain; no
+-- derivative of a convolution coefficient in the physical coordinate.
+theorem frozenTritApply_hasDerivAt (ps : List (ℝ × ℝ)) (u : ℝ)
+    {g g' : ℝ → ℝ} (hg : ∀ x,HasDerivAt g (g' x) x) :
+    HasDerivAt (frozenTritApply ps g) (frozenTritApply ps g' u) u := by
+  induction ps generalizing u with
+  | nil => exact hg u
+  | cons p ps ih => exact frozenTritAverage_hasDerivAt p.1 p.2 u ih
+
+theorem frozenTritApply_derivative_chain (ps : List (ℝ × ℝ))
+    (g : ℕ → ℝ → ℝ)
+    (hg : ∀ n u,HasDerivAt (g n) (g (n+1) u) u)
+    (hi : ∀ n,Integrable (g n)) :
+    ∀ n,(∀ u,HasDerivAt (frozenTritApply ps (g n))
+      (frozenTritApply ps (g (n+1)) u) u) ∧
+      (∫ u,|frozenTritApply ps (g n) u|)≤∫ u,|g n u| := by
+  intro n
+  exact ⟨fun u => frozenTritApply_hasDerivAt ps u (hg n),
+    frozenTritApply_L1 ps (hi n)⟩
+
+-- Exact multiplicative wave response, reusing the same moment step.
+-- The FFT comparison uses ordinary linear convolution; a cyclic
+-- transform must be padded to cover the full shift support.
+def frozenTritScheduleMultiplier : List (ℝ × ℝ) → ℂ → ℂ
+  | [],_ => 1
+  | p::ps,z => frozenTritMultiplier p.1 p.2 z*frozenTritScheduleMultiplier ps z
+
+theorem frozenTrit_transform_product (ps : List (ℝ × ℝ)) (z : ℂ)
+    {g : ℝ → ℝ} (hg : ContDiff ℝ 2 g) (hc : HasCompactSupport g) :
+    frozenTritMoment (frozenTritApply ps g) z 0=
+      frozenTritScheduleMultiplier ps z*frozenTritMoment g z 0 := by
+  induction ps with
+  | nil => simp [frozenTritApply,frozenTritScheduleMultiplier]
+  | cons p ps ih =>
+    change frozenTritMoment (frozenTritAverage p.1 p.2 (frozenTritApply ps g)) z 0=_
+    rw [frozenTrit_moment_step p.1 p.2 z 0
+      (frozenTritApply_contDiff ps hg).continuous
+      (frozenTritApply_compact ps hc),Finset.range_zero,Finset.sum_empty,add_zero,ih]
+    simp [frozenTritScheduleMultiplier,mul_assoc]
+
+#print axioms frozenTritApply_hasDerivAt
+#print axioms frozenTritApply_derivative_chain
+#print axioms frozenTrit_transform_product
+
 end Synthesis

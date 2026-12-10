@@ -3733,4 +3733,130 @@ theorem QuarticFourSignedPolePair.actualPairedFourthFive_eq_fourBoxPair
 #print axioms QuarticFourSignedPolePair.actualPairedPrimitive_four_common_cap
 #print axioms QuarticFourSignedPolePair.actualPairedFourthFive_eq_fourBoxPair
 
+
+
+-- Exact smooth-density shell moment. The four-box symmetry removes
+-- the constant density contribution; this moment pays the Lipschitz
+-- error at order h^2 instead of an O(h) absolute shell charge.
+theorem pairedFourBoxCDF_neg_inner {h x : ℝ} (hh : 0<h)
+    (hx : 0≤x) (hxh : x≤h) :
+    pairedFourBoxCDF h (-x)=((2*h-x)^4-4*(h-x)^4)/(24*h^4) := by
+  unfold pairedFourBoxCDF
+  rw [max_eq_right (by linarith : 0≤ -x+2*h),
+    max_eq_right (by linarith : 0≤ -x+h),
+    max_eq_left (by linarith : -x≤0),
+    max_eq_left (by linarith : -x-h≤0),
+    max_eq_left (by linarith : -x-2*h≤0)]
+  ring
+
+theorem pairedFourBoxCDF_neg_outer {h x : ℝ} (hh : 0<h)
+    (hx : h≤x) (hxh : x≤2*h) :
+    pairedFourBoxCDF h (-x)=(2*h-x)^4/(24*h^4) := by
+  unfold pairedFourBoxCDF
+  rw [max_eq_right (by linarith : 0≤ -x+2*h),
+    max_eq_left (by linarith : -x+h≤0),
+    max_eq_left (by linarith : -x≤0),
+    max_eq_left (by linarith : -x-h≤0),
+    max_eq_left (by linarith : -x-2*h≤0)]
+  ring
+
+theorem pairedFourBoxCDF_neg_nonneg {h x : ℝ} (hh : 0<h)
+    (hx : 0≤x) (hxh : x≤2*h) :
+    0≤pairedFourBoxCDF h (-x) := by
+  by_cases H : x≤h
+  · rw [pairedFourBoxCDF_neg_inner hh hx H]
+    have hp : 0≤h-x := by linarith
+    have h2 : 2*(h-x)≤2*h-x := by linarith
+    have h4 := pow_le_pow_left₀ (by positivity : 0≤2*(h-x)) h2 4
+    apply div_nonneg _ (by positivity)
+    nlinarith [pow_nonneg hp 4]
+  · rw [pairedFourBoxCDF_neg_outer hh (le_of_not_ge H) hxh]
+    positivity
+
+-- Primitive of x*(a-x)^4, with an exact two-term expression.
+private theorem pairedBoxMoment_antideriv (a x : ℝ) :
+    HasDerivAt (fun v : ℝ=> (a-v)^6/6-a*(a-v)^5/5)
+      (x*(a-x)^4) x := by
+  have H := ((((hasDerivAt_const x a).sub (hasDerivAt_id x)).pow 6).div_const 6).sub
+    (((((hasDerivAt_const x a).sub (hasDerivAt_id x)).pow 5).const_mul a).div_const 5)
+  convert H using 1 <;> ring
+
+theorem pairedFourBoxCDF_half_first_moment {h : ℝ} (hh : 0<h) :
+    (∫ x in (0:ℝ)..(2*h),x*pairedFourBoxCDF h (-x))=h^2/12 := by
+  let f : ℝ→ℝ := fun x=>x*pairedFourBoxCDF h (-x)
+  have hf : Continuous f := by
+    dsimp [f,pairedFourBoxCDF]; fun_prop
+  have h1 : (∫ x in (0:ℝ)..h,f x)=
+      (∫ x in (0:ℝ)..h,x*((2*h-x)^4-4*(h-x)^4))/(24*h^4) := by
+    rw [← intervalIntegral.integral_div]
+    apply intervalIntegral.integral_congr
+    intro x hx
+    have hx' := Set.uIcc_of_le hh.le ▸ hx
+    dsimp [f]
+    rw [pairedFourBoxCDF_neg_inner hh hx'.1 hx'.2]
+    ring
+  have h2 : (∫ x in h..(2*h),f x)=
+      (∫ x in h..(2*h),x*(2*h-x)^4)/(24*h^4) := by
+    rw [← intervalIntegral.integral_div]
+    apply intervalIntegral.integral_congr
+    intro x hx
+    have hx' := Set.uIcc_of_le (show h≤2*h by linarith) ▸ hx
+    dsimp [f]
+    rw [pairedFourBoxCDF_neg_outer hh hx'.1 hx'.2]
+    ring
+  have hp (a L R : ℝ) :
+      (∫ x in L..R,x*(a-x)^4)=
+      ((a-R)^6/6-a*(a-R)^5/5)-((a-L)^6/6-a*(a-L)^5/5) :=
+    intervalIntegral.integral_eq_sub_of_hasDerivAt
+      (fun x _=>pairedBoxMoment_antideriv a x)
+      ((by fun_prop : Continuous (fun x : ℝ=>x*(a-x)^4)).intervalIntegrable L R)
+  change (∫ x in 0..(2*h),f x)=_
+  rw [← intervalIntegral.integral_add_adjacent_intervals
+    (hf.intervalIntegrable 0 h) (hf.intervalIntegrable h (2*h)),h1,h2]
+  have he : (fun x : ℝ=>x*((2*h-x)^4-4*(h-x)^4))=
+      fun x=>x*(2*h-x)^4-4*(x*(h-x)^4) := by funext x; ring
+  rw [he,intervalIntegral.integral_sub
+      ((by fun_prop : Continuous (fun x : ℝ=>x*(2*h-x)^4)).intervalIntegrable 0 h)
+      ((by fun_prop : Continuous (fun x : ℝ=>4*(x*(h-x)^4))).intervalIntegrable 0 h),
+      intervalIntegral.integral_const_mul,hp,hp,hp]
+  field_simp [hh.ne'] <;> ring
+
+-- The complete smooth folded shell correction, after exact reflection,
+-- is bounded using the first moment, not the absolute shell mass.
+theorem pairedFourBox_signedDensity_shell_bound
+    {h M : ℝ} (hh : 0<h) (hM : 0≤M)
+    (g : ℝ→ℝ) (hg : Continuous g)
+    (hLip : ∀ x∈Set.Icc 0 (2*h),|g x-g (-x)|≤2*M*x) :
+    |∫ x in (0:ℝ)..(2*h),pairedFourBoxCDF h (-x)*(g x-g (-x))|≤M*h^2/6 := by
+  let f : ℝ→ℝ := fun x=>pairedFourBoxCDF h (-x)
+  have hf : Continuous f := by dsimp [f,pairedFourBoxCDF]; fun_prop
+  have hi : IntervalIntegrable (fun x=>f x*(g x-g (-x))) volume 0 (2*h) :=
+    (hf.mul (hg.sub (hg.comp continuous_neg))).intervalIntegrable _ _
+  have hm : IntervalIntegrable (fun x=>2*M*(x*f x)) volume 0 (2*h) :=
+    (continuous_const.mul (continuous_id.mul hf)).intervalIntegrable _ _
+  change |∫ x in 0..(2*h),f x*(g x-g (-x))|≤_
+  calc
+    _≤∫ x in 0..(2*h),|f x*(g x-g (-x))| :=
+      intervalIntegral.abs_integral_le_integral_abs (by positivity)
+    _≤∫ x in 0..(2*h),2*M*(x*f x) := by
+      apply intervalIntegral.integral_mono_on (by positivity) hi.abs hm
+      intro x hx
+      have hx' := Set.uIcc_of_le (show 0≤2*h by positivity) ▸ hx
+      have hpos : 0≤f x := pairedFourBoxCDF_neg_nonneg hh hx'.1 hx'.2
+      rw [abs_mul,abs_of_nonneg hpos]
+      calc
+        _≤f x*(2*M*x) := mul_le_mul_of_nonneg_left (hLip x hx') hpos
+        _=_ := by ring
+    _=_ := by
+      rw [intervalIntegral.integral_const_mul]
+      dsimp [f]
+      rw [pairedFourBoxCDF_half_first_moment hh]
+      ring
+
+#print axioms pairedFourBoxCDF_neg_inner
+#print axioms pairedFourBoxCDF_neg_outer
+#print axioms pairedFourBoxCDF_neg_nonneg
+#print axioms pairedFourBoxCDF_half_first_moment
+#print axioms pairedFourBox_signedDensity_shell_bound
+
 end Synthesis

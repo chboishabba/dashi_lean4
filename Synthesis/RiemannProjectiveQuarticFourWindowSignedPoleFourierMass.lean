@@ -468,4 +468,87 @@ theorem QuarticFourSignedPolePair.canonicalSignedHighResidual_eq_far_explicitOri
   rw [W.canonicalSignedHighResidual_eq_far_centerDensity_variation ht]
   rw [W.centerDensityMode_eq_originDet (by linarith : 0 < t)]
 
+
+
+/-! Original unperturbed Gamma variation, through the post-sixth
+scale. The exact Fourier and Stirling analytic proof is in the RH
+terminal roadmap. These definitions retain the ORIGINAL profile P
+and the signed coefficients at the physical wave address 16.
+No asymptotic estimate is asserted as a new axiom. -/
+
+def QuarticFourSignedPolePair.gammaLogWaveCoefficient
+    {t : ℝ} (W : QuarticFourSignedPolePair t) : ℝ :=
+  (1/(4*Real.pi)) * ∫ q : ℝ,
+    W.normalizedOrdinateCosine q*Real.log |1-q^2/256|
+
+def QuarticFourSignedPolePair.gammaPhysicalMoment
+    {t : ℝ} (W : QuarticFourSignedPolePair t) (j : ℕ) : ℝ :=
+  ∫ u : ℝ,quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t u*
+    |u|^j*Real.cos (16*u)
+
+def gammaResidualFourierKernel (x : ℝ) : ℝ :=
+  if x=0 then -1/4 else 1/(2*x)-Real.exp (-x/2)/(1-Real.exp (-2*x))
+
+def gammaResidualPolynomialFour (x : ℝ) : ℝ :=
+  -1/4+x/48+x^2/32-7*x^3/11520-5*x^4/1536
+
+def QuarticFourSignedPolePair.gammaVariationSixthExpansion
+    {t : ℝ} (W : QuarticFourSignedPolePair t) : ℝ :=
+  let r := t/16
+  let p0 := quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t 0
+  W.gammaLogWaveCoefficient/r-W.gammaPhysicalMoment 0/(4*r^2)+
+    (W.gammaPhysicalMoment 1/48+p0/6144)/r^3+
+    W.gammaPhysicalMoment 2/(32*r^4)+
+    (-7*W.gammaPhysicalMoment 3/11520+7*p0/62914560)/r^5-
+    5*W.gammaPhysicalMoment 4/(1536*r^6)
+
+def QuarticFourSignedPolePair.gammaVariationSeventhCap
+    {t : ℝ} (W : QuarticFourSignedPolePair t) : ℝ :=
+  let P := quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t
+  (4*compactProfileAbsMoment P 5+2*Real.pi*|P 0|/16^6)/(t/16)^7
+
+theorem gammaResidualFourierKernel_zero :
+    gammaResidualFourierKernel 0=gammaResidualPolynomialFour 0 := by
+  norm_num [gammaResidualFourierKernel,gammaResidualPolynomialFour]
+
+theorem QuarticFourSignedPolePair.gammaPhysicalMoment_zero
+    {t : ℝ} (W : QuarticFourSignedPolePair t) :
+    W.gammaPhysicalMoment 0=W.normalizedOrdinateCosine 16 := by
+  unfold QuarticFourSignedPolePair.gammaPhysicalMoment
+    QuarticFourSignedPolePair.normalizedOrdinateCosine compactCosineTransform
+  simp
+
+-- The rational part of the digamma Stirling remainder, before the
+-- logarithm and complex Stirling tail are estimated. w=t^(-2).
+theorem gammaCenter_rational_remainder (w : ℝ) (hw : 0≤w) :
+    -w/(2*(1+w/4))+w*(1-w/4)/(3*(1+w/4)^2)+
+      (2/15)*w^2*(1-(3/2)*w+w^2/16)/(1+w/4)^4+
+      w/8-w^2/64+w/24+7*w^2/960 =
+    -w^3*(w+20)*(w^2-24*w+400)/(120*(w+4)^4) := by
+  have h1 : 1+w/4≠0 := by positivity
+  have h2 : w+4≠0 := by positivity
+  field_simp [h1,h2] <;> ring
+
+theorem gammaCenter_remainder_constant :
+    (64/21:ℚ)+21*400/(120*256)+1/384<4 := by norm_num
+
+-- Exact physical coefficient compilation: no new smooth-density
+-- approximation is introduced. This is the scale algebra needed
+-- after proving the actual spectral kernel identity and remainder.
+theorem gammaVariation_sixth_coefficients
+    (r L p0 T0 T1 T2 T3 T4 : ℝ) (hr : r≠0) :
+    L/r+(-T0/4+T1/(48*r)+T2/(32*r^2)-
+      7*T3/(11520*r^3)-5*T4/(1536*r^4))/r^2+
+      p0/(24*r*(16*r)^2)+7*p0/(960*r*(16*r)^4)=
+    L/r-T0/(4*r^2)+(T1/48+p0/6144)/r^3+
+      T2/(32*r^4)+(-7*T3/11520+7*p0/62914560)/r^5-
+      5*T4/(1536*r^6) := by
+  field_simp [hr] <;> ring
+
+#print axioms gammaResidualFourierKernel_zero
+#print axioms QuarticFourSignedPolePair.gammaPhysicalMoment_zero
+#print axioms gammaCenter_rational_remainder
+#print axioms gammaCenter_remainder_constant
+#print axioms gammaVariation_sixth_coefficients
+
 end Synthesis

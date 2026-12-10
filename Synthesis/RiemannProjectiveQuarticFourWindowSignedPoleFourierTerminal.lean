@@ -1892,6 +1892,164 @@ theorem QuarticFourSignedPolePair.exists_pairedDiscrepancy_positiveWindow_cap :
 #print axioms actualPairedDiscrepancyPrimitive_step
 #print axioms QuarticFourSignedPolePair.exists_pairedDiscrepancy_positiveWindow_cap
 
+
+
+theorem actualPairedDiscrepancyPrimitive_intervalIntegrable
+    {t : ℝ} (ht : 0<t) (b : ℝ) (k : ℕ) (a Q : ℝ) :
+    IntervalIntegrable (actualPairedDiscrepancyPrimitive b t k) volume a Q := by
+  let r : ℝ := t/16
+  let F := actualPhysicalDiscrepancyPrimitive b k
+  have hr : 0<r := by dsimp [r]; positivity
+  have hFi (L R : ℝ) : IntervalIntegrable F volume L R :=
+    actualPhysicalDiscrepancyPrimitive_intervalIntegrable b k L R
+  have hAffine (c : ℝ) (hc : c≠0) :
+      IntervalIntegrable (fun q => F (t+c*q)) volume a Q := by
+    have H := ((hFi (t+c*a) (t+c*Q)).comp_add_left t).comp_mul_left (c:=c)
+    have ha : (t+c*a-t)/c=a := by field_simp [hc] <;> ring
+    have hQ : (t+c*Q-t)/c=Q := by field_simp [hc] <;> ring
+    simpa only [ha,hQ] using H
+  have hpi := hAffine r hr.ne'
+  have hmi : IntervalIntegrable (fun q => F (t-r*q)) volume a Q := by
+    simpa only [neg_mul,sub_eq_add_neg] using hAffine (-r) (neg_ne_zero.mpr hr.ne')
+  exact (hpi.sub (hmi.const_mul ((-1:ℝ)^k))).const_mul (r^(4-k))
+
+theorem actualPairedDiscrepancyPrimitive_ac_ae
+    {t : ℝ} (ht : 0<t) (b a Q : ℝ) (k : ℕ) (hk : k<4) :
+    AbsolutelyContinuousOnInterval (actualPairedDiscrepancyPrimitive b t (k+1)) a Q ∧
+      (∀ᵐ q : ℝ,q∈Set.uIcc a Q →
+        deriv (actualPairedDiscrepancyPrimitive b t (k+1)) q=
+          actualPairedDiscrepancyPrimitive b t k q) := by
+  let F := actualPairedDiscrepancyPrimitive b t k
+  let c := actualPairedDiscrepancyPrimitive b t (k+1) a
+  have hi := actualPairedDiscrepancyPrimitive_intervalIntegrable ht b k a Q
+  have ha : a∈Set.uIcc a Q := by simp [Set.mem_uIcc]
+  have he : actualPairedDiscrepancyPrimitive b t (k+1)=
+      fun q => c+∫ x in a..q,F x := by
+    funext q
+    dsimp [c,F]
+    linarith [actualPairedDiscrepancyPrimitive_step ht b a q k hk]
+  rw [he]
+  constructor
+  · have hc : ContDiff ℝ 1 (fun _ : ℝ => c) := contDiff_const
+    exact hc.contDiffOn.absolutelyContinuousOnInterval.fun_add
+      (hi.absolutelyContinuousOnInterval_intervalIntegral ha)
+  · filter_upwards [hi.ae_hasDerivAt_integral] with q hq hmem
+    exact ((hasDerivAt_const q c).add (hq hmem a ha)).deriv.trans (by simp)
+
+-- The fixed-base primitive has a literal signed lower endpoint. Apply
+-- the actual unanchored compiler directly, without a new donor premise.
+def QuarticFourSignedPolePair.actualPairedOuterBoundary
+    {t : ℝ} (W : QuarticFourSignedPolePair t) (b q : ℝ) : ℝ :=
+  fourfoldIBPUpperBoundary
+    W.normalizedOrdinateCosineD1
+    (compactCosineD2 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t))
+    (compactCosineD3 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t))
+    (compactCosineD4 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t))
+    (actualPairedDiscrepancyPrimitive b t 1) (actualPairedDiscrepancyPrimitive b t 2)
+    (actualPairedDiscrepancyPrimitive b t 3) (actualPairedDiscrepancyPrimitive b t 4) q
+
+theorem QuarticFourSignedPolePair.normalizedOuterPairedAbelAt_actualPhysical
+    {t : ℝ} (ht : 0<t) (W : QuarticFourSignedPolePair t)
+    (b : ℝ) (n : ℕ) (hn : quarticSignedPoleCanonicalPhysicalHalfWidth t≤(n:ℝ)) :
+    W.normalizedOuterPairedAbelAt n=
+      W.actualPairedOuterBoundary b ((n:ℝ)/(t/16))-
+      W.actualPairedOuterBoundary b quarticSignedPoleCanonicalLocalRadius+
+      ∫ q in quarticSignedPoleCanonicalLocalRadius..((n:ℝ)/(t/16)),
+        compactCosineD5 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) q*
+          actualPairedDiscrepancyPrimitive b t 4 q := by
+  let a := quarticSignedPoleCanonicalLocalRadius
+  let Q := (n:ℝ)/(t/16)
+  have ha : 0≤a := quarticSignedPoleCanonicalLocalRadius_pos.le
+  have hQ : a≤Q := by
+    dsimp [a,Q]
+    rw [le_div_iff₀ (by positivity : 0<t/16)]
+    simpa [quarticSignedPoleCanonicalPhysicalHalfWidth,mul_comm] using hn
+  obtain ⟨h1,hd1⟩ := actualPairedDiscrepancyPrimitive_ac_ae ht b a Q 0 (by norm_num)
+  obtain ⟨h2,hd2⟩ := actualPairedDiscrepancyPrimitive_ac_ae ht b a Q 1 (by norm_num)
+  obtain ⟨h3,hd3⟩ := actualPairedDiscrepancyPrimitive_ac_ae ht b a Q 2 (by norm_num)
+  obtain ⟨h4,hd4⟩ := actualPairedDiscrepancyPrimitive_ac_ae ht b a Q 3 (by norm_num)
+  have hd1' : ∀ᵐ x : ℝ,x∈Set.uIcc a Q →
+      deriv (actualPairedDiscrepancyPrimitive b t 1) x=
+        W.quarticScaleSymmetricWindowDiscrepancy x := by
+    filter_upwards [hd1] with x hx hmem
+    have hxa : a≤x := (Set.uIcc_of_le hQ ▸ hmem).1
+    exact (hx hmem).trans (W.actualPairedDiscrepancyPrimitive_zero ht b x (ha.trans hxa))
+  rw [W.normalizedOuterPairedAbelAt_unanchored ht n hn
+    (actualPairedDiscrepancyPrimitive b t 1) (actualPairedDiscrepancyPrimitive b t 2)
+    (actualPairedDiscrepancyPrimitive b t 3) (actualPairedDiscrepancyPrimitive b t 4)
+    h1 h2 h3 h4 hd1' hd2 hd3 hd4]
+  rw [fourfoldIBPBoundary_eq_upper_sub_lower]
+  rfl
+
+-- Center-anchored physical primitives have zero initial jet at q=0,
+-- but generally NOT at the canonical local radius.
+theorem actualPhysicalDiscrepancyPrimitive_self (b : ℝ) (k : ℕ) :
+    actualPhysicalDiscrepancyPrimitive b k b=0 := by
+  cases k with
+  | zero => exact centeredZetaMuDiscrepancy_self b
+  | succ k => simp [actualPhysicalDiscrepancyPrimitive]
+
+theorem actualPairedDiscrepancyPrimitive_center_zero (t : ℝ) (k : ℕ) :
+    actualPairedDiscrepancyPrimitive t t k 0=0 := by
+  simp [actualPairedDiscrepancyPrimitive,actualPhysicalDiscrepancyPrimitive_self]
+
+-- Actual finite paired primitive estimate. Unlike a uniform fourth
+-- primitive bound, this polynomial envelope follows from the existing
+-- arbitrary-endpoint count. It is enough for finite convergence controls,
+-- but not small enough to prove the strict target margin.
+theorem actualPairedDiscrepancyPrimitive_le_poly
+    {t M Q : ℝ} (ht : 0<t) (hM : 0≤M) (hQ : 0≤Q)
+    (W : QuarticFourSignedPolePair t)
+    (hA : ∀ q∈Set.Icc 0 Q, |W.quarticScaleSymmetricWindowDiscrepancy q|≤M) :
+    ∀ k≤4,∀ q∈Set.Icc 0 Q,
+      |actualPairedDiscrepancyPrimitive t t k q|≤M*q^k/(k.factorial:ℝ) := by
+  intro k
+  induction k with
+  | zero =>
+    intro hk q hq
+    simpa only [W.actualPairedDiscrepancyPrimitive_zero ht t q hq.1,pow_zero,
+      Nat.factorial_zero,Nat.cast_one,mul_one,div_one] using hA q hq
+  | succ k ih =>
+    intro hk q hq
+    have hlt : k<4 := by omega
+    have hi := actualPairedDiscrepancyPrimitive_intervalIntegrable ht t k 0 q
+    have hp : IntervalIntegrable (fun v : ℝ => M*v^k/(k.factorial:ℝ)) volume 0 q :=
+      (by fun_prop : Continuous (fun v : ℝ => M*v^k/(k.factorial:ℝ))).intervalIntegrable _ _
+    rw [show actualPairedDiscrepancyPrimitive t t (k+1) q=
+      ∫ v in 0..q,actualPairedDiscrepancyPrimitive t t k v by
+        simpa only [actualPairedDiscrepancyPrimitive_center_zero,sub_zero] using
+          actualPairedDiscrepancyPrimitive_step ht t 0 q k hlt]
+    calc
+      _≤∫ v in 0..q,|actualPairedDiscrepancyPrimitive t t k v| :=
+        intervalIntegral.abs_integral_le_integral_abs hq.1
+      _≤∫ v in 0..q,M*v^k/(k.factorial:ℝ) := by
+        apply intervalIntegral.integral_mono_on hq.1 hi.abs hp
+        intro v hv
+        have hv' : v∈Set.Icc 0 q := Set.uIcc_of_le hq.1 ▸ hv
+        exact ih (by omega) v ⟨hv'.1,hv'.2.trans hq.2⟩
+      _=_ := by
+        have H (v : ℝ) : HasDerivAt
+            (fun x : ℝ => M*x^(k+1)/((k+1).factorial:ℝ))
+            (M*v^k/(k.factorial:ℝ)) v := by
+          have hfac : (0:ℝ)≠(k.factorial:ℝ) := by positivity
+          have hkn : (0:ℝ)≠(k:ℝ)+1 := by positivity
+          convert (((hasDerivAt_id v).pow (k+1)).const_mul M).div_const
+            ((k+1).factorial:ℝ) using 1
+          · simp [Nat.factorial_succ]
+            field_simp [hfac,hkn] <;> ring
+          · simp [Nat.factorial_succ]
+            field_simp [hfac,hkn] <;> ring
+        have H' := intervalIntegral.integral_eq_sub_of_hasDerivAt
+          (fun v _ => H v) hp
+        simpa using H'
+
+#print axioms actualPairedDiscrepancyPrimitive_intervalIntegrable
+#print axioms actualPairedDiscrepancyPrimitive_ac_ae
+#print axioms QuarticFourSignedPolePair.normalizedOuterPairedAbelAt_actualPhysical
+#print axioms actualPhysicalDiscrepancyPrimitive_self
+#print axioms actualPairedDiscrepancyPrimitive_center_zero
+#print axioms actualPairedDiscrepancyPrimitive_le_poly
+
 end Synthesis
 
 

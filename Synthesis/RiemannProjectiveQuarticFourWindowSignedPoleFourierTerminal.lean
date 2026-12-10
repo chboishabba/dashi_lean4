@@ -2349,7 +2349,7 @@ theorem QuarticFourSignedPolePair.exists_actualPairedPrimitive_global_cap :
 #print axioms QuarticFourSignedPolePair.exists_pairedDiscrepancy_global_cap
 #print axioms QuarticFourSignedPolePair.exists_actualPairedPrimitive_global_cap
 
-end Synthesis
+
 
 
 theorem QuarticFourSignedPolePair.normalizedOuterPairedAbelAt_eq_upperBoundary_add_fifthInterior
@@ -2960,5 +2960,168 @@ theorem QuarticFourSignedPolePair.canonicalScaledHighCut_iff_farAllowance
         W.canonicalScaledLocalBudget k) := by
   rw [W.canonicalSignedHighResidual_eq_literal_far_sub_mu ht]
   constructor <;> intro h <;> linarith
+
+
+
+/-!
+## Adopted zero-line calibration versus independent signed proof
+
+External theorem: Alpöge/Claude, Sernau et al. compact rewrite
+72fead102f663d5c7a407964a13dc0cf9d977207. MIT independent verification:
+https://math.mit.edu/~drew/shortgrh/ . The pinned import belongs to the
+existing DASHI GRHEPAlpogeUnconditionalExact owner, not a new axiom or a
+cross-version olean. The lemmas below accept its actual zero-line
+projection. They are not independent RH proofs.
+-/
+
+theorem QuarticFourSignedPolePair.combinedZeroHeightDefect_onLine
+    {t : ℝ} (W : QuarticFourSignedPolePair t) (rho : Zeros)
+    (h : heightOf rho=0) : W.combinedZeroHeightDefect rho=0 := by
+  unfold QuarticFourSignedPolePair.combinedZeroHeightDefect
+    QuarticFourSignedPolePair.physicalCombinedHeightDefect
+  rw [h]
+  simp [heightDefect_self]
+
+theorem QuarticFourSignedPolePair.completedSignedResidual_onLine
+    {t : ℝ} (ht : 200≤t) (W : QuarticFourSignedPolePair t)
+    (hline : ∀ rho : Zeros, heightOf rho=0) :
+    W.completedSignedResidual=0 := by
+  rw [W.completedSignedResidual_eq_combinedCluster ht,
+    W.combinedCluster_eq_tsum (by linarith : 0<t)]
+  simp_rw [W.combinedZeroHeightDefect_onLine _ (hline _)]
+  simp
+
+theorem QuarticFourSignedPolePair.canonicalFarPair_onLine
+    {t : ℝ} (ht : 200≤t) (W : QuarticFourSignedPolePair t)
+    (hline : ∀ rho : Zeros, heightOf rho=0) :
+    W.canonicalLiteralFarPairSource-
+      (∫ tau : ℝ,W.signedOrdinateTest tau*Zeta23.mu tau)=
+      -W.canonicalLiteralLocalExact := by
+  have H := W.canonicalSignedHighResidual_eq_completed_sub_localHalf
+    (by linarith : 0<t)
+  rw [W.completedSignedResidual_onLine ht hline,
+    W.canonicalSignedHighResidual_eq_literal_far_sub_mu ht] at H
+  linarith
+
+theorem QuarticFourSignedPolePair.signedNMuPair_onLine
+    {t : ℝ} (ht : 200≤t) (W : QuarticFourSignedPolePair t)
+    (hline : ∀ rho : Zeros, heightOf rho=0) :
+    W.signedNMuPair= -2*W.signedHorizontalRemainder := by
+  have H := W.completedSignedResidual_onLine ht hline
+  unfold QuarticFourSignedPolePair.completedSignedResidual at H
+  linarith
+
+-- Strict best-local cut is not a universal signed negative margin:
+-- on the established zero line it would require negative local slack.
+theorem QuarticFourSignedPolePair.not_canonicalBestHighCut_onLine
+    {t : ℝ} (ht : 200≤t) (W : QuarticFourSignedPolePair t)
+    (rho : Zeros) (hline : ∀ rho : Zeros, heightOf rho=0) :
+    ¬ W.canonicalLiteralFarPairSource <
+      4*W.combinedZeroHeightDefect rho+
+        (∫ tau : ℝ,W.signedOrdinateTest tau*Zeta23.mu tau)-
+        W.canonicalBestLocalBudget := by
+  have H := W.canonicalFarPair_onLine ht hline
+  have hs := W.canonicalTenthLocalSlack_nonneg ht
+  rw [W.combinedZeroHeightDefect_onLine rho (hline rho)]
+  intro h
+  linarith
+
+-- This exactly evaluates the signed outer limit including its horizontal
+-- contribution. It is a donor calibration, not an independent strict bound.
+theorem exists_actualOuterAbel_onLine_limit :
+    ∃ T : ℝ,200≤T ∧
+      ∀ {t : ℝ},(W : QuarticFourSignedPolePair t)→T≤t→
+      (∀ rho : Zeros,heightOf rho=0)→
+      Tendsto W.normalizedOuterPairedAbelAt atTop
+        (𝓝 (2*(t/16)^6*W.signedHorizontalRemainder-
+          (t/16)^6*W.canonicalLocalPairedAbel)) := by
+  obtain ⟨T0,hT0,h⟩ := exists_quarticFourSignedPole_normalizedOuterPairedAbel_tendsto
+  refine ⟨max 200 T0,le_max_left _ _,?_⟩
+  intro t W ht hline
+  have H := h W ((le_max_right 200 T0).trans ht)
+  rw [W.signedNMuPair_onLine ((le_max_left 200 T0).trans ht) hline] at H
+  convert H using 1 <;> ring
+
+/-!
+## Antipodal five observation of the actual primitive
+
+Johl Brown / DASHI: pointed antipodal depth and signed residual
+reopening (#1581, #1567); finite iteration convention from
+ConwayChainedArrowFiniteBridgeExact (#1473). The finite-difference
+identity itself is classical: no identification with the original
+E8/ternary orbit chart or with literal tetration.
+-/
+
+def pairedFourthFive (F : ℝ→ℝ) (q h : ℝ) : ℝ :=
+  F (q-2*h)-4*F (q-h)+6*F q-4*F (q+h)+F (q+2*h)
+
+theorem pairedFourthFive_cubic_zero (a b c d q h : ℝ) :
+    pairedFourthFive (fun x => a+b*x+c*x^2+d*x^3) q h=0 := by
+  unfold pairedFourthFive
+  ring
+
+theorem pairedFourthFive_quartic (q h : ℝ) :
+    pairedFourthFive (fun x => x^4/24) q h=h^4 := by
+  unfold pairedFourthFive
+  ring
+
+theorem QuarticFourSignedPolePair.actualPairedFourthFive_base_invariant
+    {t : ℝ} (ht : 0<t) (W : QuarticFourSignedPolePair t)
+    (b q h : ℝ) (hh : 0≤h) (hq : 2*h≤q) :
+    pairedFourthFive (actualPairedDiscrepancyPrimitive b t 4) q h=
+      pairedFourthFive (actualPairedDiscrepancyPrimitive t t 4) q h := by
+  let c1 := actualPairedPrimitiveGauge b t 1 0
+  let c3 := actualPairedPrimitiveGauge b t 3 0
+  have H (v : ℝ) (hv : 0≤v) :
+      actualPairedDiscrepancyPrimitive b t 4 v-
+        actualPairedDiscrepancyPrimitive t t 4 v=c3*v+c1*v^3/6 :=
+    (W.actualPairedPrimitiveGauge_exact ht b v hv).2.2.2
+  have h1 := H (q-2*h) (by linarith)
+  have h2 := H (q-h) (by linarith)
+  have h3 := H q (by linarith)
+  have h4 := H (q+h) (by linarith)
+  have h5 := H (q+2*h) (by linarith)
+  unfold pairedFourthFive
+  linear_combination h1-4*h2+6*h3-4*h4+h5
+
+-- Ordinary finite iteration of the difference operator. The actual
+-- physical primitive recurrence provides the first integration layer.
+def pairedForwardDiff (h : ℝ) : ℕ → (ℝ→ℝ) → ℝ→ℝ
+  | 0,F => F
+  | n+1,F => fun q => pairedForwardDiff h n F (q+h)-pairedForwardDiff h n F q
+
+theorem pairedForwardDiff_four_eq_five (F : ℝ→ℝ) (q h : ℝ) :
+    pairedForwardDiff h 4 F (q-2*h)=pairedFourthFive F q h := by
+  simp only [pairedForwardDiff,pairedFourthFive]
+  rw [show q-2*h+h=q-h by ring,
+    show q-h+h=q by ring,show q+h+h=q+2*h by ring]
+  ring
+
+theorem actualPairedForwardDiff_one_integral
+    {t : ℝ} (ht : 0<t) (b h q : ℝ) (k : ℕ) (hk : k<4) :
+    pairedForwardDiff h 1 (actualPairedDiscrepancyPrimitive b t (k+1)) q=
+      ∫ v in q..q+h,actualPairedDiscrepancyPrimitive b t k v :=
+  actualPairedDiscrepancyPrimitive_step ht b q (q+h) k hk
+
+-- On the exact two-jet gauge, opposite observations recover orientation.
+-- h>0, evaluate the odd gauge at h and 2h. No division by a zero mode.
+theorem pairedGauge_two_positive_reopen {h c1 c3 : ℝ} (hh : h≠0)
+    (g1 g2 : ℝ) (h1 : g1=c3*h+c1*h^3/6)
+    (h2 : g2=c3*(2*h)+c1*(2*h)^3/6) :
+    c1=(g2-2*g1)/h^3 ∧ c3=(8*g1-g2)/(6*h) := by
+  constructor <;> rw [h1,h2] <;> field_simp [hh] <;> ring
+
+#print axioms QuarticFourSignedPolePair.combinedZeroHeightDefect_onLine
+#print axioms QuarticFourSignedPolePair.completedSignedResidual_onLine
+#print axioms QuarticFourSignedPolePair.canonicalFarPair_onLine
+#print axioms QuarticFourSignedPolePair.signedNMuPair_onLine
+#print axioms QuarticFourSignedPolePair.not_canonicalBestHighCut_onLine
+#print axioms exists_actualOuterAbel_onLine_limit
+#print axioms pairedFourthFive_cubic_zero
+#print axioms pairedFourthFive_quartic
+#print axioms QuarticFourSignedPolePair.actualPairedFourthFive_base_invariant
+#print axioms pairedForwardDiff_four_eq_five
+#print axioms actualPairedForwardDiff_one_integral
+#print axioms pairedGauge_two_positive_reopen
 
 end Synthesis

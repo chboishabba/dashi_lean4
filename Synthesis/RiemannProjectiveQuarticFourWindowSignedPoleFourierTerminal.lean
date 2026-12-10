@@ -2205,6 +2205,150 @@ theorem QuarticFourSignedPolePair.exists_actualPairedPrimitive_positiveWindow_ca
 #print axioms actualPairedDiscrepancyPrimitive_four_fixed_left
 #print axioms QuarticFourSignedPolePair.exists_actualPairedPrimitive_positiveWindow_cap
 
+
+
+-- Extend the actual finite-window estimate across the negative-height
+-- reflection seam, using the existing exact endpoint multiplicities.
+theorem exists_centeredZetaMuDiscrepancy_fixedFive_log_bound :
+    ∃ K : ℝ,0≤K ∧ ∀ x : ℝ,
+      |centeredZetaMuDiscrepancy 5 x|≤K*(1+Real.log (|x|+4)) := by
+  obtain ⟨C,hC,hD⟩ := exists_zetaMuWindowDiscrepancy_arbitrary_bound_at_five
+  obtain ⟨A,hA,hN⟩ := exists_zetaZeroOrdinateMultiplicity_log_bound
+  obtain ⟨B,hB⟩ := (isCompact_Icc : IsCompact (Set.Icc (-5:ℝ) 5)).exists_bound_of_continuousOn
+    (zetaMuPrimitive_continuous (-5)).continuousOn
+  let L := |zetaMuCumulativeDiscrepancy (-5) 5|
+  let M : ℝ := (Zeta23.Ncount (-5) 5:ℝ)+|B|+L
+  let K := M+L+C*Real.log 8+A*Real.log 7+C+A+1
+  have hK : 0≤K := by
+    dsimp [K,M,L]
+    have h8 := Real.log_nonneg (by norm_num : (1:ℝ)≤8)
+    have h7 := Real.log_nonneg (by norm_num : (1:ℝ)≤7)
+    positivity
+  refine ⟨K,hK,?_⟩
+  intro x
+  have hlog : 0≤Real.log (|x|+4) := Real.log_nonneg (by linarith [abs_nonneg x])
+  have hcoeff : C+A≤K := by
+    dsimp [K,M,L]
+    have h8 := mul_nonneg hC (Real.log_nonneg (by norm_num : (1:ℝ)≤8))
+    have h7 := mul_nonneg (by linarith : 0≤A) (Real.log_nonneg (by norm_num : (1:ℝ)≤7))
+    linarith [Nat.cast_nonneg (Zeta23.Ncount (-5) 5),abs_nonneg B,
+      abs_nonneg (zetaMuCumulativeDiscrepancy (-5) 5)]
+  have hmul := mul_le_mul_of_nonneg_right hcoeff hlog
+  by_cases hxpos : 5<x
+  · rw [centeredZetaMuDiscrepancy_of_le hxpos.le,zetaMuCumulativeDiscrepancy_endpoint]
+    have h := hD 5 x (by norm_num) hxpos
+    norm_num at h
+    rw [abs_of_pos (by linarith : 0<x)]
+    have hconst : C*Real.log 8≤K := by
+      dsimp [K,M,L]
+      have h7 := mul_nonneg (by linarith : 0≤A) (Real.log_nonneg (by norm_num : (1:ℝ)≤7))
+      linarith [Nat.cast_nonneg (Zeta23.Ncount (-5) 5),abs_nonneg B,
+        abs_nonneg (zetaMuCumulativeDiscrepancy (-5) 5)]
+    have hm := mul_le_mul_of_nonneg_right (show C≤K by linarith) (Real.log_nonneg (by linarith : 1≤x+4))
+    linarith
+  · by_cases hxneg : x< -5
+    · rw [centeredZetaMuDiscrepancy_of_lt (by linarith : x<5),
+        abs_neg,zetaMuCumulativeDiscrepancy_add hxneg.le (by norm_num : (-5:ℝ)≤5)]
+      have h := abs_add (zetaMuCumulativeDiscrepancy x (-5)) (zetaMuCumulativeDiscrepancy (-5) 5)
+      rw [zetaMuCumulativeDiscrepancy_endpoint,
+        zetaMuWindowDiscrepancy_negativeSegment_reflected (t:=5) hxneg.le] at h
+      have hpos := hD 5 (-x) (by norm_num) (by linarith)
+      norm_num at hpos
+      have hM5 := hN 5
+      have hMx := hN x
+      have hsub := abs_sub (zetaMuWindowDiscrepancy 5 (-x)+(zetaZeroOrdinateMultiplicity 5:ℝ))
+        (zetaZeroOrdinateMultiplicity x:ℝ)
+      have hadd := abs_add (zetaMuWindowDiscrepancy 5 (-x)) (zetaZeroOrdinateMultiplicity 5:ℝ)
+      rw [abs_of_nonneg (by positivity : 0≤(zetaZeroOrdinateMultiplicity x:ℝ))] at hsub
+      rw [abs_of_nonneg (by positivity : 0≤(zetaZeroOrdinateMultiplicity 5:ℝ))] at hadd
+      rw [show |(5:ℝ)-1|+3=7 by norm_num] at hM5
+      rw [abs_of_neg (by linarith : x-1<0),
+        show -(x-1)+3= -x+4 by ring] at hMx
+      rw [abs_of_neg (by linarith : x<0)]
+      have hconst : L+C*Real.log 8+A*Real.log 7≤K := by
+        dsimp [K,M,L]
+        linarith [Nat.cast_nonneg (Zeta23.Ncount (-5) 5),abs_nonneg B,
+          abs_nonneg (zetaMuCumulativeDiscrepancy (-5) 5)]
+      rw [abs_of_neg (by linarith : x<0)] at hmul
+      dsimp [L] at hconst
+      linarith
+    · have hx : x∈Set.Icc (-5:ℝ) 5 := ⟨le_of_not_gt hxneg,le_of_not_gt hxpos⟩
+      rw [centeredZetaMuDiscrepancy_fixed_base (by norm_num : (-5:ℝ)≤5) hx.1]
+      have hn := Zeta23.Ncount_add (a:= -5) (b:=x) (c:=5) hx.1 hx.2
+      have hcnt : (Zeta23.Ncount (-5) x:ℝ)≤(Zeta23.Ncount (-5) 5:ℝ) := by
+        exact_mod_cast (show Zeta23.Ncount (-5) x≤Zeta23.Ncount (-5) 5 by omega)
+      have hB' : |zetaMuPrimitive (-5) x|≤|B| :=
+        (by simpa only [Real.norm_eq_abs] using hB x hx).trans (le_abs_self B)
+      have h1 := abs_sub (zetaMuCumulativeDiscrepancy (-5) x) (zetaMuCumulativeDiscrepancy (-5) 5)
+      have h2 := abs_sub (Zeta23.Ncount (-5) x:ℝ) (zetaMuPrimitive (-5) x)
+      rw [abs_of_nonneg (by positivity : 0≤(Zeta23.Ncount (-5) x:ℝ))] at h2
+      have hM : |zetaMuCumulativeDiscrepancy (-5) x-zetaMuCumulativeDiscrepancy (-5) 5|≤M := by
+        have he : zetaMuCumulativeDiscrepancy (-5) x=
+            (Zeta23.Ncount (-5) x:ℝ)-zetaMuPrimitive (-5) x := rfl
+        rw [he] at h1
+        dsimp [M,L]
+        linarith
+      have hMK : M≤K := by
+        dsimp [K]
+        have h8 := mul_nonneg hC (Real.log_nonneg (by norm_num : (1:ℝ)≤8))
+        have h7 := mul_nonneg (by linarith : 0≤A) (Real.log_nonneg (by norm_num : (1:ℝ)≤7))
+        linarith [show 0≤L from abs_nonneg _]
+      exact hM.trans (hMK.trans (by nlinarith [mul_nonneg hK hlog]))
+
+-- Actual global log envelope, including the crossing of the origin.
+theorem QuarticFourSignedPolePair.exists_pairedDiscrepancy_global_cap :
+    ∃ K : ℝ,0≤K ∧
+      ∀ {t q : ℝ},(W : QuarticFourSignedPolePair t)→0<t→0≤q→
+        |W.quarticScaleSymmetricWindowDiscrepancy q|≤
+          2*K*(t/16)^4*(1+Real.log (t+(t/16)*q+4)) := by
+  obtain ⟨K,hK,hD⟩ := exists_centeredZetaMuDiscrepancy_fixedFive_log_bound
+  refine ⟨K,hK,?_⟩
+  intro t q W ht hq
+  have hr : 0<t/16 := by positivity
+  have hqr : 0≤(t/16)*q := mul_nonneg hr.le hq
+  rw [← W.actualPairedDiscrepancyPrimitive_zero ht 5 q hq]
+  unfold actualPairedDiscrepancyPrimitive actualPhysicalDiscrepancyPrimitive
+  simp only [Nat.sub_zero,pow_zero,one_mul]
+  rw [abs_mul,abs_of_nonneg (by positivity)]
+  have hp := hD (t+(t/16)*q)
+  have hm := hD (t-(t/16)*q)
+  rw [abs_of_nonneg (by linarith : 0≤t+(t/16)*q)] at hp
+  have hleft : |t-(t/16)*q|≤t+(t/16)*q := abs_le.mpr ⟨by linarith,by linarith⟩
+  have hlog := Real.log_le_log (show 0<|t-(t/16)*q|+4 by positivity)
+    (show |t-(t/16)*q|+4≤t+(t/16)*q+4 by linarith)
+  have hm' := hm.trans (mul_le_mul_of_nonneg_left (add_le_add_left hlog 1) hK)
+  calc
+    _≤(t/16)^4*(|centeredZetaMuDiscrepancy 5 (t+(t/16)*q)|+
+      |centeredZetaMuDiscrepancy 5 (t-(t/16)*q)|) :=
+      mul_le_mul_of_nonneg_left (abs_sub _ _) (by positivity)
+    _≤(t/16)^4*(K*(1+Real.log (t+(t/16)*q+4))+K*(1+Real.log (t+(t/16)*q+4))) :=
+      mul_le_mul_of_nonneg_left (add_le_add hp hm') (by positivity)
+    _=_ := by ring
+
+theorem QuarticFourSignedPolePair.exists_actualPairedPrimitive_global_cap :
+    ∃ K : ℝ,0≤K ∧
+      ∀ {t q : ℝ},(W : QuarticFourSignedPolePair t)→0<t→0≤q→
+      ∀ k≤4,
+        |actualPairedDiscrepancyPrimitive t t k q|≤
+          (2*K*(t/16)^4*(1+Real.log (t+(t/16)*q+4)))*q^k/(k.factorial:ℝ) := by
+  obtain ⟨K,hK,hD⟩ := QuarticFourSignedPolePair.exists_pairedDiscrepancy_global_cap
+  refine ⟨K,hK,?_⟩
+  intro t q W ht hq k hk
+  have hr : 0<t/16 := by positivity
+  have hlog : 0≤Real.log (t+(t/16)*q+4) := Real.log_nonneg (by nlinarith)
+  have hM : 0≤2*K*(t/16)^4*(1+Real.log (t+(t/16)*q+4)) := by positivity
+  apply actualPairedDiscrepancyPrimitive_le_poly ht hM hq W _ k hk q ⟨hq,le_rfl⟩
+  intro v hv
+  have hlogv := Real.log_le_log
+    (show 0<t+(t/16)*v+4 by nlinarith [mul_nonneg hr.le hv.1])
+    (show t+(t/16)*v+4≤t+(t/16)*q+4 by nlinarith [mul_le_mul_of_nonneg_left hv.2 hr.le])
+  exact (hD W ht hv.1).trans
+    (mul_le_mul_of_nonneg_left (add_le_add_left hlogv 1) (by positivity))
+
+#print axioms exists_centeredZetaMuDiscrepancy_fixedFive_log_bound
+#print axioms QuarticFourSignedPolePair.exists_pairedDiscrepancy_global_cap
+#print axioms QuarticFourSignedPolePair.exists_actualPairedPrimitive_global_cap
+
 end Synthesis
 
 

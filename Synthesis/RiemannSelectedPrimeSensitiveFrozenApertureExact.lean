@@ -1185,4 +1185,163 @@ theorem frozenTrit_tiltPair_even (h b : ℝ) (g : ℝ → ℝ)
 #print axioms frozenTritAverage_reflection
 #print axioms frozenTrit_tiltPair_even
 
+
+
+-- Compact continuous source times an exponential-polynomial wave is
+-- integrable. Use the same actual real source in the pairing theorem.
+def frozenTritMoment (g : ℝ → ℝ) (z : ℂ) (k : ℕ) : ℂ :=
+  ∫ u, (g u:ℂ)*frozenWaveJet z k u
+
+private theorem frozenWaveJet_continuous (z : ℂ) (k : ℕ) :
+    Continuous (frozenWaveJet z k) := by
+  unfold frozenWaveJet
+  fun_prop
+
+private theorem frozenTrit_pair_integrable {g : ℝ → ℝ} {W : ℝ → ℂ}
+    (hg : Continuous g) (hc : HasCompactSupport g) (hw : Continuous W) :
+    Integrable (fun u => (g u:ℂ)*W u) := by
+  have hgc : HasCompactSupport (fun u => (g u:ℂ)) :=
+    HasCompactSupport.intro hc (fun u hu => by
+      have hz : g u=0 := image_eq_zero_of_notMem_tsupport hu
+      simp [hz])
+  exact Continuous.integrable_of_hasCompactSupport
+    ((Complex.continuous_ofReal.comp hg).mul hw) hgc.mul_right
+
+theorem frozenTrit_moment_step (h b : ℝ) (z : ℂ) (k : ℕ)
+    {g : ℝ → ℝ} (hg : Continuous g) (hc : HasCompactSupport g) :
+    frozenTritMoment (frozenTritAverage h b g) z k =
+      frozenTritMultiplier h b z*frozenTritMoment g z k+
+        ∑ j∈Finset.range k, frozenTritJetCoeff h b z k j*frozenTritMoment g z j := by
+  have hw := frozenWaveJet_continuous z k
+  have hp : HasCompactSupport (fun u => g (u+h)) :=
+    hc.comp_homeomorph (Homeomorph.addRight h)
+  have hm : HasCompactSupport (fun u => g (u-h)) := by
+    simpa [sub_eq_add_neg] using hc.comp_homeomorph (Homeomorph.addRight (-h))
+  unfold frozenTritMoment
+  rw [frozenTrit_pairing h b g (frozenWaveJet z k)
+    (frozenTrit_pair_integrable (hg.comp (continuous_id.add continuous_const)) hp hw)
+    (frozenTrit_pair_integrable hg hc hw)
+    (frozenTrit_pair_integrable (hg.comp (continuous_id.sub continuous_const)) hm hw)
+    (frozenTrit_pair_integrable hg hc (hw.comp (continuous_id.sub continuous_const)))
+    (frozenTrit_pair_integrable hg hc (hw.comp (continuous_id.add continuous_const)))]
+  simp_rw [frozenTrit_dual_jet,mul_add,Finset.mul_sum,
+    show ∀ u, (g u:ℂ)*(frozenTritMultiplier h b z*frozenWaveJet z k u)=
+      frozenTritMultiplier h b z*((g u:ℂ)*frozenWaveJet z k u) by intros; ring,
+    show ∀ u j, (g u:ℂ)*(frozenTritJetCoeff h b z k j*frozenWaveJet z j u)=
+      frozenTritJetCoeff h b z k j*((g u:ℂ)*frozenWaveJet z j u) by intros; ring]
+  have hi (j : ℕ) := frozenTrit_pair_integrable hg hc (frozenWaveJet_continuous z j)
+  rw [integral_add ((hi k).const_mul _)
+    (integrable_finset_sum _ (fun j _ => (hi j).const_mul _)),
+    integral_const_mul,integral_finset_sum _ (fun j _ => (hi j).const_mul _)]
+  simp only [integral_const_mul]
+
+-- Any later stage preserves every already-paid prefix of moments.
+theorem frozenTrit_moment_preserve (h b : ℝ) (z : ℂ) (n : ℕ)
+    {g : ℝ → ℝ} (hg : Continuous g) (hc : HasCompactSupport g)
+    (H : ∀ k<n, frozenTritMoment g z k=0) :
+    ∀ k<n, frozenTritMoment (frozenTritAverage h b g) z k=0 := by
+  intro k hk
+  rw [frozenTrit_moment_step h b z k hg hc,H k hk,mul_zero,zero_add]
+  apply Finset.sum_eq_zero
+  intro j hj
+  rw [H j ((Finset.mem_range.mp hj).trans hk),mul_zero]
+
+-- A zero transfer pays one ADDITIONAL moment without a new source norm.
+theorem frozenTrit_moment_advance (h b : ℝ) (z : ℂ) (n : ℕ)
+    {g : ℝ → ℝ} (hg : Continuous g) (hc : HasCompactSupport g)
+    (hz : frozenTritMultiplier h b z=0)
+    (H : ∀ k<n, frozenTritMoment g z k=0) :
+    ∀ k<n+1, frozenTritMoment (frozenTritAverage h b g) z k=0 := by
+  intro k hk
+  rw [frozenTrit_moment_step h b z k hg hc,hz,zero_mul,zero_add]
+  apply Finset.sum_eq_zero
+  intro j hj
+  rw [H j (by have hh := Finset.mem_range.mp hj; omega),mul_zero]
+
+theorem frozenTrit_repeated_moments (h b : ℝ) (z : ℂ) (n : ℕ)
+    {g : ℝ → ℝ} (hg : ContDiff ℝ 2 g) (hc : HasCompactSupport g)
+    (hz : frozenTritMultiplier h b z=0) :
+    ∀ k<n, frozenTritMoment (frozenTritApply (List.replicate n (h,b)) g) z k=0 := by
+  induction n with
+  | zero => intro k hk; omega
+  | succ n ih =>
+    exact frozenTrit_moment_advance h b z n
+      (frozenTritApply_contDiff _ hg).continuous
+      (frozenTritApply_compact _ hc) hz ih
+
+-- Any matching stage anywhere in the factored stencil pays its
+-- degree-zero pole mode. No source count or zero-location hypothesis.
+theorem frozenTrit_schedule_pole (ps : List (ℝ × ℝ)) (z : ℂ)
+    {g : ℝ → ℝ} (hg : ContDiff ℝ 2 g) (hc : HasCompactSupport g)
+    (hz : ∃ p∈ps,frozenTritMultiplier p.1 p.2 z=0) :
+    frozenTritMoment (frozenTritApply ps g) z 0=0 := by
+  induction ps with
+  | nil => simp at hz
+  | cons p ps ih =>
+    obtain ⟨q,hq,hqz⟩ := hz
+    have hs := frozenTritApply_contDiff ps hg
+    have hsc := frozenTritApply_compact ps hc
+    rcases List.mem_cons.mp hq with he|ht
+    · subst q
+      exact frozenTrit_moment_advance p.1 p.2 z 0 hs.continuous hsc hqz
+        (fun k hk => by omega) 0 (by norm_num)
+    · have hh := ih ⟨q,ht,hqz⟩
+      exact frozenTrit_moment_preserve p.1 p.2 z 1 hs.continuous hsc
+        (fun k hk => by have he : k=0 := by omega; simpa [he] using hh)
+        0 (by norm_num)
+
+-- The actual source append is ordinary composition. This exposes the
+-- nine online stages without expanding 3^17 translated terms.
+theorem frozenTritApply_append (ps qs : List (ℝ × ℝ)) (g : ℝ → ℝ) :
+    frozenTritApply (ps++qs) g=frozenTritApply ps (frozenTritApply qs g) := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => simp only [List.cons_append,frozenTritApply,ih]
+
+theorem frozenTrit_schedule_online (r : ℝ) (z : ℂ)
+    {g : ℝ → ℝ} (hg : ContDiff ℝ 2 g) (hc : HasCompactSupport g)
+    (hz : frozenTritMultiplier (frozenTritStep r 1) 0 z=0) :
+    ∀ k<9, frozenTritMoment (frozenTritApply (frozenTritSchedule r) g) z k=0 := by
+  unfold frozenTritSchedule
+  rw [frozenTritApply_append]
+  exact frozenTrit_repeated_moments _ _ z 9
+    (frozenTritApply_contDiff _ hg) (frozenTritApply_compact _ hc) hz
+
+-- Evenization is explicit, so port symmetry does not depend on the
+-- unelaborated commutation lemma. Both halves have the same L1 cap.
+def frozenTritPort (r : ℝ) (g : ℝ → ℝ) (u : ℝ) : ℝ :=
+  (frozenTritApply (frozenTritSchedule r) g u+
+    frozenTritApply (frozenTritSchedule r) g (-u))/2
+
+theorem frozenTritPort_even (r : ℝ) (g : ℝ → ℝ) (u : ℝ) :
+    frozenTritPort r g (-u)=frozenTritPort r g u := by
+  unfold frozenTritPort
+  rw [neg_neg,add_comm]
+
+theorem frozenTritPort_contDiff (r : ℝ) {g : ℝ → ℝ}
+    (hg : ContDiff ℝ 2 g) : ContDiff ℝ 2 (frozenTritPort r g) := by
+  have H := frozenTritApply_contDiff (frozenTritSchedule r) hg
+  exact (H.add (H.comp contDiff_id.neg)).div_const _
+
+theorem frozenTritPort_plateau {r : ℝ} (hr : 1280≤r) (g : ℝ → ℝ) (p c : ℝ)
+    (hp : ∀ u, |u-p|≤1/64 → g u=c)
+    (hm : ∀ u, |u-(-p)|≤1/64 → g u=c) :
+    frozenTritPort r g p=c := by
+  have H := (frozenTrit_schedule_radius hr).le
+  unfold frozenTritPort
+  rw [frozenTritApply_plateau _ g p c (fun u hu => hp u (hu.trans H)),
+    frozenTritApply_plateau _ g (-p) c (fun u hu => hm u (hu.trans H))]
+  ring
+
+#print axioms frozenTrit_moment_step
+#print axioms frozenTrit_moment_preserve
+#print axioms frozenTrit_moment_advance
+#print axioms frozenTrit_repeated_moments
+#print axioms frozenTrit_schedule_pole
+#print axioms frozenTritApply_append
+#print axioms frozenTrit_schedule_online
+#print axioms frozenTritPort_even
+#print axioms frozenTritPort_contDiff
+#print axioms frozenTritPort_plateau
+
 end Synthesis

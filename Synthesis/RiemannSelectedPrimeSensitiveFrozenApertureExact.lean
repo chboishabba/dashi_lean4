@@ -1472,4 +1472,79 @@ theorem frozenTrit_actual_pole (r : ℝ) (hr : 0<r) (k : ℕ)
 #print axioms frozenTrit_actual_online
 #print axioms frozenTrit_actual_pole
 
+
+
+-- Widen the original base plateau by 17/16. This fits the full
+-- previously established selected-W target floor, r>=1215.
+theorem frozenTrit_schedule_radius_wide {r : ℝ} (hr : 1215≤r) :
+    frozenTritRadius (frozenTritSchedule r)<17/1024 := by
+  have hr0 : 0<r := by linarith
+  have hp : 0<Real.pi := Real.pi_pos
+  unfold frozenTritSchedule
+  norm_num [List.replicate,frozenTritRadius,frozenTritStep,
+    abs_of_pos (by positivity : 0<2*Real.pi/(3*1*r)),
+    abs_of_pos (by positivity : 0<2*Real.pi/(3*14*r)),
+    abs_of_pos (by positivity : 0<2*Real.pi/(3*15*r)),
+    abs_of_pos (by positivity : 0<2*Real.pi/(3*17*r)),
+    abs_of_pos (by positivity : 0<2*Real.pi/(3*18*r))]
+  field_simp [hr0.ne'] <;> nlinarith [Real.pi_lt_d4]
+
+theorem frozenTritPort_plateau_wide {r : ℝ} (hr : 1215≤r)
+    (g : ℝ → ℝ) (p c : ℝ)
+    (hp : ∀ u, |u-p|≤17/1024 → g u=c)
+    (hm : ∀ u, |u-(-p)|≤17/1024 → g u=c) :
+    frozenTritPort r g p=c := by
+  have H := (frozenTrit_schedule_radius_wide hr).le
+  unfold frozenTritPort
+  rw [frozenTritApply_plateau _ g p c (fun u hu => hp u (hu.trans H)),
+    frozenTritApply_plateau _ g (-p) c (fun u hu => hm u (hu.trans H))]
+  ring
+
+theorem frozenTritPort_compact (r : ℝ) {g : ℝ → ℝ}
+    (hg : HasCompactSupport g) : HasCompactSupport (frozenTritPort r g) := by
+  have H := frozenTritApply_compact (frozenTritSchedule r) hg
+  have Hr : HasCompactSupport (fun u => frozenTritApply (frozenTritSchedule r) g (-u)) :=
+    H.comp_homeomorph (Homeomorph.neg ℝ)
+  exact (H.add Hr).div_right _
+
+theorem frozenTritPort_L1 (r : ℝ) {g : ℝ → ℝ} (hg : Integrable g) :
+    (∫ u,|frozenTritPort r g u|)≤∫ u,|g u| := by
+  let F := frozenTritApply (frozenTritSchedule r) g
+  have hf : Integrable F := frozenTritApply_integrable _ hg
+  have hn : Integrable (fun u : ℝ => F (-u)) := hf.comp_neg
+  have hsum : Integrable (fun u => (F u+F (-u))/2) :=
+    (hf.add hn).div_const _
+  have hbound : (∫ u,|(F u+F (-u))/2|)≤∫ u,(|F u|+|F (-u)|)/2 := by
+    apply integral_mono hsum.abs ((hf.abs.add hn.abs).div_const _)
+    intro u
+    rw [abs_div,abs_of_nonneg (by norm_num : (0:ℝ)≤2)]
+    exact div_le_div_of_nonneg_right (abs_add _ _) (by norm_num)
+  have he : (∫ u,(|F u|+|F (-u)|)/2)=∫ u,|F u| := by
+    rw [integral_div,integral_add hf.abs hn.abs,integral_neg_eq_self]
+    ring
+  rw [he] at hbound
+  exact hbound.trans (frozenTritApply_L1 _ hg)
+
+-- Use the exact same earlier coefficient K and target floor. The
+-- mass of the widened nonnegative box bump is 51/512, not an
+-- estimated 52nd-derivative majorant.
+theorem frozenTrit_local_four_port_gate :
+    (4:ℚ)*(6484375/7134511104)*(51/512)<64/100 := by norm_num
+
+theorem frozenTrit_widened_mass :
+    (17/16:ℚ)*(3/32)=51/512 ∧ (51/512:ℚ)<1/8 := by norm_num
+
+-- The original source cap |u|<=5/4 is retained after widening and
+-- translation. ln 3 < 7/6 follows from exp(7/6)>3 (positive Taylor).
+theorem frozenTrit_widened_support_budget :
+    (7/6:ℚ)+17/512+17/1024<5/4 := by norm_num
+
+#print axioms frozenTrit_schedule_radius_wide
+#print axioms frozenTritPort_plateau_wide
+#print axioms frozenTritPort_compact
+#print axioms frozenTritPort_L1
+#print axioms frozenTrit_local_four_port_gate
+#print axioms frozenTrit_widened_mass
+#print axioms frozenTrit_widened_support_budget
+
 end Synthesis

@@ -902,12 +902,12 @@ theorem supportedRollback164 {V : Type*} (witness : (V → Prop) → Prop)
 theorem exclusiveOwner164 {Row Var : Type*}
     (Inc : Row → Var → Prop) (x : Var → Prop)
     (h : FrontierAccept Inc (fun _ => True) (fun _ => True) (fun _ => False) x)
-    (r : Row) (owner : Var → Prop) (exact : ∀ v, Inc r v ↔ owner v) :
+    (r : Row) (owner : Var → Prop) (ownerExact : ∀ v, Inc r v ↔ owner v) :
     ∃! v, owner v ∧ x v := by
   obtain ⟨v,hv,uniq⟩ := h.2 r ⟨trivial, fun h => h⟩
-  refine ⟨v, ⟨(exact v).mp hv.1, hv.2⟩, ?_⟩
+  refine ⟨v, ⟨(ownerExact v).mp hv.1, hv.2⟩, ?_⟩
   intro u hu
-  exact uniq u ⟨(exact u).mpr hu.1,hu.2⟩
+  exact uniq u ⟨(ownerExact u).mpr hu.1,hu.2⟩
 
 -- Dense bank: forbid overlap and keep the union. At the final owner,
 -- additionally require every original row paid; the live bank empties.
@@ -923,5 +923,27 @@ theorem denseStepRetained164 (old bit : Bool) :
 theorem denseStepFinal164 (old bit : Bool) :
     denseStep164 true old bit = some false ↔ old ≠ bit := by
   cases old <;> cases bit <;> decide
+
+end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+-- §164 indexed minimum: once the complete set of degree-at-most-two
+-- rows is represented, the minimum on that index is a global minimum.
+-- The concrete dirty queue and signed trail establish index coverage.
+theorem indexedSmallMinimum164 {R : Type*}
+    (live indexed : R → Prop) (degree priority : R → Nat)
+    (r : R) (small : degree r ≤ 2)
+    (complete : ∀ j, live j → degree j ≤ 2 → indexed j)
+    (minimum : ∀ j, live j → indexed j →
+      degree r < degree j ∨
+        (degree r = degree j ∧ priority r ≤ priority j)) :
+    ∀ j, live j → degree r < degree j ∨
+      (degree r = degree j ∧ priority r ≤ priority j) := by
+  intro j hj
+  by_cases h : degree j ≤ 2
+  · exact minimum j hj (complete j hj h)
+  · exact Or.inl (by omega)
 
 end PNPBooleanSeparator

@@ -1394,3 +1394,8 @@ Reused the six-face discipline from Agda #1291 (IndexedCubeHyperfibreExact, Inde
 
 ## 28 November — three-P0 geometry-forward consolidation
 See [residual geometry maximum cut](ClayPNPResidualGeometryForwardMaxCut20261128.md) for the source-derived order, anchored consumer quotient, materialized valuation resource bounds, owner reconciliation and exact remaining universal quantifiers. All three universal endpoints remain OPEN; native and full checkout verification pending.
+
+
+### §158 — terminal max-cut and canonical original ingress (2026-12-10)
+
+Welds/PNPBooleanSeparatorExact.lean 9a8278fb: complementary two-row exact equality, independent retirement/join, first-zero binary rank and cubic publication envelope. Agda #1548 actual canonical Cook triples to original local gate exact cover, component-retiring binary-publication fixed table (106 active/78 symbols/8268 rules), 151 original formulas/135 literal completions. Source preparation remains host-side, kernel unrun. C1: uniform affordable productive query on arbitrary connected source. C2: fixed canonical parser/row allocation/wire construction plus whole-run literal refinement and all-in clock. H1: original HAt all-machine failure at small thresholds. H2: actual fixed conditional LocalProgram and complete recurrence with exponent independent of threshold b, D unchanged. S1: all-code diagonal inhabited miss, not bounded simulation failure. C1+C2 or S1 or H1+H2 exits, not all simultaneously. See Agda Docs/proofs/PNPTerminalMaxCut15820261210.md for full roadmap. Dense k64t0 unrun. No CI/merge/default promotion.

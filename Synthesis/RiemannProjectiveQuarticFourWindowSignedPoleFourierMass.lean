@@ -551,4 +551,43 @@ theorem gammaVariation_sixth_coefficients
 #print axioms gammaCenter_remainder_constant
 #print axioms gammaVariation_sixth_coefficients
 
+
+
+theorem QuarticFourSignedPolePair.fullMuVariation_eq_normalized
+    {t : ℝ} (ht : 0<t) (W : QuarticFourSignedPolePair t) :
+    W.fullMuVariation=
+      (1/(t/16))*∫ q : ℝ,
+        W.normalizedOrdinateCosine q*(Zeta23.mu (t+(t/16)*q)-Zeta23.mu t) := by
+  let r : ℝ := t/16
+  have hr : 0<r := by dsimp [r]; positivity
+  let F : ℝ→ℝ := fun q=>W.normalizedOrdinateCosine q*(Zeta23.mu (t+r*q)-Zeta23.mu t)
+  have hpoint : (fun x=>W.signedOrdinateTest x*(Zeta23.mu x-Zeta23.mu t))=
+      fun x=>(1/r^2)*F ((1/r)*(x-t)) := by
+    funext x
+    have he : t+(t/16)*((1/r)*(x-t))=x := by
+      dsimp [r]; field_simp [ht.ne'] <;> ring
+    have H := W.signedOrdinateTest_normalized (q:= (1/r)*(x-t)) ht
+    rw [he] at H
+    dsimp [F]
+    rw [show t+r*((1/r)*(x-t))=x by field_simp [hr.ne'] <;> ring]
+    rw [H]
+    dsimp [r]
+    ring
+  unfold QuarticFourSignedPolePair.fullMuVariation
+  rw [hpoint,integral_const_mul]
+  have hshift :
+      (∫ x : ℝ,F ((1/r)*(x-t)))=∫ x : ℝ,F ((1/r)*x) := by
+    simpa only [sub_eq_add_neg] using integral_add_right_eq_self (fun x : ℝ=>F ((1/r)*x)) (-t)
+  rw [hshift]
+  have H := Measure.integral_comp_mul_left F (1/r)
+  have habs : |((1/r : ℝ))⁻¹|=r := by
+    rw [one_div,inv_inv,abs_of_pos hr]
+  have H' : (∫ x : ℝ,F ((1/r)*x))=r*∫ x : ℝ,F x := by
+    simpa [habs,smul_eq_mul] using H
+  rw [H']
+  change (1/r^2)*(r*∫ q : ℝ,F q)=(1/r)*∫ q : ℝ,F q
+  field_simp [hr.ne'] <;> ring
+
+#print axioms QuarticFourSignedPolePair.fullMuVariation_eq_normalized
+
 end Synthesis

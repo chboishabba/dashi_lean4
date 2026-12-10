@@ -1650,6 +1650,57 @@ theorem outerPrimitive_bounded_donor_counterexample :
 #print axioms outerPrimitiveJet_fourfold_correction
 #print axioms outerPrimitive_bounded_donor_counterexample
 
+
+
+-- A finite actual-source bound that accepts an unanchored primitive.
+-- The lower boundary is signed, so taking its absolute value here
+-- would throw away the very information sought by G3.
+theorem QuarticFourSignedPolePair.outerUnanchoredInterior_abs_le
+    {t Q B : ℝ} (W : QuarticFourSignedPolePair t)
+    (hQ : quarticSignedPoleCanonicalLocalRadius≤Q)
+    (P4 : ℝ→ℝ)
+    (h4 : AbsolutelyContinuousOnInterval P4 quarticSignedPoleCanonicalLocalRadius Q)
+    (hB : ∀ q∈Set.uIcc quarticSignedPoleCanonicalLocalRadius Q, |P4 q|≤B) :
+    |∫ q in quarticSignedPoleCanonicalLocalRadius..Q,
+        compactCosineD5 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) q * P4 q|≤
+      B*(∫ q in quarticSignedPoleCanonicalLocalRadius..Q,
+        |compactCosineD5 (quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t) q|) := by
+  let P := quarticFourSignedPoleCombinedProfile W.R W.muHalf W.muTwo t
+  have hC := compactCosineD5_continuous
+    (quarticFourSignedPoleCombinedProfile_continuous W.Rpos)
+    (quarticFourSignedPoleCombinedProfile_compact W.Rpos)
+  have hi : IntervalIntegrable (fun q => compactCosineD5 P q*P4 q)
+      volume quarticSignedPoleCanonicalLocalRadius Q :=
+    (hC.continuousOn.mul h4.continuousOn).intervalIntegrable
+  have hm : IntervalIntegrable (fun q => B*|compactCosineD5 P q|)
+      volume quarticSignedPoleCanonicalLocalRadius Q :=
+    (hC.abs.intervalIntegrable _ _).const_mul B
+  calc
+    _ ≤ ∫ q in quarticSignedPoleCanonicalLocalRadius..Q,|compactCosineD5 P q*P4 q| :=
+      intervalIntegral.abs_integral_le_integral_abs hQ
+    _ ≤ ∫ q in quarticSignedPoleCanonicalLocalRadius..Q,B*|compactCosineD5 P q| := by
+      apply intervalIntegral.integral_mono_on hQ hi.abs hm
+      intro q hq
+      rw [abs_mul,mul_comm B]
+      exact mul_le_mul_of_nonneg_left (hB q hq) (abs_nonneg _)
+    _ = _ := intervalIntegral.integral_const_mul
+
+-- Exact signed best-local comparison, using the newly paid scalar
+-- candidate. The actual outer residual still needs an independent
+-- upper estimate at the original target.
+theorem QuarticFourSignedPolePair.canonicalBestHighCut_iff_farAllowance
+    {t : ℝ} (ht : 200≤t) (W : QuarticFourSignedPolePair t) (rho : Zeros) :
+    (W.canonicalSignedHighResidual <
+      2*W.combinedZeroHeightDefect rho-W.canonicalBestLocalBudget/2) ↔
+    (W.canonicalLiteralFarPairSource <
+      4*W.combinedZeroHeightDefect rho+
+      (∫ tau : ℝ,W.signedOrdinateTest tau*Zeta23.mu tau)-W.canonicalBestLocalBudget) := by
+  rw [W.canonicalSignedHighResidual_eq_literal_far_sub_mu ht]
+  constructor <;> intro h <;> linarith
+
+#print axioms QuarticFourSignedPolePair.outerUnanchoredInterior_abs_le
+#print axioms QuarticFourSignedPolePair.canonicalBestHighCut_iff_farAllowance
+
 end Synthesis
 
 

@@ -1,5 +1,6 @@
 import Synthesis.RiemannZetaFiniteAtomicCumulativeAbel
 import Synthesis.RiemannRvMMuIntegrationByParts
+import Mathlib.MeasureTheory.Integral.Prod
 
 /-!
 # Exact literal N-mu Abel identity
@@ -233,5 +234,60 @@ theorem zetaWindowMinusMuPair_zero_extend
 
 #print axioms zetaWindowMinusMuPair_add
 #print axioms zetaWindowMinusMuPair_zero_extend
+
+
+
+-- Fixed physical window: commute the literal signed pairing with a
+-- continuous parameter integral. Finite atoms and the smooth density
+-- are handled separately, then subtracted on the SAME window.
+theorem zetaWindowMinusMuPair_intervalIntegral_swap
+    {a Q A B : ℝ} (haQ : a≤Q) (hAB : A≤B)
+    (F : ℝ→ℝ→ℝ) (hF : Continuous (Function.uncurry F)) :
+    (∫ q in a..Q,zetaWindowMinusMuPair A B (F q))=
+      zetaWindowMinusMuPair A B (fun y=>∫ q in a..Q,F q y) := by
+  classical
+  let Z := (zetaZeroConfig.finite_window A B).toFinset
+  let m (rho : ℂ) : ℝ := zetaZeroConfig.mult rho
+  let G : ℝ→ℝ→ℝ := fun q y=>F q y*Zeta23.mu y
+  have hG : Continuous (Function.uncurry G) :=
+    hF.mul (Zeta23.gammaFacts.smooth.continuous.comp continuous_snd)
+  have hslice (rho : ℂ) : Continuous (fun q=>m rho*F q rho.im) :=
+    continuous_const.mul (hF.comp (continuous_id.prodMk continuous_const))
+  have hsum : IntervalIntegrable
+      (fun q=>∑ rho∈Z,m rho*F q rho.im) volume a Q :=
+    (continuous_finsetSum Z (fun rho _=>hslice rho)).intervalIntegrable a Q
+  have hrect : IntegrableOn (Function.uncurry G)
+      (Set.uIoc a Q ×ˢ Set.uIoc A B) volume := by
+    have hk : IsCompact (Set.Icc a Q ×ˢ Set.Icc A B) :=
+      isCompact_Icc.prod isCompact_Icc
+    apply (hG.continuousOn.integrableOn_compact hk).mono_set
+    rw [Set.uIoc_of_le haQ,Set.uIoc_of_le hAB]
+    intro z hz
+    exact ⟨⟨hz.1.1.le,hz.1.2⟩,⟨hz.2.1.le,hz.2.2⟩⟩
+  have hrectProd : Integrable (Function.uncurry G)
+      ((volume.restrict (Set.uIoc a Q)).prod (volume.restrict (Set.uIoc A B))) := by
+    rw [Measure.restrict_prod_restrict]
+    exact hrect
+  have hinner : IntervalIntegrable (fun q=>∫ y in A..B,G q y) volume a Q := by
+    rw [intervalIntegrable_iff]
+    simpa only [intervalIntegral.integral_of_le hAB,Set.uIoc_of_le hAB] using
+      hrectProd.integral_prod_right
+  have hswap := MeasureTheory.intervalIntegral_intervalIntegral_swap hrect
+  unfold zetaWindowMinusMuPair zetaWindowWeightedPair
+  simp only [finsum_mem_eq_finite_toFinset_sum _ (zetaZeroConfig.finite_window A B)]
+  change (∫ q in a..Q,(∑ rho∈Z,m rho*F q rho.im)-(∫ y in A..B,G q y))=
+    (∑ rho∈Z,m rho*(∫ q in a..Q,F q rho.im))-
+      ∫ y in A..B,(∫ q in a..Q,F q y)*Zeta23.mu y
+  rw [intervalIntegral.integral_sub hsum hinner,
+    intervalIntegral.integral_finsetSum (fun rho _=>(hslice rho).intervalIntegrable a Q),
+    hswap]
+  simp only [intervalIntegral.integral_const_mul]
+  congr 1
+  apply intervalIntegral.integral_congr
+  intro y hy
+  dsimp [G]
+  rw [intervalIntegral.integral_mul_const]
+
+#print axioms zetaWindowMinusMuPair_intervalIntegral_swap
 
 end Synthesis

@@ -792,7 +792,30 @@ theorem phaseRowContribution162 {V : Type*} [DecidableEq V]
   exact Finset.card_union_of_disjoint (h.mono Finset.inter_subset_left Finset.inter_subset_left)
 
 
+theorem rowCandidateBounds162 (a rest lo hi : Nat)
+    (exactRow : a + rest = 1) (lower : lo ≤ rest) (upper : rest ≤ hi) :
+    lo + a ≤ 1 ∧ 1 ≤ hi + a := by omega
 
+theorem rowContributionOver162 (a rest : Nat)
+    (over : 1 < a) : a + rest ≠ 1 := by omega
+
+theorem rowFilterPreserves162 {G : Type*} (domain : G → Bool → Prop)
+    (z : G → Bool) (holds : ∀ g, domain g (z g))
+    (contribution rest lo hi : G → Nat)
+    (row : ∀ g, contribution g + rest g = 1)
+    (lower : ∀ g, lo g ≤ rest g) (upper : ∀ g, rest g ≤ hi g) :
+    ∀ g, domain g (z g) ∧ contribution g ≤ 1 ∧
+      lo g + contribution g ≤ 1 ∧ 1 ≤ hi g + contribution g := by
+  intro g
+  have h := rowCandidateBounds162 (contribution g) (rest g) (lo g) (hi g)
+    (row g) (lower g) (upper g)
+  exact ⟨holds g, by have hrow := row g; omega, h.1, h.2⟩
+
+theorem rowOneAttainable162 (forced optional : Nat)
+    (lo : forced ≤ 1) (hi : 1 ≤ forced + optional) :
+    forced = 1 ∨ (forced = 0 ∧ 0 < optional) := by omega
+
+end PNPBooleanSeparator
 
 namespace PNPBooleanSeparator
 
@@ -847,5 +870,58 @@ theorem complementaryPairs163 (p c : Bool) :
     ((parentPair163 p).1 ≠ (childPair163 c).1 ∧
       (parentPair163 p).2 ≠ (childPair163 c).2) ↔ p = c := by
   cases p <;> cases c <;> decide
+
+end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+-- §164. Every retained constraint is relative to the ORIGINAL complete
+-- witness and the selected source prefix, not to an arbitrary chart.
+def ScopedFact164 {V : Type*} (witness : (V → Prop) → Prop)
+    (scope : V → Prop) (fact : (V → Prop) → Prop) : Prop :=
+  ∀ x, witness x → (∀ v, scope v → x v) → fact x
+
+theorem scopeExtend164 {V : Type*} (witness : (V → Prop) → Prop)
+    (a b : V → Prop) (fact : (V → Prop) → Prop)
+    (h : ScopedFact164 witness a fact) (sub : ∀ v, a v → b v) :
+    ScopedFact164 witness b fact := by
+  intro x hx hb
+  exact h x hx (fun v hv => hb v (sub v hv))
+
+-- On rollback, the retained owner prefix must still contain the
+-- original support of the deduction. A descendant-only fact cannot
+-- simply be asserted at its ancestor.
+theorem supportedRollback164 {V : Type*} (witness : (V → Prop) → Prop)
+    (support restored : V → Prop) (fact : (V → Prop) → Prop)
+    (h : ScopedFact164 witness support fact)
+    (retained : ∀ v, support v → restored v) :
+    ScopedFact164 witness restored fact :=
+  scopeExtend164 witness support restored fact h retained
+
+theorem exclusiveOwner164 {Row Var : Type*}
+    (Inc : Row → Var → Prop) (x : Var → Prop)
+    (h : FrontierAccept Inc (fun _ => True) (fun _ => True) (fun _ => False) x)
+    (r : Row) (owner : Var → Prop) (exact : ∀ v, Inc r v ↔ owner v) :
+    ∃! v, owner v ∧ x v := by
+  obtain ⟨v,hv,uniq⟩ := h.2 r ⟨trivial, fun h => h⟩
+  refine ⟨v, ⟨(exact v).mp hv.1, hv.2⟩, ?_⟩
+  intro u hu
+  exact uniq u ⟨(exact u).mpr hu.1,hu.2⟩
+
+-- Dense bank: forbid overlap and keep the union. At the final owner,
+-- additionally require every original row paid; the live bank empties.
+def denseStep164 (last old bit : Bool) : Option Bool :=
+  if old && bit then none
+  else if last then (if old || bit then some false else none)
+  else some (old || bit)
+
+theorem denseStepRetained164 (old bit : Bool) :
+    denseStep164 false old bit = some (old || bit) ↔ ¬ (old = true ∧ bit = true) := by
+  cases old <;> cases bit <;> decide
+
+theorem denseStepFinal164 (old bit : Bool) :
+    denseStep164 true old bit = some false ↔ old ≠ bit := by
+  cases old <;> cases bit <;> decide
 
 end PNPBooleanSeparator

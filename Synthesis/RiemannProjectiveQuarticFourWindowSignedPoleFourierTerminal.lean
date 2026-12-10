@@ -1823,22 +1823,25 @@ theorem actualPairedDiscrepancyPrimitive_step {t : ℝ} (ht : 0<t)
   let r : ℝ := t/16
   let F := actualPhysicalDiscrepancyPrimitive b k
   have hr : 0<r := by dsimp [r]; positivity
-  have hp := intervalIntegral.smul_integral_comp_mul_add (f:=F) (a:=a) (b:=Q) r t
-  have hm := intervalIntegral.smul_integral_comp_mul_add (f:=F) (a:=a) (b:=Q) (-r) t
+  have hp := intervalIntegral.smul_integral_comp_add_mul (f:=F) (a:=a) (b:=Q) r t
+  have hm := intervalIntegral.smul_integral_comp_add_mul (f:=F) (a:=a) (b:=Q) (-r) t
   simp only [smul_eq_mul] at hp hm
   have hplus : r*(∫ q in a..Q,F (t+r*q))=
-      ∫ y in (t+r*a)..(t+r*Q),F y := by
-    simpa only [mul_comm r,add_comm t] using hp
+      ∫ y in (t+r*a)..(t+r*Q),F y := hp
   have hminus : (-r)*(∫ q in a..Q,F (t-r*q))=
       ∫ y in (t-r*a)..(t-r*Q),F y := by
-    simpa only [neg_mul,sub_eq_add_neg,mul_comm r,add_comm t] using hm
-  have hFi (L R : ℝ) := actualPhysicalDiscrepancyPrimitive_intervalIntegrable b k L R
-  have hpi : IntervalIntegrable (fun q => F (t+r*q)) volume a Q := by
-    simpa only [add_comm t,mul_comm r] using
-      (hFi (a*r+t) (Q*r+t)).comp_mul_add (show r≠0 from hr.ne')
+    simpa only [neg_mul,sub_eq_add_neg] using hm
+  have hFi (L R : ℝ) : IntervalIntegrable F volume L R :=
+    actualPhysicalDiscrepancyPrimitive_intervalIntegrable b k L R
+  have hAffine (c : ℝ) (hc : c≠0) :
+      IntervalIntegrable (fun q => F (t+c*q)) volume a Q := by
+    have H := ((hFi (t+c*a) (t+c*Q)).comp_add_left t).comp_mul_left (c:=c)
+    have ha : (t+c*a-t)/c=a := by field_simp [hc] <;> ring
+    have hQ : (t+c*Q-t)/c=Q := by field_simp [hc] <;> ring
+    simpa only [ha,hQ] using H
+  have hpi := hAffine r hr.ne'
   have hmi : IntervalIntegrable (fun q => F (t-r*q)) volume a Q := by
-    simpa only [sub_eq_add_neg,neg_mul,add_comm t,mul_comm r] using
-      (hFi (a*(-r)+t) (Q*(-r)+t)).comp_mul_add (show -r≠0 by positivity)
+    simpa only [neg_mul,sub_eq_add_neg] using hAffine (-r) (neg_ne_zero.mpr hr.ne')
   unfold actualPairedDiscrepancyPrimitive
   change r^(4-(k+1))*(actualPhysicalDiscrepancyPrimitive b (k+1) (t+r*Q)-
     (-1:ℝ)^(k+1)*actualPhysicalDiscrepancyPrimitive b (k+1) (t-r*Q))-
@@ -1852,7 +1855,7 @@ theorem actualPairedDiscrepancyPrimitive_step {t : ℝ} (ht : 0<t)
   change _ = r^(4-k)*((∫ q in a..Q,F (t+r*q))-
     (-1:ℝ)^k*(∫ q in a..Q,F (t-r*q)))
   have he : 4-k=(4-(k+1))+1 := by omega
-  rw [he,pow_succ,pow_succ]
+  rw [he,pow_succ r,pow_succ (-1:ℝ)]
   linear_combination r^(4-(k+1))*(H₁+(-1:ℝ)^k*H₂-hplus-(-1:ℝ)^k*hminus)
 
 -- Direct actual-source finite bound for the existing normalized

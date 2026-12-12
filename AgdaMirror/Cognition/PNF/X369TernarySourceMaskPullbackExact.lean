@@ -229,4 +229,29 @@ theorem learnerNullDirection (L D : M →ₗ[ZMod 3] ZMod 3)
     exact add_left_cancel h
 end NativeLearning
 
+-- The endpoint-acquired family has a latent orientation gauge, not six
+-- distinguishable task behaviours. Its coefficients are learned from the
+-- declared finite endpoint bank; the following algebra is all-word.
+theorem endpointGaugeStep {R : Type*} [CommRing R]
+    (x s b e f g : R) (hb : b*b = 1)
+    (he : e+g*b = 1) (hf : f+g = b) :
+    x+b*(b*s) = x+s ∧
+    e*(b*s)+f*x+g*(x+b*(b*s)) = b*(s+x) := by
+  constructor
+  · calc
+      x+b*(b*s) = x+(b*b)*s := by ring
+      _ = x+s := by rw [hb, one_mul]
+  · calc
+      e*(b*s)+f*x+g*(x+b*(b*s)) =
+          (e+g*b)*(b*s)+(f+g)*x := by ring
+      _ = b*(s+x) := by rw [he, hf, one_mul]; ring
+
+-- A training-only endpoint filter retains exactly the joint compatible
+-- family. No arbitrary completion or hidden-state target is needed.
+theorem endpointFilterMembership {H O : Type*} [DecidableEq O]
+    (bank : Finset H) (h : H) (predict : H → O) (target : O) :
+    h ∈ bank.filter (fun c => predict c = target) ↔
+    h ∈ bank ∧ predict h = target := by
+  simp
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

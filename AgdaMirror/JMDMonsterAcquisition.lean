@@ -715,4 +715,53 @@ theorem signed_adjacent_rebate (lower higher mean direction rebate scale card : 
   rw [mul_sub, mul_one] at hstep
   omega
 
+/-- Integral rewards permit rounding a donor bound downward, once the
+    Euclidean quotient's strict upper inequality has been established. -/
+theorem integer_reward_from_donor (D reward total quotient : Int)
+    (hD : 0 < D) (h : D * reward ≤ total)
+    (hq : total < D * (quotient + 1)) : reward ≤ quotient := by
+  by_contra hn
+  have hr : quotient + 1 ≤ reward := by omega
+  have hm := mul_le_mul_of_nonneg_left hr (le_of_lt hD)
+  omega
+
+/-- A fixed part's residue is retained; optional nonnegative donor
+    contributions are bounded by their individual upper quotients. -/
+theorem optional_rounded_donor_upper (D fixed extra q ceilExtra : Int)
+    (hfixed : fixed < D * (q + 1))
+    (hextra : extra ≤ D * ceilExtra) :
+    fixed + extra < D * (q + ceilExtra + 1) := by
+  calc
+    fixed + extra < D * (q + 1) + D * ceilExtra := by omega
+    _ = D * (q + ceilExtra + 1) := by ring
+
+/-- Given a checked rounded donor sum and a family envelope in shifted
+    prices, the entire selected group is admitted without optimizing
+    its lower hierarchy. -/
+theorem rounded_family_admission (D reward shiftedPrice q ceilExtra card : Int)
+    (hD : 0 ≤ D)
+    (hreward : reward ≤ q + ceilExtra + card - 1)
+    (hfamily : D * q + D * ceilExtra - shiftedPrice ≤ D) :
+    D * reward ≤ shiftedPrice + D * card := by
+  have h := mul_le_mul_of_nonneg_left hreward hD
+  rw [mul_sub, mul_add, mul_add, mul_one] at h
+  omega
+
+/-- Distinct verified donors may be used separately at every family.
+    A certificate selecting one is sufficient; no equality of their
+    directional residues is required. -/
+theorem chosen_integer_donor {ι : Type*} (D reward : Int)
+    (total quotient : ι → Int) (j : ι)
+    (hD : 0 < D) (h : ∀ i, D * reward ≤ total i)
+    (hq : total j < D * (quotient j + 1)) : reward ≤ quotient j :=
+  integer_reward_from_donor D reward (total j) (quotient j) hD (h j) hq
+
+/-- Rank-local cover consumer only: an acquired point below the smaller
+    active demand also covers the larger demand. This is not equality
+    of coupled predecessor/continuation states. -/
+theorem dominated_demand_covered {d : Nat} {p u v : Grid d}
+    (hpu : ∀ i, p i ≤ u i) (huv : ∀ i, u i ≤ v i) :
+    ∀ i, p i ≤ v i :=
+  fun i => le_trans (hpu i) (huv i)
+
 end AgdaMirror.JMDMonsterAcquisition

@@ -25,3 +25,6 @@ The mirror keeps these distinctions exact:
 
 The Lean mirror does not strengthen the Agda claim.
 Agda remains golden.
+
+
+[Source-specific X369 ternary mask pullback](Docs/X369TernarySourceMaskPullback20261213.md) — source-written, kernel pending.

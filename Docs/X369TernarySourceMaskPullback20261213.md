@@ -1,0 +1,3 @@
+# X369 original ternary source mask pullback
+
+Companion of the [source proof](../AgdaMirror/Cognition/PNF/X369TernarySourceMaskPullbackExact.lean), [Agda original](https://github.com/chboishabba/dashi_agda/tree/research/x369-ternary-source-attachment-20261213), [LeechTransformer #5](https://github.com/chboishabba/LeechTransformer/commit/de585cc19167b26da206658d9ae947d23896b867). Original Leech-LILA Anatolii Kornienko. Actual coherent C3 ordered channel pullback, gauge cancellation, signed/even bitplane term and finite word sum. Source-written only, no Lean kernel execution. This is not a fitted checkpoint descent proof. Existing zeta, residual and future owners remain controlling; native SLR GPU dispatch and recurrent operator are separate.

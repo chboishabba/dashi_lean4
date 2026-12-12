@@ -204,9 +204,9 @@ theorem productivePolarityReopen {n r : Nat}
       ∃ p : Assignment n, p i = b ∧ part A D p = part A D x ∧
         localOK F D (overwrite D p x)) :
     (∃ x : Assignment n, models F x ∧
-      part A D x + part A (Finset.univ \\ D) x = target) ↔
+      part A D x + part A (Finset.univ \ D) x = target) ↔
     (∃ x : Assignment n, models F x ∧
-      part A D x + part A (Finset.univ \\ D) x = target ∧ x i = b) := by
+      part A D x + part A (Finset.univ \ D) x = target ∧ x i = b) := by
   classical
   constructor
   · rintro ⟨x,hx,ha⟩

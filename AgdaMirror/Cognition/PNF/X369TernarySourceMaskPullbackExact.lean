@@ -129,4 +129,31 @@ theorem carryZero (P R c : ℤ) (hP : 0 < P) (hR : 0 ≤ R) (hRP : R < P) :
   · rintro ⟨rfl,rfl⟩
     simp
 
+
+
+-- Integer path extension, not carryless F3 arithmetic.
+theorem radixCross {R : Type*} [CommRing R] (a b c d p q : R) :
+    (a+p*b)*(c+q*d) = a*c+q*(a*d)+p*(b*c)+(p*q)*(b*d) := by ring
+
+theorem radixSquare {R : Type*} [CommRing R] (a b p : R) :
+    (a+p*b)^2 = a^2+2*p*(a*b)+p^2*b^2 := by ring
+
+-- Most-significant nonzero digit determines the sign under the
+-- explicit lower-tail bound. Reflect the whole digit path to get abs.
+theorem leadingPositive (p tail : ℤ) (h : -p < tail) :
+    0 < p+tail := by omega
+theorem leadingNegative (p tail : ℤ) (h : tail < p) :
+    -p+tail < 0 := by omega
+
+theorem quadraticThirdDifference {R : Type*} [CommRing R] (c a b : R) :
+    (c+a*3+b*3^2)-3*(c+a*2+b*2^2)+3*(c+a+b)-c = 0 := by ring
+
+theorem fixtureNotQuadratic (c a b : ℚ)
+    (h0 : c = 0) (h1 : c+a+b = 2)
+    (h2 : c+2*a+4*b = 9) (h3 : c+3*a+9*b = 0) : False := by linarith
+
+-- Shape only, not the source fixture: 0,3,4,3.
+theorem pathShape : (0:ℕ) * (4-0) < 1 * (4-1) ∧
+    (1:ℕ)*(4-1) < 2*(4-2) ∧ (3:ℕ)*(4-3) < 2*(4-2) := by decide
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

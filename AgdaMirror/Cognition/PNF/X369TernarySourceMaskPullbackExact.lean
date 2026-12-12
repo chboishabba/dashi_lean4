@@ -51,4 +51,82 @@ theorem signedWord {ι : Type*} (sites : Finset ι) (x y : ι → ℤ)
   intro i hi
   exact signedLane (x i) (y i) (hx i hi) (hy i hi)
 
+def balanced (x : ℤ) : ℤ := (x+1)%3-1
+def negative (x : ℤ) : ℤ := support x - positive x
+def vacancy (x : ℤ) : ℤ := 1 - support x
+
+theorem packedAdd (x y : ℤ) (hx : Trit x) (hy : Trit y) :
+    (positive x*vacancy y + vacancy x*positive y + negative x*negative y) -
+    (negative x*vacancy y + vacancy x*negative y + positive x*positive y) =
+    balanced (x+y) := by
+  rcases hx with hx | hx | hx <;> rcases hy with hy | hy | hy <;>
+    norm_num [positive, support, negative, vacancy, balanced, hx, hy]
+
+theorem packedMul (x y : ℤ) (hx : Trit x) (hy : Trit y) :
+    (positive x*positive y + negative x*negative y) -
+    (positive x*negative y + negative x*positive y) = balanced (x*y) := by
+  rcases hx with hx | hx | hx <;> rcases hy with hy | hy | hy <;>
+    norm_num [positive, support, negative, balanced, hx, hy]
+
+-- Proof-only residue materialization; the device tracks its nonzero bit.
+def bitValue : List ℤ → ℤ
+  | [] => 0
+  | t::ts => t + 2*bitValue ts
+
+def carryScan (c : ℤ) : List ℤ → ℤ × ℤ
+  | [] => (0,c)
+  | t::ts =>
+    let p := carryScan ((c+t)/2) ts
+    ((c+t)%2 + 2*p.1, p.2)
+
+theorem carryScanInvariant (xs : List ℤ) (c : ℤ) :
+    c + bitValue xs = (carryScan c xs).1 + (2:ℤ)^xs.length*(carryScan c xs).2 := by
+  induction xs generalizing c with
+  | nil => simp [bitValue, carryScan]
+  | cons t ts ih =>
+    simp only [bitValue, carryScan, List.length_cons, pow_succ]
+    calc
+      c + (t + 2*bitValue ts) = (c+t)%2 + 2*((c+t)/2 + bitValue ts) := by omega
+      _ = _ := by rw [ih ((c+t)/2)]; ring
+
+theorem carryRemainderBounds (xs : List ℤ) (c : ℤ) :
+    0 ≤ (carryScan c xs).1 ∧ (carryScan c xs).1 < (2:ℤ)^xs.length := by
+  induction xs generalizing c with
+  | nil => simp [carryScan]
+  | cons t ts ih =>
+    have h := ih ((c+t)/2)
+    simp only [carryScan, List.length_cons, pow_succ]
+    omega
+
+theorem carryNegative (P R c : ℤ) (hP : 0 < P) (hR : 0 ≤ R) (hRP : R < P) :
+    R + P*c < 0 ↔ c < 0 := by
+  constructor
+  · intro h
+    by_contra hn
+    have hn' : 0 ≤ c := by omega
+    have hm := mul_nonneg (le_of_lt hP) hn'
+    omega
+  · intro h
+    have hc : c ≤ -1 := by omega
+    have hm := mul_le_mul_of_nonneg_left hc (le_of_lt hP)
+    linarith
+
+theorem carryZero (P R c : ℤ) (hP : 0 < P) (hR : 0 ≤ R) (hRP : R < P) :
+    R + P*c = 0 ↔ c = 0 ∧ R = 0 := by
+  constructor
+  · intro h
+    have hn : ¬ c < 0 := by
+      intro hc
+      have hh := (carryNegative P R c hP hR hRP).2 hc
+      omega
+    have hp : ¬ 0 < c := by
+      intro hc
+      have hc' : 1 ≤ c := by omega
+      have hm := mul_le_mul_of_nonneg_left hc' (le_of_lt hP)
+      linarith
+    have hc : c = 0 := by omega
+    exact ⟨hc, by simpa [hc] using h⟩
+  · rintro ⟨rfl,rfl⟩
+    simp
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

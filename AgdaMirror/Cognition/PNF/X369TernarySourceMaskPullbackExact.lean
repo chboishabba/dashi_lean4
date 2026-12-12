@@ -156,4 +156,46 @@ theorem fixtureNotQuadratic (c a b : ℚ)
 theorem pathShape : (0:ℕ) * (4-0) < 1 * (4-1) ∧
     (1:ℕ)*(4-1) < 2*(4-2) ∧ (3:ℕ)*(4-3) < 2*(4-2) := by decide
 
+
+
+-- Least significant digit first. Prove the exact lower-tail bound
+-- used by the leading support/sign masks, for every finite depth.
+def radixValue : List ℤ → ℤ
+  | [] => 0
+  | d::ds => d+3*radixValue ds
+
+theorem radixTailBound (xs : List ℤ)
+    (h : ∀ d ∈ xs, -1 ≤ d ∧ d ≤ 1) :
+    -(3:ℤ)^xs.length+1 ≤ 2*radixValue xs ∧
+    2*radixValue xs ≤ (3:ℤ)^xs.length-1 := by
+  induction xs with
+  | nil => simp [radixValue]
+  | cons d ds ih =>
+    have hd := h d (by simp)
+    have ht := ih (fun x hx => h x (List.mem_cons_of_mem d hx))
+    simp only [radixValue, List.length_cons, pow_succ]
+    omega
+
+theorem radixLeadingSign (xs : List ℤ)
+    (h : ∀ d ∈ xs, -1 ≤ d ∧ d ≤ 1) :
+    0 < (3:ℤ)^xs.length+radixValue xs ∧
+    -(3:ℤ)^xs.length+radixValue xs < 0 := by
+  have hb := radixTailBound xs h
+  have hp : 0 < (3:ℤ)^xs.length := by positivity
+  omega
+
+-- Exact bucket, NOT a real mixture or a trained source result.
+def fixtureBucket (low high : ℤ) : Option ℤ :=
+  if low=0 ∧ high=0 then some 0 else
+  if low=1 ∧ high=0 then some 2 else
+  if low= -1 ∧ high=1 then some 9 else
+  if low=0 ∧ high=1 then some 0 else none
+
+theorem fixtureTwoMaskReadout (low high : ℤ) (h : Trit low) (k : Trit high)
+    (v : ℤ) (hv : fixtureBucket low high = some v) :
+    v = 2*(if low=1 ∧ high=0 then 1 else 0) +
+        9*(if low= -1 ∧ high=1 then 1 else 0) := by
+  rcases h with h|h|h <;> rcases k with k|k|k <;>
+    subst low <;> subst high <;> norm_num [fixtureBucket] at hv ⊢ <;> omega
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

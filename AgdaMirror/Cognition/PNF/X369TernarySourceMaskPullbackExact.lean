@@ -277,8 +277,8 @@ theorem conditionalStepDisjoint (a : A) (b : B) (x : X) (h : H)
     (hz₁ : T b h x y₁ = z₁) (hz₂ : T b h x y₂ = z₂) :
     y₁ = y₂ ∧ z₁ = z₂ := by
   have hy : y₁ = y₂ := hy₁.symm.trans hy₂
-  subst y₂
-  exact ⟨rfl, hz₁.symm.trans hz₂⟩
+  have hz₁' : T b h x y₂ = z₁ := by simpa only [hy] using hz₁
+  exact ⟨hy, hz₁'.symm.trans hz₂⟩
 
 -- Last observation is output only. Acquiring the unused next history
 -- cannot add information about which parameters fit that observation.

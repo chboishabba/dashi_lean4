@@ -227,3 +227,65 @@ theorem productiveContrastOne (a b U : ℚ)
   exact h
 
 end PNPBinarySupport
+
+
+namespace PNPBinarySupport
+open scoped BigOperators
+
+-- Each admitted local key carries its actual polarity counts. The
+-- exterior's compatible assignments are nonnegative multiplicities,
+-- not known global witnesses. A uniform local fraction survives any
+-- exterior distribution without computing those multiplicities.
+theorem weightedPolarity {K : Type*} (keys : Finset K)
+    (w a b : K → ℚ) (rho : ℚ)
+    (hw : ∀ k ∈ keys, 0 ≤ w k)
+    (hr : ∀ k ∈ keys, rho * (a k + b k) ≤ a k) :
+    rho * (∑ k ∈ keys, w k * (a k + b k)) ≤
+      ∑ k ∈ keys, w k * a k := by
+  rw [Finset.mul_sum]
+  apply Finset.sum_le_sum
+  intro k hk
+  calc
+    rho * (w k * (a k + b k)) =
+      w k * (rho * (a k + b k)) := by ring
+    _ ≤ w k * a k := mul_le_mul_of_nonneg_left (hr k hk) (hw k hk)
+
+theorem productiveRatioZero (a b rho : ℚ)
+    (ha : 0 ≤ a) (hb : 0 ≤ b) (hm : 0 < a+b)
+    (hr : 0 < rho) (h : rho*(a+b) ≤ a) :
+    |rho-(a-b)/(a+b)| ≤ 1-rho ∧
+    |rho-(a-b)/(a+b)| < 1 := by
+  have hratio : rho ≤ a/(a+b) := (le_div_iff₀ hm).2 h
+  have hd : (a-b)/(a+b) = 2*(a/(a+b))-1 := by
+    field_simp [ne_of_gt hm] <;> ring
+  have hupper : (a-b)/(a+b) ≤ 1 :=
+    (div_le_iff₀ hm).2 (by linarith)
+  have hbound : |rho-(a-b)/(a+b)| ≤ 1-rho := by
+    apply abs_le.mpr
+    constructor <;> linarith
+  exact ⟨hbound, by linarith⟩
+
+theorem productiveRatioOne (a b rho : ℚ)
+    (ha : 0 ≤ a) (hb : 0 ≤ b) (hm : 0 < a+b)
+    (hr : 0 < rho) (h : rho*(a+b) ≤ b) :
+    |-rho-(a-b)/(a+b)| ≤ 1-rho ∧
+    |-rho-(a-b)/(a+b)| < 1 := by
+  have hbnd := productiveRatioZero b a rho hb ha (by linarith) (hr)
+    (by simpa [add_comm] using h)
+  have he : -rho-(a-b)/(a+b) = -(rho-(b-a)/(b+a)) := by
+    rw [add_comm b a]
+    ring
+  rw [he,abs_neg]
+  exact hbnd
+
+-- A sequence of actual certified restrictions preserves the original
+-- existential decision even when the initial formula is empty.
+theorem productivePrefix (P : Nat → Prop) (k : Nat)
+    (step : ∀ j < k, P j ↔ P (j+1)) : P 0 ↔ P k := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    exact (ih (fun j hj => step j (by omega))).trans
+      (step k (by omega))
+
+end PNPBinarySupport

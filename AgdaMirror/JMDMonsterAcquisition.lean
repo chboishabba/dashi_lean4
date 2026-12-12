@@ -656,4 +656,63 @@ theorem root_constrained_tree_bound (childSum bridge treeMax bottleneck root : I
     (htree : childSum + bridge ≤ treeMax) :
     root + childSum ≤ treeMax - bottleneck + root := by omega
 
+/-- Two verified prices, expressed on their common signed chart, yield
+    a minimum bound. Neither donor orientation is erased. -/
+theorem signed_donor_upper (reward mean direction : Int)
+    (hplus : reward ≤ mean + direction)
+    (hminus : reward ≤ mean - direction) :
+    reward ≤ mean - |direction| := by
+  by_cases h : 0 ≤ direction
+  · rw [abs_of_nonneg h]
+    exact hminus
+  · rw [abs_of_nonpos (by omega : direction ≤ 0)]
+    omega
+
+/-- The family verifier may use a rational orientation lambda=num/den.
+    A pointwise linear enclosure below the scale implies the signed rebate
+    inequality, without evaluating both full hierarchy rewards. -/
+theorem signed_rebate_from_linear (den num scale rebate direction : Int)
+    (hd : 0 < den) (hl : -den ≤ num) (hu : num ≤ den)
+    (h : den * rebate - num * direction ≤ den * scale) :
+    rebate ≤ scale + |direction| := by
+  by_cases hs : 0 ≤ direction
+  · rw [abs_of_nonneg hs]
+    have hm := mul_le_mul_of_nonneg_right hu hs
+    by_contra hn
+    have hh := mul_lt_mul_of_pos_left (show scale + direction < rebate by omega) hd
+    rw [mul_add] at hh
+    omega
+  · rw [abs_of_nonpos (by omega : direction ≤ 0)]
+    have hm := mul_le_mul_of_nonpos_right hl (by omega : direction ≤ 0)
+    rw [neg_mul] at hm
+    by_contra hn
+    have hh := mul_lt_mul_of_pos_left (show scale + -direction < rebate by omega) hd
+    rw [mul_add, mul_neg] at hh
+    omega
+
+/-- Positive-part support envelope applies to every selected subset of
+    the maximal support, including nonmaximal and empty selections. -/
+theorem signed_family_linear_bound {α : Type*} [DecidableEq α]
+    (M : Finset α) (selected : α → Bool) (v : α → Int) :
+    (∑ i ∈ M, if selected i then v i else 0) ≤
+      ∑ i ∈ M, max 0 (v i) := by
+  apply Finset.sum_le_sum
+  intro i hi
+  cases h : selected i
+  · simp [h]
+  · simp [h]
+
+/-- Adjacent donor transport and signed rebates combine in one payment.
+    'higher' is the retained higher-window forest saving, not necessarily
+    the reward of a single higher-admissible group. -/
+theorem signed_adjacent_rebate (lower higher mean direction rebate scale card : Int)
+    (hstep : lower ≤ higher + scale * (card - 1))
+    (hp : higher ≤ mean + direction)
+    (hm : higher ≤ mean - direction)
+    (hq : rebate ≤ scale + |direction|) :
+    lower ≤ mean + scale * card - rebate := by
+  have hu := signed_donor_upper higher mean direction hp hm
+  rw [mul_sub, mul_one] at hstep
+  omega
+
 end AgdaMirror.JMDMonsterAcquisition

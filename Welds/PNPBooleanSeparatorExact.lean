@@ -1019,3 +1019,48 @@ theorem guardedConjunctionTrials164 (n : Nat) (h : 1 ≤ n) :
     4*(n-1) + 2*n + 2*n + 1 = 8*n-3 := by omega
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+-- Same four local truth-table cases as the actual original pair guard.
+theorem oppositePairGuard164 (a b : Bool) (h : b = !a) :
+    a ≠ b ∧ (a && b) = false ∧ (a || b) = true := by
+  cases a <;> cases b <;> simp_all
+
+-- The signed order is on original Boolean output, not a witness count.
+def signedLe164 (s a b : Bool) : Prop :=
+  if s then a = true → b = true else b = true → a = true
+
+theorem signedNot164 (s a b : Bool)
+    (h : signedLe164 (!s) a b) : signedLe164 s (!a) (!b) := by
+  cases s <;> cases a <;> cases b <;> simp_all [signedLe164]
+
+theorem signedAnd164 (s a b c d : Bool)
+    (h : signedLe164 s a b) (k : signedLe164 s c d) :
+    signedLe164 s (a && c) (b && d) := by
+  cases s <;> cases a <;> cases b <;> cases c <;> cases d <;>
+    simp_all [signedLe164]
+
+theorem signedOr164 (s a b c d : Bool)
+    (h : signedLe164 s a b) (k : signedLe164 s c d) :
+    signedLe164 s (a || c) (b || d) := by
+  cases s <;> cases a <;> cases b <;> cases c <;> cases d <;>
+    simp_all [signedLe164]
+
+-- Exact signed tree induction lives in Agda's original Cook owner.
+-- Here the remaining physical acquisition envelope uses the actual
+-- mixed-variable search tree, not the number of original occurrences.
+theorem binaryNodeBudget164 (m : Nat) :
+    2^m + (2^m-1) = 2^(m+1)-1 := by
+  have hp : 0 < (2:Nat)^m := by positivity
+  rw [pow_succ]
+  omega
+
+theorem polaritySweepEnvelope164 (N O U J B : Nat) :
+    (2*N + 2*U + 4*O + 2*J + 12)*(B+1) ≤
+      12*(N+U+O+J+1)*(B+1) := by
+  apply Nat.mul_le_mul_right
+  omega
+
+end PNPBooleanSeparator

@@ -188,3 +188,35 @@ theorem batch_retained {n k : Nat} (owner : Fin n → Option (Fin k))
   simp [batchGlue, h]
 
 end PNPConditionalAutarky
+
+
+namespace PNPConditionalAutarky
+open PNPLocalAutarky
+
+-- Actual boundary/syndrome key coverage: a productive polarity need not
+-- exhibit a globally inhabited key. It supplies an original patch for
+-- every locally admitted key, preserving the unchanged exterior.
+theorem productivePolarityReopen {n r : Nat}
+    (F : List (Clause n)) (A : Fin r → Fin n → ZMod 3)
+    (D : Finset (Fin n)) (i : Fin n) (hi : i ∈ D) (b : Bool)
+    (target : Fin r → ZMod 3)
+    (coverage : ∀ x : Assignment n, localOK F D x →
+      ∃ p : Assignment n, p i = b ∧ part A D p = part A D x ∧
+        localOK F D (overwrite D p x)) :
+    (∃ x : Assignment n, models F x ∧
+      part A D x + part A (Finset.univ \\ D) x = target) ↔
+    (∃ x : Assignment n, models F x ∧
+      part A D x + part A (Finset.univ \\ D) x = target ∧ x i = b) := by
+  classical
+  constructor
+  · rintro ⟨x,hx,ha⟩
+    have hl : localOK F D x := fun c hc _ => hx c hc
+    obtain ⟨p,hp,hpart,hlocal⟩ := coverage x hl
+    refine ⟨overwrite D p x, (split_reopen F D p x).mpr
+      ⟨fun c hc _ => hx c hc,hlocal⟩, ?_, ?_⟩
+    · simpa only [part_overwrite,outside_overwrite,hpart] using ha
+    · simp [overwrite,hi,hp]
+  · rintro ⟨x,hx,ha,_⟩
+    exact ⟨x,hx,ha⟩
+
+end PNPConditionalAutarky

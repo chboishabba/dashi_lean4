@@ -1064,3 +1064,61 @@ theorem polaritySweepEnvelope164 (N O U J B : Nat) :
   omega
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+-- The raw mask pass recognizes either neutral-right wrapper without
+-- changing original gate/occurrence identities.
+def neutralRight164 (kind x : Bool) : Bool :=
+  if kind then x || false else x && true
+
+theorem neutralRightExact164 (kind x : Bool) :
+    neutralRight164 kind x = x := by
+  cases kind <;> cases x <;> rfl
+
+theorem maskedPairGuard164 (kind a : Bool) :
+    a ≠ neutralRight164 kind (!a) ∧
+    (a && neutralRight164 kind (!a)) = false ∧
+    (a || neutralRight164 kind (!a)) = true := by
+  rw [neutralRightExact164]
+  exact oppositePairGuard164 a (!a) rfl
+
+-- The mathematical partial-probe transaction commits the meet only
+-- for a wholly compatible candidate. Any incompatible original row
+-- justifies stopping without inspecting later rows.
+def probeRow164 (r : Bool × Bool × Bool) : Bool :=
+  r.1 && !(r.2.1 && r.2.2)
+
+def probeMeet164 (old candidate : List Bool) (ok : Bool) : List Bool :=
+  if ok then List.zipWith (fun a b => a && b) old candidate else old
+
+theorem probeRejectPrefix164 (pre post : List (Bool × Bool × Bool))
+    (r : Bool × Bool × Bool) (h : probeRow164 r = false) :
+    (pre ++ r :: post).all probeRow164 = false := by
+  simp [List.all_append,h]
+
+theorem probeRejectedMeetUnchanged164 (old candidate : List Bool) :
+    probeMeet164 old candidate false = old := rfl
+
+-- Exact literal probe lengths: j rows precede the first incompatible
+-- row, k follow it, and the alternative header is at address a.
+-- Row trips omitted by early abort cost 2*(a+1) each. The two turns
+-- around the bank-end sentinel are omitted even when k=0.
+def partialFullClock164 (R a : Nat) : Nat := 2*(R+1)*(a+2)
+def partialAbortClock164 (j k a : Nat) : Nat :=
+  2*(j+1)*(a+2) + 2*(a+1) + 2*k
+
+theorem partialAbortSaving164 (j k a : Nat) :
+    partialAbortClock164 j k a + 2*k*(a+1)+2 =
+      partialFullClock164 (j+1+k) a := by
+  unfold partialAbortClock164 partialFullClock164
+  ring
+
+theorem partialAbortStrict164 (j k a : Nat) :
+    partialAbortClock164 j k a <
+      partialFullClock164 (j+1+k) a := by
+  have h := partialAbortSaving164 j k a
+  omega
+
+end PNPBooleanSeparator

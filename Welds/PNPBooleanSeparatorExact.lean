@@ -990,3 +990,32 @@ theorem denseTrialLedger164 (R B : Nat) (addresses : List Nat)
     omega
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+-- Actual early root guard: keep the same original incidence and
+-- alternative ordinal. Only the false root phase gets flag zero.
+def denseRootGuard164 (rootValue last old bit : Bool) : Option Bool :=
+  if rootValue then denseStep164 last old bit else none
+
+theorem denseRootGuardPreserves164 (b last old bit : Bool)
+    (pin : ((parentPair163 true).1 ≠ (childPair163 b).1 ∧
+      (parentPair163 true).2 ≠ (childPair163 b).2)) :
+    denseRootGuard164 b last old bit = denseStep164 last old bit := by
+  have h := (complementaryPairs163 true b).mp pin
+  subst b
+  rfl
+
+theorem denseRootGuardRejects164 (last old bit : Bool) :
+    denseRootGuard164 false last old bit = none := rfl
+
+-- For the right-associated conjunction family, the original root
+-- guard propagates true down the preorder syntax. On the successful
+-- no-backtracking route all preceding local alternatives are tried:
+-- four per AND, two per occurrence, two per shared variable, one pin.
+-- This arithmetic is NOT an arbitrary-source acquisition bound.
+theorem guardedConjunctionTrials164 (n : Nat) (h : 1 ≤ n) :
+    4*(n-1) + 2*n + 2*n + 1 = 8*n-3 := by omega
+
+end PNPBooleanSeparator

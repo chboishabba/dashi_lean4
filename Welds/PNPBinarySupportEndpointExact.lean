@@ -94,3 +94,136 @@ theorem descent {A : Type*} (I : Nat → A → Prop)
     exact ⟨step n y,progress n (by omega) y hy⟩
 
 end PNPBinarySupport
+
+
+namespace PNPBinarySupport
+
+-- Round rational endpoints inward first, since original contrast counts
+-- are integers. The actual three-residue slice uses m=3*t+r.
+theorem jointSlice (a b t r l0 u0 l1 u1 : ℤ)
+    (hm : a+b=3*t+r) :
+    (l0≤2*a-b ∧ 2*a-b≤u0 ∧ l1≤2*b-a ∧ 2*b-a≤u1) ↔
+    (t+(l0+r+2)/3≤a ∧ a≤t+(u0+r)/3 ∧
+      2*t+(2*r-u1+2)/3≤a ∧ a≤2*t+(2*r-l1)/3) := by
+  omega
+
+-- Exact axis readout: if child zero is empty the same mass occurs
+-- in all three entries, with coefficients -1,2,-1.
+theorem emptyChildZeroAxis (m l0 u0 l1 u1 l2 u2 : ℤ) :
+    (0≤m ∧ l0≤ -m ∧ -m≤u0 ∧ l1≤2*m ∧ 2*m≤u1 ∧
+      l2≤ -m ∧ -m≤u2) ↔
+    (max 0 (max (-u0) (max ((l1+1)/2) (-u2)))≤m ∧
+      m≤min (-l0) (min (u1/2) (-l2))) := by omega
+
+theorem zeroCellOfZeroSum (xs : List ℕ) (h : xs.sum=0) :
+    ∀ x ∈ xs, x=0 := by
+  induction xs with
+  | nil => simp
+  | cons a as ih =>
+    simp only [List.sum_cons] at h
+    have ha : a=0 := by omega
+    have hs : as.sum=0 := by omega
+    intro x hx
+    rcases List.mem_cons.mp hx with he | he
+    · exact he.trans ha
+    · exact ih hs x he
+
+-- Minkowski sum of finite integer intervals. These are the existing
+-- disjoint original cells, not independent invented source witnesses.
+def axisLoSum : List (ℤ × ℤ) → ℤ
+  | [] => 0
+  | (l,_) :: rs => l + axisLoSum rs
+
+def axisHiSum : List (ℤ × ℤ) → ℤ
+  | [] => 0
+  | (_,u) :: rs => u + axisHiSum rs
+
+def axisMassAllowed : List (ℤ × ℤ) → ℤ → Prop
+  | [], m => m=0
+  | (l,u) :: rs, m =>
+      ∃ x : ℤ, l≤x ∧ x≤u ∧ axisMassAllowed rs (m-x)
+
+theorem axisSumsOrdered (rs : List (ℤ × ℤ))
+    (h : ∀ p ∈ rs, p.1≤p.2) :
+    axisLoSum rs≤axisHiSum rs := by
+  induction rs with
+  | nil => simp [axisLoSum,axisHiSum]
+  | cons p ps ih =>
+    rcases p with ⟨l,u⟩
+    have hp : l≤u := h (l,u) (by simp)
+    have ht := ih (fun q hq => h q (List.mem_cons_of_mem _ hq))
+    simp only [axisLoSum,axisHiSum]
+    omega
+
+theorem axisMassIntervalExact (rs : List (ℤ × ℤ))
+    (h : ∀ p ∈ rs, p.1≤p.2) (m : ℤ) :
+    axisMassAllowed rs m ↔ axisLoSum rs≤m ∧ m≤axisHiSum rs := by
+  induction rs generalizing m with
+  | nil => simp [axisMassAllowed,axisLoSum,axisHiSum]; omega
+  | cons p ps ih =>
+    rcases p with ⟨l,u⟩
+    have hp : l≤u := h (l,u) (by simp)
+    have hr : ∀ q ∈ ps, q.1≤q.2 :=
+      fun q hq => h q (List.mem_cons_of_mem _ hq)
+    have ho := axisSumsOrdered ps hr
+    simp only [axisMassAllowed,axisLoSum,axisHiSum]
+    constructor
+    · rintro ⟨x,hx,hy,ht⟩
+      have hb := (ih hr (m-x)).mp ht
+      omega
+    · rintro ⟨hl,hu⟩
+      let x := max l (m-axisHiSum ps)
+      have hxl : l≤x := le_max_left _ _
+      have hxh : x≤u := by
+        dsimp [x]
+        exact max_le hp (by omega)
+      have htl : axisLoSum ps≤m-x := by
+        dsimp [x]
+        omega
+      have hth : m-x≤axisHiSum ps := by
+        dsimp [x]
+        omega
+      exact ⟨x,hxl,hxh,(ih hr (m-x)).mpr ⟨htl,hth⟩⟩
+
+-- A productive restriction need not certify that the parent is
+-- inhabited. It preserves existence in both directions; hence a
+-- verified rejection at the final original bit can certify emptiness.
+theorem conditionalProductive (a b : ℕ)
+    (h : 0<a+b → 0<a) : (0<a+b ↔ 0<a) := by
+  constructor
+  · exact h
+  · omega
+
+-- The actual normalized contrast endpoint has an explicit rational
+-- output from any certified productive direction. Weaker information
+-- than a count approximation suffices; the margin is 1/U.
+theorem productiveContrastZero (a b U : ℚ)
+    (ha : 1≤a) (hb : 0≤b) (hU : a+b≤U) :
+    |1/U-(a-b)/(a+b)|<1 := by
+  have hm : 0<a+b := by linarith
+  have hu : 0<U := by linarith
+  have hp : 0<1/U := one_div_pos.mpr hu
+  have hprod : a+b≤a*U := by
+    have h := mul_nonneg (sub_nonneg.mpr ha) (le_of_lt hu)
+    nlinarith
+  have hdiv : 1/U≤a/(a+b) :=
+    (div_le_div_iff₀ hu hm).2 (by simpa [mul_comm] using hprod)
+  have hd : (a-b)/(a+b) = 2*(a/(a+b))-1 := by
+    field_simp [ne_of_gt hm]
+    <;> ring
+  have hupper : (a-b)/(a+b)≤1 :=
+    (div_le_iff₀ hm).2 (by linarith)
+  apply abs_lt.mpr
+  constructor <;> linarith
+
+theorem productiveContrastOne (a b U : ℚ)
+    (ha : 0≤a) (hb : 1≤b) (hU : a+b≤U) :
+    |-(1/U)-(a-b)/(a+b)|<1 := by
+  have h := productiveContrastZero b a U hb ha (by linarith)
+  have he : -(1/U)-(a-b)/(a+b) = -(1/U-(b-a)/(b+a)) := by
+    rw [add_comm b a]
+    ring
+  rw [he,abs_neg]
+  exact h
+
+end PNPBinarySupport

@@ -198,4 +198,35 @@ theorem fixtureTwoMaskReadout (low high : ℤ) (h : Trit low) (k : Trit high)
   rcases h with h|h|h <;> rcases k with k|k|k <;>
     subst low <;> subst high <;> norm_num [fixtureBucket] at hv ⊢ <;> omega
 
+-- Native learning uses ordinary F3 linear constraints on a declared
+-- sparse monomial feature carrier, not a full truth table. The row
+-- elimination and prediction payment are independent of the neural source.
+section NativeLearning
+variable {M : Type*} [AddCommGroup M] [Module (ZMod 3) M]
+
+theorem learnerElimination (L : M →ₗ[ZMod 3] ZMod 3)
+    (q r : M) (a y : ZMod 3) (hy : L r = y) :
+    L (q - a • r) = L q - a * y := by
+  simp [map_sub, map_smul, hy, smul_eq_mul]
+
+theorem learnerPaidResidual (L : M →ₗ[ZMod 3] ZMod 3)
+    (q r : M) (a y p : ZMod 3)
+    (hy : L r = y) (hp : L (q - a • r) = p) :
+    L q = p + a * y := by
+  rw [learnerElimination L q r a y hy] at hp
+  rw [← hp]
+  ring
+
+-- A genuine null direction separates completions on an unpaid query.
+theorem learnerNullDirection (L D : M →ₗ[ZMod 3] ZMod 3)
+    (q r : M) (hr : D r = 0) (hq : D q ≠ 0) :
+    (L + D) r = L r ∧ (L + D) q ≠ L q := by
+  constructor
+  · simp [hr]
+  · intro e
+    apply hq
+    have h : L q + D q = L q + 0 := by simpa using e
+    exact add_left_cancel h
+end NativeLearning
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

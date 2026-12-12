@@ -1,0 +1,8 @@
+import Welds.PNPOriginalCNFCostedEvaluationExact
+
+#print axioms PNPOriginalCNFSyntax.evalClauseCount_value
+#print axioms PNPOriginalCNFSyntax.evalClauseCount_cost
+#print axioms PNPOriginalCNFSyntax.evalCNFCount_value
+#print axioms PNPOriginalCNFSyntax.evalCNFCount_cost
+#print axioms PNPOriginalCNFSyntax.evalCNFCount_cost_input_invariant
+#print axioms PNPOriginalCNFSyntax.exhaustiveCNF_full_traversal_budget

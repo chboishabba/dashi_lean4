@@ -947,3 +947,46 @@ theorem indexedSmallMinimum164 {R : Type*}
   · exact Or.inl (by omega)
 
 end PNPBooleanSeparator
+
+
+namespace PNPBooleanSeparator
+
+-- §164 actual dense global bank: the row at address 1+r travels to
+-- its column datum at a+1+r and back. Each sweep advances one bank cell.
+def denseTrialClock164 (R a : Nat) : Nat :=
+  (a + 1) + R * (2*a + 1) + (a + R + 1)
+
+def denseRollbackClock164 (R a : Nat) : Nat :=
+  a + R * (2*a + 1) + (a + R + 1)
+
+theorem denseTrialClockFormula164 (R a : Nat) :
+    denseTrialClock164 R a = 2*(R+1)*(a+1) := by
+  unfold denseTrialClock164
+  ring
+
+theorem denseRollbackClockFormula164 (R a : Nat) :
+    denseRollbackClock164 R a + 1 = denseTrialClock164 R a := by
+  unfold denseTrialClock164 denseRollbackClock164
+  omega
+
+theorem denseTrialClockBound164 (R a B : Nat) (h : a ≤ B) :
+    denseTrialClock164 R a ≤ 2*(R+1)*(B+1) := by
+  rw [denseTrialClockFormula164]
+  exact Nat.mul_le_mul_left _ (Nat.add_le_add_right h 1)
+
+-- Conditional aggregate: once the actual trial/rollback addresses have
+-- been derived from a full tape run, their cost is bounded by event
+-- count times maximum tape span. Navigation has its own physical bill.
+theorem denseTrialLedger164 (R B : Nat) (addresses : List Nat)
+    (h : ∀ a ∈ addresses, a ≤ B) :
+    (addresses.map (denseTrialClock164 R)).sum ≤
+      addresses.length * (2*(R+1)*(B+1)) := by
+  induction addresses with
+  | nil => simp
+  | cons a as ih =>
+    have ha := denseTrialClockBound164 R a B (h a (by simp))
+    have hs := ih (fun b hb => h b (by simp [hb]))
+    simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul]
+    omega
+
+end PNPBooleanSeparator

@@ -254,4 +254,41 @@ theorem endpointFilterMembership {H O : Type*} [DecidableEq O]
     h ∈ bank ∧ predict h = target := by
   simp
 
+-- Condition on the actual causal trits, not the entire coefficient
+-- product. F and T parameters then occupy separate affine constraints.
+section ConditionalEndpoint
+variable {A B H X Y : Type*}
+variable (F : A → X → H → Y) (T : B → H → X → Y → H)
+
+theorem conditionalStepFactor (P : A → Prop) (Q : B → Prop)
+    (K : H → Prop) (a : A) (b : B) (x : X) (h : H) :
+    (P a ∧ Q b ∧ K (T b h x (F a x h))) ↔
+      ∃ y z, (P a ∧ F a x h = y) ∧
+        (Q b ∧ T b h x y = z) ∧ K z := by
+  constructor
+  · rintro ⟨ha, hb, hk⟩
+    exact ⟨F a x h, T b h x (F a x h), ⟨ha, rfl⟩, ⟨hb, rfl⟩, hk⟩
+  · rintro ⟨y, z, ⟨ha, hy⟩, ⟨hb, hz⟩, hk⟩
+    exact ⟨ha, hb, by rw [hy, hz]; exact hk⟩
+
+theorem conditionalStepDisjoint (a : A) (b : B) (x : X) (h : H)
+    (y₁ y₂ : Y) (z₁ z₂ : H)
+    (hy₁ : F a x h = y₁) (hy₂ : F a x h = y₂)
+    (hz₁ : T b h x y₁ = z₁) (hz₂ : T b h x y₂ = z₂) :
+    y₁ = y₂ ∧ z₁ = z₂ := by
+  have hy : y₁ = y₂ := hy₁.symm.trans hy₂
+  subst y₂
+  exact ⟨rfl, hz₁.symm.trans hz₂⟩
+
+-- Last observation is output only. Acquiring the unused next history
+-- cannot add information about which parameters fit that observation.
+theorem conditionalLastNoHistory (a : A) (b : B) (x : X) (h : H) (y : Y) :
+    F a x h = y ↔ ∃ z, F a x h = y ∧ T b h x y = z := by
+  constructor
+  · intro e
+    exact ⟨T b h x y, e, rfl⟩
+  · rintro ⟨_, e, _⟩
+    exact e
+end ConditionalEndpoint
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

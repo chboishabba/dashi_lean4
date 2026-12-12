@@ -764,4 +764,44 @@ theorem dominated_demand_covered {d : Nat} {p u v : Grid d}
     ∀ i, p i ≤ v i :=
   fun i => le_trans (hpu i) (huv i)
 
+/-- A forced-member separation certificate bounds every affected group.
+    In the scalar group-price ledger, a decrement is charged only when
+    that group contains the changed coordinate. -/
+theorem conditional_slack_decrement (reward price delta : Int)
+    (member : Bool) (hvalid : reward ≤ price)
+    (haffected : member = true → reward + delta ≤ price) :
+    reward ≤ price - (if member then delta else 0) := by
+  cases h : member
+  · simpa [h] using hvalid
+  · have hs := haffected h
+    simp [h]
+    omega
+
+/-- Investing price in a pivot preserves every previously admitted group,
+    before the subsequent exact conditional reductions are performed. -/
+theorem pivot_increase_admission (reward price delta : Int)
+    (member : Bool) (hvalid : reward ≤ price) (hdelta : 0 ≤ delta) :
+    reward ≤ price + (if member then delta else 0) := by
+  cases h : member
+  · simpa [h] using hvalid
+  · simp [h]
+    omega
+
+/-- A coupled exchange is productive exactly when its verified rebates
+    exceed the investment. This is a price-objective statement, not
+    an ordinary-machine expenditure bound. -/
+theorem productive_exchange_decrease (old investment rebates : Int)
+    (h : investment < rebates) :
+    old + investment - rebates < old := by omega
+
+/-- A positive violation maximum gives a uniform safe repair when every
+    nontrivial group has at least two members. This only applies to a
+    certified global maximum, not to a first discovered violation. -/
+theorem uniform_violation_repair (reward price cap delta card : Int)
+    (hviol : reward - price ≤ cap) (hcap : cap ≤ 2 * delta)
+    (hdelta : 0 ≤ delta) (hcard : 2 ≤ card) :
+    reward ≤ price + card * delta := by
+  have h := mul_le_mul_of_nonneg_right hcard hdelta
+  omega
+
 end AgdaMirror.JMDMonsterAcquisition

@@ -291,4 +291,32 @@ theorem conditionalLastNoHistory (a : A) (b : B) (x : X) (h : H) (y : Y) :
     exact e
 end ConditionalEndpoint
 
+-- Network separator: once a shared causal boundary is fixed, distinct
+-- original coefficient blocks are independent. This is the logical
+-- factorization behind the sparse compatible-row join, not a clock bound.
+theorem separatorProduct {A B S : Type*} (P : A → S → Prop)
+    (Q : B → S → Prop) (s : S) :
+    (∃ a b, P a s ∧ Q b s) ↔
+      (∃ a, P a s) ∧ (∃ b, Q b s) := by
+  constructor
+  · rintro ⟨a,b,ha,hb⟩
+    exact ⟨⟨a,ha⟩,⟨b,hb⟩⟩
+  · rintro ⟨⟨a,ha⟩,⟨b,hb⟩⟩
+    exact ⟨a,b,ha,hb⟩
+
+-- Independent future loss adds a boundary-dependent constant, so
+-- minimization of a forgotten trace variable commutes with that addition.
+theorem separatorMinAdd (a b c : ℕ) :
+    min (a+c) (b+c) = min a b + c := by
+  by_cases h : a ≤ b
+  · rw [min_eq_left h, min_eq_left (Nat.add_le_add_right h c)]
+  · have h' : b ≤ a := Nat.le_of_lt (Nat.lt_of_not_ge h)
+    rw [min_eq_right h', min_eq_right (Nat.add_le_add_right h' c)]
+
+-- Identical causal prefixes of a deterministic recurrence give exactly
+-- the same state; intern the original prefix, not merely its output.
+theorem sharedPrefixStep {H X : Type*} (step : H → X → H)
+    (a b : H) (x : X) (h : a = b) : step a x = step b x := by
+  rw [h]
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

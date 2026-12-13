@@ -578,4 +578,35 @@ theorem creditHitMissTotal (xs : List Bool) :
   | nil => rfl
   | cons x xs ih => cases x <;> simp [creditHits, creditMisses, ih, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm]
 
+-- Observable chart of the actual reset, one/two-transition, all-missing
+-- V2 receiver. Nonzero route is an explicit premise, not an assumption
+-- about arbitrary PNF transport. No inverse of this quotient is claimed.
+theorem creditObservableFirst
+    (r a b u e f x : ZMod 3) (hr : r*r = 1) :
+    e+f*(r*(u*(a+b*r*x))) =
+    (e+f*r*u*a)+(f*u*b)*x := by
+  calc
+    _ = e+f*r*u*a+f*u*b*x*(r*r) := by ring
+    _ = _ := by rw [hr] <;> ring
+
+theorem creditObservableSecond
+    (r a b t u A B U e f x z : ZMod 3) (hr : r*r = 1) :
+    e+f*(r*(t*r*(r*(U*(A+B*r*x)))+u*(a+b*r*z))) =
+    (e+f*r*u*a+f*t*r*U*A)+(f*t*U*B)*x+(f*u*b)*z := by
+  have h4 : (r*r)*(r*r) = 1 := by rw [hr] <;> ring
+  calc
+    _ = e+f*r*u*a+f*t*r*U*A*(r*r)+f*t*U*B*x*((r*r)*(r*r))+
+        f*u*b*z*(r*r) := by ring
+    _ = _ := by rw [h4,hr] <;> ring
+
+-- Root-conditioned product gluing: independently optimal local
+-- witnesses give a global optimum only when the root is shared.
+theorem creditRootStarMin {ι : Type*} [Fintype ι]
+    {F : ι → Type*} (loss : (i : ι) → F i → ℕ)
+    (w : (i : ι) → F i)
+    (h : ∀ i x, loss i (w i) ≤ loss i x)
+    (other : (i : ι) → F i) :
+    (∑ i, loss i (w i)) ≤ ∑ i, loss i (other i) := by
+  exact Finset.sum_le_sum (fun i _ => h i (other i))
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

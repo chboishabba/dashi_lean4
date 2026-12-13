@@ -345,4 +345,28 @@ theorem seamForcedOfNoDifference (a b : ZMod 3)
     · exact (hn h₂).elim
   exact sub_eq_zero.mp hz
 
+-- Runtime query extension: one new deterministic output is a graph
+-- extension, not a new training restriction. Iterating this step preserves
+-- the original family. Existing ConsumerFibreRepairExact and
+-- SemanticInterventionEquivarianceExact retain semantic authority.
+theorem unlabelledQueryExtension {A Y : Type*}
+    (P : A → Prop) (query : A → Y) (a : A) :
+    P a ↔ ∃ y, P a ∧ query a = y := by
+  constructor
+  · intro ha
+    exact ⟨query a, ha, rfl⟩
+  · rintro ⟨_, ha, _⟩
+    exact ha
+
+theorem unlabelledQueryUnique {A Y : Type*}
+    (query : A → Y) (a : A) (y z : Y)
+    (hy : query a = y) (hz : query a = z) : y = z :=
+  hy.symm.trans hz
+
+-- A consumer's observed agreement is not permission to replace its
+-- complete function. The opposite endpoint separates ordered comparison
+-- from subtraction modulo three in the balanced residue chart.
+theorem modularDifferenceNotOrderedComparison :
+    ((-1 : ZMod 3) - 1) ≠ (-1 : ZMod 3) := by decide
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

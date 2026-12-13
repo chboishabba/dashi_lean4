@@ -506,4 +506,20 @@ theorem causalDemandLossCount {C D R : Type*} [Finite D]
     left_inv := by rintro ⟨⟨d,⟨r,h⟩⟩,p⟩; subst r; rfl
     right_inv := by rintro ⟨d,h⟩; rfl }
 
+-- Autonomous feedback after the first successful decoded token.
+theorem radixFeedbackCollapse (a b c d e f r h : ZMod 3) (hr : r*r = 1) :
+    r*(c*(r*h)+d*(a+b*(r*(e+f*h)))) =
+      (c+d*b*f)*h+(r*d*a+d*b*e) := by
+  calc
+    _ = c*(r*r)*h+r*d*a+(r*r)*d*b*(e+f*h) := by ring
+    _ = _ := by rw [hr]; ring
+
+def affineStep (a b h : ZMod 3) : ZMod 3 := a*h+b
+
+-- On F3 a scalar affine map is constant, a translation or a
+-- reflection. All points are periodic after one step, period divides 6.
+theorem affineFeedbackPeriod (a b h : ZMod 3) :
+    (affineStep a b)^[7] h = affineStep a b h := by
+  fin_cases a <;> fin_cases b <;> fin_cases h <;> decide
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

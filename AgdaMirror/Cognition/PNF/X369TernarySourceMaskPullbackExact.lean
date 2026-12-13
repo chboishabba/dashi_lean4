@@ -522,4 +522,29 @@ theorem affineFeedbackPeriod (a b h : ZMod 3) :
     (affineStep a b)^[7] h = affineStep a b h := by
   fin_cases a <;> fin_cases b <;> fin_cases h <;> decide
 
+-- The consumer-first chart is functional substitution on the original
+-- ternary coefficient addresses, not elimination of unused owners.
+theorem coefficientCube (r : ZMod 3) : r^3 = r := by
+  fin_cases r <;> decide
+
+theorem missingSupportTerm (a b c d x : ZMod 3) :
+    a+b*x+c*0+d*x*0 = a+b*x := by ring
+
+-- Exact transported two-transition reduction, including the inactive
+-- r=0 case. Capital-letter coordinates are the preceding neighbor.
+theorem transportedMissingTwoStep
+    (r a b t u A B U x xn x2 : ZMod 3) :
+    r*(t*(r*(r*U*(A+B*r*xn)))+u*(a+b*r*x2)) +
+      (1-r*r)*(r*u*(a+b*r*x)) =
+    r*t*U*A+r^2*t*U*B*xn+r*u*a+r^2*u*b*x2 := by
+  have h3 : r^3 = r := coefficientCube r
+  have h4 : r^4 = r^2 := by
+    calc
+      _ = r^3*r := by ring
+      _ = _ := by rw [h3] <;> ring
+  calc
+    _ = r^3*t*U*A+r^4*t*U*B*xn+r*u*a+r^2*u*b*x2+
+        r*u*a+r^2*u*b*x-r^3*u*a-r^4*u*b*x := by ring
+    _ = _ := by rw [h3,h4] <;> ring
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

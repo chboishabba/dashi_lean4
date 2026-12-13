@@ -455,4 +455,55 @@ theorem radixLocalResetReadout
     _ = e+f*r*d*a+(r*r)*f*d*b*x := by ring
     _ = _ := by rw [hr]; ring
 
+-- Mirror the original bounded SLR signed-support residual, not a
+-- truth valuation. Authentication is a separate Boolean source property.
+def AxisObservation := Option (Bool × Bool × Bool)
+def AxisFrame := ℤ × Bool × Bool × Bool × Bool
+
+def axisBit (b : Bool) : ℤ := if b then 1 else 0
+
+def axisEncode : AxisObservation → AxisFrame
+  | none => (0, false, false, false, false)
+  | some (p,n,a) => (axisBit p-axisBit n, true, p,n,a)
+
+def axisReopen : AxisFrame → AxisObservation
+  | (_, false, _, _, _) => none
+  | (_, true, p,n,a) => some (p,n,a)
+
+theorem axisRoundtrip (x : AxisObservation) :
+    axisReopen (axisEncode x) = x := by
+  cases x with
+  | none => rfl
+  | some v => rcases v with ⟨p,n,a⟩; rfl
+
+theorem axisEncodeInjective : Function.Injective axisEncode :=
+  Function.LeftInverse.injective axisRoundtrip
+
+theorem axisProjectionCollision :
+    (axisEncode none).1 = (axisEncode (some (true,true,true))).1 := by
+  norm_num [axisEncode, axisBit]
+
+-- The actual task unroll supplies a unique total producer for every
+-- removed trace. For a fixed coefficient c, a retained predecessor d
+-- admits exactly the omitted extension fill c d. The loss depends only
+-- on the retained consumer. Count equivalence is conditional on that
+-- checked causal reconstruction, not a bound on arbitrary cyclic graphs.
+def causalDemandEquiv {C D R : Type*} (fill : C → D → R) (c : C) :
+    (Σ d : D, {r : R // fill c d = r}) ≃ D where
+  toFun z := z.1
+  invFun d := ⟨d, ⟨fill c d, rfl⟩⟩
+  left_inv := by rintro ⟨d,⟨r,h⟩⟩; subst r; rfl
+  right_inv := by intro d; rfl
+
+theorem causalDemandLossCount {C D R : Type*} [Finite D]
+    (fill : C → D → R) (c : C) (loss : D → Option ℕ) (k : Option ℕ) :
+    Nat.card {z : (Σ d : D, {r : R // fill c d = r}) // loss z.1 = k} =
+      Nat.card {d : D // loss d = k} := by
+  apply Nat.card_congr
+  exact {
+    toFun := fun z => ⟨z.1.1,z.2⟩
+    invFun := fun d => ⟨⟨d.1,⟨fill c d.1,rfl⟩⟩,d.2⟩
+    left_inv := by rintro ⟨⟨d,⟨r,h⟩⟩,p⟩; subst r; rfl
+    right_inv := by rintro ⟨d,h⟩; rfl }
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

@@ -620,4 +620,36 @@ theorem blockOlderNonzeroCancels (j k v x y z : ZMod 3)
   have h0 : k*(x-y) = 0 := by linear_combination h
   exact sub_eq_zero.mp ((mul_eq_zero.mp h0).resolve_left hk)
 
+-- Exact radix prefix comparison used by ranked block gluing.
+-- A strictly smaller high prefix makes every lower digit admissible.
+theorem blockRadixPrefix (p q a b : ℕ) (ha : a < 3) (hb : b < 3) :
+    3*p+a ≤ 3*q+b ↔ p < q ∨ (p = q ∧ a ≤ b) := by omega
+
+theorem blockPaidPrefix (p q a b : ℕ) (h : p < q) (ha : a < 3) :
+    3*p+a < 3*q+b := by omega
+
+theorem blockPullIntersection {A B : Type*} (f : A → B)
+    (P Q : B → Prop) (x : A) :
+    (P (f x) ∧ Q (f x)) ↔ ((P ∘ f) x ∧ (Q ∘ f) x) := Iff.rfl
+
+-- Suffix choices depend on the unresolved positions, not the old
+-- numeric prefix. This is the exact one-digit transition invariant.
+theorem blockTightTransition {I : Type*}
+    (p q a b : I → ℕ) (h : ∀ i, p i ≤ q i)
+    (ha : ∀ i, a i < 3) (hb : ∀ i, b i < 3) :
+    (∀ i, 3*p i+a i ≤ 3*q i+b i) ↔
+      (∀ i, p i = q i → a i ≤ b i) := by
+  constructor
+  · intro h' i he
+    have hi := h' i
+    rw [he] at hi
+    omega
+  · intro h' i
+    have hi := h i
+    by_cases he : p i = q i
+    · have hle := h' i he
+      omega
+    · have hlt : p i < q i := by omega
+      exact Nat.le_of_lt (blockPaidPrefix (p i) (q i) (a i) (b i) hlt (ha i))
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

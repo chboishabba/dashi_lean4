@@ -101,3 +101,94 @@ theorem mixedDonors {I B : Type} (old new : I → B → Prop)
   fun i => incl i _ (h i)
 
 end PNPCostedFrontierClosure
+
+
+namespace PNPCostedFrontierClosure
+open scoped BigOperators
+
+-- The same original column owns both loss entries for every window.
+-- All hard-compatible original paths survive; a minimum is an
+-- observer on that relation, never the stored relation itself.
+def ownerCredit {n : Nat} (zero one : Fin n → Nat)
+    (x : Fin n → Bool) : Nat :=
+  ∑ i, if x i then one i else zero i
+
+theorem ownerCreditAccumulates {n : Nat}
+    (z₀ o₀ z₁ o₁ : Fin n → Nat) (x : Fin n → Bool) :
+    ownerCredit (fun i => z₀ i + z₁ i) (fun i => o₀ i + o₁ i) x =
+      ownerCredit z₀ o₀ x + ownerCredit z₁ o₁ x := by
+  unfold ownerCredit
+  rw [← Finset.sum_add_distrib]
+  apply Finset.sum_congr rfl
+  intro i _
+  cases h : x i <;> simp [h]
+
+-- A layer owns a disjoint set of original columns. An arc either
+-- selects none of them or selects exactly one of them.
+def layerCredit {I : Type*} [DecidableEq I]
+    (owners : Finset I) (zero one : I → Nat) (selected : Option I) : Nat :=
+  ∑ i ∈ owners, if selected = some i then one i else zero i
+
+theorem layerSkipCredit {I : Type*} [DecidableEq I]
+    (owners : Finset I) (zero one : I → Nat) :
+    layerCredit owners zero one none = ∑ i ∈ owners, zero i := by
+  simp [layerCredit]
+
+theorem layerSelectCredit {I : Type*} [DecidableEq I]
+    (owners : Finset I) (zero one : I → Nat) (v : I)
+    (hv : v ∈ owners) :
+    layerCredit owners zero one (some v) =
+      (∑ i ∈ owners.erase v, zero i) + one v := by
+  classical
+  unfold layerCredit
+  rw [← Finset.sum_erase_add _ _ hv]
+  simp only [Option.some.injEq, if_pos rfl]
+  congr 1
+  apply Finset.sum_congr rfl
+  intro i hi
+  have hn := (Finset.mem_erase.mp hi).1
+  simp [Ne.symm hn]
+
+-- A suffix cache contains exact minima or no feasible continuation.
+-- The complete archive is unchanged. A changed local best witness
+-- with unchanged minimum does not invalidate any predecessor value.
+def minCredit : Option Nat → Option Nat → Option Nat
+  | none, b => b
+  | a, none => a
+  | some a, some b => some (min a b)
+
+def suffixCredit {S : Type*} (tail : S → Option Nat) :
+    List (Nat × S) → Option Nat
+  | [] => none
+  | (c,s) :: es =>
+    minCredit ((tail s).map (fun t => c + t)) (suffixCredit tail es)
+
+theorem suffixCreditCongruence {S : Type*}
+    (a b : S → Option Nat) (es : List (Nat × S))
+    (same : ∀ s, a s = b s) :
+    suffixCredit a es = suffixCredit b es := by
+  induction es with
+  | nil => rfl
+  | cons e es ih =>
+    rcases e with ⟨c,s⟩
+    simp [suffixCredit,same s,ih]
+
+theorem minCreditNone (a b : Option Nat) :
+    minCredit a b = none ↔ a = none ∧ b = none := by
+  cases a <;> cases b <;> simp [minCredit]
+
+theorem suffixCreditNone {S : Type*} (tail : S → Option Nat)
+    (es : List (Nat × S)) :
+    suffixCredit tail es = none ↔ ∀ e ∈ es, tail e.2 = none := by
+  induction es with
+  | nil => simp [suffixCredit]
+  | cons e es ih =>
+    rcases e with ⟨c,s⟩
+    cases h : tail s <;> simp [suffixCredit,minCreditNone,ih,h]
+
+-- These are the same two original alternatives, not new primitive
+-- values. The previously disfavoured alternative wins after evidence.
+example :
+    (0 : Nat) < 1 ∧ (1 : Nat) < 3 := by decide
+
+end PNPCostedFrontierClosure

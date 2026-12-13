@@ -652,4 +652,30 @@ theorem blockTightTransition {I : Type*}
     · have hlt : p i < q i := by omega
       exact Nat.le_of_lt (blockPaidPrefix (p i) (q i) (a i) (b i) hlt (ha i))
 
+-- Fixed learned reset-law transport is affine in the two original
+-- radix root coordinates. No assertion about arbitrary learned maps.
+theorem blockAffineRowStep
+    (k v j a b c d e f x y : ZMod 3) :
+    j+k*(a*x+b*y+c)+v*(d*x+e*y+f) =
+    (k*a+v*d)*x+(k*b+v*e)*y+(j+k*c+v*f) := by ring
+
+theorem blockAffineRawOffset (k v j x y : ZMod 3) :
+    j+k*(x-1)+v*(y-1) = k*x+v*y+(j-k-v) := by ring
+
+-- Two original choices with the same complete continuation key have
+-- the same exterior cost; min-plus may discard only strict dominance.
+theorem blockRepairDominance (a b tail : ℕ) (h : a ≤ b) :
+    a+tail ≤ b+tail := Nat.add_le_add_right h tail
+
+theorem blockRepairZeroUnique {ι : Type*} [Fintype ι] {A : Type*} [DecidableEq A]
+    (old new : ι → A)
+    (h : (∑ i, if old i = new i then (0 : ℕ) else 1) = 0) :
+    old = new := by
+  funext i
+  by_contra hi
+  have hz : (if old i = new i then (0 : ℕ) else 1) ≤
+      ∑ j, if old j = new j then (0 : ℕ) else 1 :=
+    Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ i)
+  simp [hi,h] at hz
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

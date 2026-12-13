@@ -295,9 +295,9 @@ theorem guardedXorReopen {n r : Nat}
     (affine : ∀ x, localOK F D x → x i ≠ b →
       part A D (xorRepair (masks (guard x)) x) = part A D x) :
     (∃ x : Assignment n, models F x ∧
-      part A D x + part A (Finset.univ \\ D) x = target) ↔
+      part A D x + part A (Finset.univ \ D) x = target) ↔
     (∃ x : Assignment n, models F x ∧
-      part A D x + part A (Finset.univ \\ D) x = target ∧ x i = b) := by
+      part A D x + part A (Finset.univ \ D) x = target ∧ x i = b) := by
   classical
   apply productivePolarityReopen F A D i hi b target
   intro x hx

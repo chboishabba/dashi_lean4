@@ -438,4 +438,21 @@ theorem resetWindowCost {C Z : Type*} (trace : C → Z)
 theorem persistentCreditWinnerReversal :
     (0 : ℕ) < 1 ∧ 1 + 0 < 0 + 3 := by decide
 
+-- Actual radix-local-v1 obstruction. For its one active constant
+-- orientation, the original scalar F/T/readout composition collapses
+-- to an affine recurrence at each independent lexical coordinate.
+theorem radixLocalHistoryCollapse
+    (r a b c d x h : ZMod 3) (hr : r*r = 1) :
+    r*(c*(r*h)+d*(a+b*(r*x))) = c*h+r*d*a+d*b*x := by
+  calc
+    _ = c*(r*r)*h+r*d*a+(r*r)*d*b*x := by ring
+    _ = _ := by rw [hr]; ring
+
+theorem radixLocalResetReadout
+    (r a b d e f x : ZMod 3) (hr : r*r = 1) :
+    e+f*(r*(d*(a+b*(r*x)))) = (e+f*r*d*a)+(f*d*b)*x := by
+  calc
+    _ = e+f*r*d*a+(r*r)*f*d*b*x := by ring
+    _ = _ := by rw [hr]; ring
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

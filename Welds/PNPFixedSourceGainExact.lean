@@ -311,3 +311,72 @@ theorem prefixCover_decides {n : Nat} (F : CNF n)
     exact admit hs _ (prefixIterate_fixed K h seed)
 
 end PNPFixedSourceGain
+
+
+namespace PNPFixedSourceGain
+open scoped BigOperators
+
+-- A retained matching owns one original alternative per left coordinate.
+-- A cycle changes the right owner by a permutation, not by independent
+-- per-row choices. Source membership and third-coordinate debt are separate.
+theorem exchangePairPreserved {k : Nat} {E : Type*}
+    (left right : E → Fin k) (old next : Fin k → E)
+    (π σ : Equiv.Perm (Fin k))
+    (oldRight : ∀ i, right (old i) = π i)
+    (newLeft : ∀ i, left (next i) = i)
+    (newRight : ∀ i, right (next i) = right (old (σ i))) :
+    (∀ i, left (next i) = i) ∧
+      ∃ τ : Equiv.Perm (Fin k), ∀ i, right (next i) = τ i := by
+  refine ⟨newLeft, σ.trans π, ?_⟩
+  intro i
+  exact (newRight i).trans (oldRight (σ i))
+
+def exchangeCount {k : Nat} (third : Fin k → Fin k) (c : Fin k) : Nat :=
+  ∑ i, if third i = c then 1 else 0
+
+def exchangeDebt {k : Nat} (third : Fin k → Fin k) : Nat :=
+  ∑ c, exchangeCount third c - 1
+
+theorem exchangeCountTotal {k : Nat} (third : Fin k → Fin k) :
+    (∑ c, exchangeCount third c) = k := by
+  classical
+  unfold exchangeCount
+  rw [Finset.sum_comm]
+  simp
+
+-- With k selected alternatives and k third owners, zero excess
+-- cannot hide a missing owner. This pays the complete third coverage.
+theorem exchangeDebtZero {k : Nat} (third : Fin k → Fin k)
+    (h : exchangeDebt third = 0) :
+    ∀ c, exchangeCount third c = 1 := by
+  classical
+  have hn : ∀ c, exchangeCount third c ≤ 1 := by
+    intro c
+    have hle : exchangeCount third c - 1 ≤ exchangeDebt third := by
+      unfold exchangeDebt
+      exact Finset.single_le_sum (fun i _ => Nat.zero_le (exchangeCount third i - 1))
+        (Finset.mem_univ c)
+    omega
+  intro c
+  by_contra hc
+  have hlt : exchangeCount third c < 1 := by
+    have hle := hn c
+    omega
+  have hsum : (∑ j, exchangeCount third j) < ∑ j : Fin k, (1 : Nat) :=
+    Finset.sum_lt_sum (fun j _ => hn j) ⟨c, Finset.mem_univ c, hlt⟩
+  rw [exchangeCountTotal] at hsum
+  simpa using hsum
+
+-- Every accepted operation spends at least one integer unit of debt.
+-- The existence of an affordable improving cycle is NOT inferred.
+theorem exchangeTraceBound (debt : Nat → Nat) (m : Nat)
+    (h : ∀ j < m, debt (j+1) < debt j) :
+    m + debt m ≤ debt 0 := by
+  induction m with
+  | zero => simp
+  | succ m ih =>
+    have a := ih (fun j hj => h j (by omega))
+    have b := h m (by omega)
+    omega
+
+end PNPFixedSourceGain

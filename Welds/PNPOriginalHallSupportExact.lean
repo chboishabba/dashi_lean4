@@ -204,3 +204,62 @@ theorem rectangleDualNoGo {k m : Nat}
   omega
 
 end PNPOriginalHallSupport
+
+
+namespace PNPOriginalHallSupport
+open scoped BigOperators
+
+-- Every support is the COMPLETE original colour set of a pair.
+-- In contrast to a rectangle on currently chosen colours, the
+-- condition below depends only on the retained pair, not its lift.
+def trappedSlots {k : Nat}
+    (support : Fin k → Fin k → Finset (Fin k))
+    (pair : Fin k → Fin k) (Y : Finset (Fin k)) : Finset (Fin k) :=
+  Finset.univ.filter (fun i => support i (pair i) ⊆ Y)
+
+theorem wholePairCapacity {k : Nat}
+    (support : Fin k → Fin k → Finset (Fin k))
+    (pair colour : Fin k → Fin k) (Y : Finset (Fin k))
+    (admitted : ∀ i, colour i ∈ support i (pair i))
+    (injective : Function.Injective colour) :
+    (trappedSlots support pair Y).card ≤ Y.card := by
+  classical
+  apply le_trans (Finset.card_le_card
+    (show trappedSlots support pair Y ⊆ insideSlots colour Finset.univ Y from by
+      intro i hi
+      have h := (Finset.mem_filter.mp hi).2
+      exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h (admitted i)⟩))
+  exact insideSlotsCapacity colour Finset.univ Y injective
+
+theorem wholePairSeparates {k : Nat}
+    (support : Fin k → Fin k → Finset (Fin k))
+    (pair : Fin k → Fin k) (X Y : Finset (Fin k))
+    (closed : ∀ i ∈ X, support i (pair i) ⊆ Y)
+    (excess : Y.card < X.card) :
+    Y.card < (trappedSlots support pair Y).card := by
+  classical
+  exact lt_of_lt_of_le excess (Finset.card_le_card (by
+    intro i hi
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, closed i hi⟩))
+
+theorem weightedWholePairCapacity {k m : Nat}
+    (support : Fin k → Fin k → Finset (Fin k))
+    (pair colour : Fin k → Fin k)
+    (Y : Fin m → Finset (Fin k)) (weight : Fin m → Nat)
+    (admitted : ∀ i, colour i ∈ support i (pair i))
+    (injective : Function.Injective colour) :
+    (∑ h, weight h * (trappedSlots support pair (Y h)).card) ≤
+      ∑ h, weight h * (Y h).card := by
+  exact Finset.sum_le_sum (fun h _ =>
+    Nat.mul_le_mul_left (weight h)
+      (wholePairCapacity support pair colour (Y h) admitted injective))
+
+-- The four even-parity triples have a fractional perfect cover
+-- (weight 1/2 each), but an integral cover on two owners would
+-- need two complementary triples, and the complement has odd parity.
+theorem evenParityComplementNoGo (a b c : Bool)
+    (h : (a != b) = c)
+    (hc : ((!a) != (!b)) = !c) : False := by
+  cases a <;> cases b <;> cases c <;> simp_all
+
+end PNPOriginalHallSupport

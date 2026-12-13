@@ -678,4 +678,19 @@ theorem blockRepairZeroUnique {ι : Type*} [Fintype ι] {A : Type*} [DecidableEq
     Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ i)
   simp [hi,h] at hz
 
+-- Forward and backward elimination share the same complete vocabulary
+-- separator. A common exterior cost distributes through min; this is
+-- the local min-plus law, not a universal affordable-width assertion.
+theorem blockRepairMergeExterior (a b tail : ℕ) :
+    min a b + tail = min (a+tail) (b+tail) := by
+  by_cases h : a ≤ b
+  · rw [min_eq_left h, min_eq_left (Nat.add_le_add_right h tail)]
+  · have h' : b ≤ a := by omega
+    rw [min_eq_right h', min_eq_right (Nat.add_le_add_right h' tail)]
+
+-- A prefix cost may be used to reject a worse prefix only when the
+-- continuation is the same. With different tails there is no such rule.
+theorem blockRepairStrictDominance (a b tail : ℕ) (h : a < b) :
+    a+tail < b+tail := Nat.add_lt_add_right h tail
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

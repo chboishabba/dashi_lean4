@@ -369,4 +369,37 @@ theorem unlabelledQueryUnique {A Y : Type*}
 theorem modularDifferenceNotOrderedComparison :
     ((-1 : ZMod 3) - 1) ≠ (-1 : ZMod 3) := by decide
 
+-- The native hybrid elimination changes which coordinate is the
+-- separator, not the compatible pair set. Counts at EVERY loss level
+-- are preserved, so minimization and exact optimum multiplicity agree.
+def coefficientTraceFibreEquiv {C Z : Type*} (valid : C → Z → Prop) :
+    {p : C × Z // valid p.1 p.2} ≃ Σ z : Z, {c : C // valid c z} where
+  toFun p := ⟨p.1.2, ⟨p.1.1, p.2⟩⟩
+  invFun p := ⟨(p.2.1, p.1), p.2.2⟩
+  left_inv := by rintro ⟨⟨c,z⟩,h⟩; rfl
+  right_inv := by rintro ⟨z,⟨c,h⟩⟩; rfl
+
+theorem coefficientTraceLossCount {C Z : Type*} [Finite C] [Finite Z]
+    (valid : C → Z → Prop) (loss : Z → ℕ) (k : ℕ) :
+    Nat.card {p : C × Z // valid p.1 p.2 ∧ loss p.2 = k} =
+      Nat.card (Σ z : Z, {c : C // valid c z ∧ loss z = k}) :=
+  Nat.card_congr (coefficientTraceFibreEquiv (fun c z => valid c z ∧ loss z = k))
+
+-- Exact lift of the actual selected F/T port transition. The zero route
+-- is inactive, NOT an orientation-zero evaluation of a selected expert.
+def taskRouteBlend (r t h : ZMod 3) : ZMod 3 :=
+  r*t+(1-r*r)*h
+
+theorem taskRouteBlendInactive (t h : ZMod 3) :
+    taskRouteBlend 0 t h = h := by simp [taskRouteBlend]
+
+theorem taskRouteBlendActive (r t h : ZMod 3) (hr : r ≠ 0) :
+    taskRouteBlend r t h = r*t := by
+  have hs : ∀ a : ZMod 3, a ≠ 0 → a*a=1 := by decide
+  simp [taskRouteBlend, hs r hr]
+
+theorem taskRouteBlendIrrelevantInactive (t u h : ZMod 3) :
+    taskRouteBlend 0 t h = taskRouteBlend 0 u h := by
+  simp [taskRouteBlend]
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

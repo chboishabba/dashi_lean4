@@ -609,4 +609,15 @@ theorem creditRootStarMin {ι : Type*} [Fintype ι]
     (∑ i, loss i (w i)) ≤ ∑ i, loss i (other i) := by
   exact Finset.sum_le_sum (fun i _ => h i (other i))
 
+-- In a block, the root pair determines all forward values, but the
+-- suffix is not necessarily cancellative. Zero older coefficient is
+-- the actual collision; it must retain every compatible root.
+theorem blockOlderZeroForgets (j v x y z : ZMod 3) :
+    j+0*x+v*z = j+0*y+v*z := by ring
+
+theorem blockOlderNonzeroCancels (j k v x y z : ZMod 3)
+    (hk : k ≠ 0) (h : j+k*x+v*z = j+k*y+v*z) : x = y := by
+  have h0 : k*(x-y) = 0 := by linear_combination h
+  exact sub_eq_zero.mp ((mul_eq_zero.mp h0).resolve_left hk)
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

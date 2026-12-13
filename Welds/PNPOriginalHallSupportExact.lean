@@ -63,3 +63,61 @@ theorem retire_sound {V : Type*} (F : (V → Prop) → Prop)
 -- these row and column hypotheses; missing pair support is therefore
 -- a sound negative pin, not a claim that pair support is sufficient.
 end PNPOriginalHallSupport
+
+
+namespace PNPOriginalHallSupport
+
+-- The failed colour-transfer BFS supplies this scoped certificate:
+-- all original alternatives at the retained pairs of X lie in Y.
+-- A third-owner permutation extending those SAME pairs is impossible.
+-- Changing a retained pair is not excluded.
+theorem fixedPairColourBarrier {k : Nat} {E : Type*}
+    (left right third : E → Fin k) (allowed : E → Prop)
+    (pair : Fin k → Fin k) (X Y : Finset (Fin k))
+    (closed : ∀ e, allowed e → left e ∈ X →
+      right e = pair (left e) → third e ∈ Y)
+    (excess : Y.card < X.card)
+    (next : Fin k → E) (admitted : ∀ i, allowed (next i))
+    (hl : ∀ i, left (next i) = i)
+    (hr : ∀ i, right (next i) = pair i)
+    (hi : Function.Injective (fun i => third (next i))) : False := by
+  apply hall_defect (fun i : Fin k => i) (fun i => third (next i))
+    (fun _ => True) X Y
+  · intro i h
+    exact ⟨i,trivial,rfl⟩
+  · intro i _ hx
+    apply closed (next i) (admitted i)
+    · simpa only [hl] using hx
+    · rw [hr,hl]
+  · intro i j _ _ e
+    exact hi e
+  · exact excess
+
+-- The directed transfer chain aggregates original colour incidence
+-- changes. Interior colours cancel exactly, independently of length.
+def colourIndicator {C : Type*} [DecidableEq C] (a c : C) : ℤ :=
+  if a = c then 1 else 0
+
+def transferDelta {C : Type*} [DecidableEq C] (a : C) (rest : List C)
+    (c : C) : ℤ :=
+  match rest with
+  | [] => 0
+  | b :: tail => colourIndicator b c - colourIndicator a c +
+      transferDelta b tail c
+
+def transferEnd {C : Type*} (a : C) (rest : List C) : C :=
+  match rest with
+  | [] => a
+  | b :: tail => transferEnd b tail
+
+theorem transferDeltaTelescopes {C : Type*} [DecidableEq C]
+    (a : C) (rest : List C) (c : C) :
+    transferDelta a rest c =
+      colourIndicator (transferEnd a rest) c - colourIndicator a c := by
+  induction rest generalizing a with
+  | nil => simp [transferDelta,transferEnd]
+  | cons b rest ih =>
+    simp only [transferDelta,transferEnd,ih]
+    ring
+
+end PNPOriginalHallSupport

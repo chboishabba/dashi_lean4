@@ -220,3 +220,106 @@ theorem productivePolarityReopen {n r : Nat}
     exact ⟨x,hx,ha⟩
 
 end PNPConditionalAutarky
+
+
+namespace PNPConditionalAutarky
+open PNPLocalAutarky
+
+-- Original literal-level XOR transport. No enumeration of the retained
+-- boundary. The clause implications and exact affine contribution are
+-- obligations of the actual guarded producer, not assumed globally.
+def xorRepair {n : Nat} (M : Finset (Fin n)) (x : Assignment n) : Assignment n :=
+  fun i => if i ∈ M then !(x i) else x i
+
+def xorLiteral {n : Nat} (M : Finset (Fin n)) (l : Fin n × Bool) : Fin n × Bool :=
+  (l.1, if l.1 ∈ M then !l.2 else l.2)
+
+def xorClause {n : Nat} (M : Finset (Fin n)) (c : Clause n) : Clause n :=
+  c.map (xorLiteral M)
+
+theorem xorLiteralExact {n : Nat} (M : Finset (Fin n))
+    (x : Assignment n) (l : Fin n × Bool) :
+    xorRepair M x l.1 = l.2 ↔ x l.1 = (xorLiteral M l).2 := by
+  rcases l with ⟨i,b⟩
+  by_cases h : i ∈ M
+  · cases hx : x i <;> cases b <;> simp [xorRepair,xorLiteral,h,hx]
+  · simp [xorRepair,xorLiteral,h]
+
+theorem xorClauseExact {n : Nat} (M : Finset (Fin n))
+    (x : Assignment n) (c : Clause n) :
+    holds (xorRepair M x) c ↔ holds x (xorClause M c) := by
+  constructor
+  · rintro ⟨l,hl,h⟩
+    exact ⟨xorLiteral M l,List.mem_map.mpr ⟨l,hl,rfl⟩,(xorLiteralExact M x l).mp h⟩
+  · rintro ⟨l,hl,h⟩
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hl
+    exact ⟨p,hp,(xorLiteralExact M x p).mpr h⟩
+
+theorem xorRepairInvolutive {n : Nat} (M : Finset (Fin n)) :
+    Function.Involutive (xorRepair M) := by
+  intro x
+  funext i
+  by_cases h : i ∈ M <;> simp [xorRepair,h]
+
+-- One unit-propagation transition: if every other original literal
+-- is false, the remaining literal must be true. The empty remainder
+-- is an actual contradiction. Repeated application is the RUP
+-- check, not an assumption that RUP finds every valid implication.
+theorem guardedUnitNecessary {n : Nat} (x : Assignment n)
+    (c : Clause n) (p : Fin n × Bool)
+    (hc : holds x c) (rest : ∀ l ∈ c, l ≠ p → x l.1 ≠ l.2) :
+    x p.1 = p.2 := by
+  obtain ⟨l,hl,hv⟩ := hc
+  by_cases he : l = p
+  · simpa [he] using hv
+  · exact False.elim (rest l hl he hv)
+
+theorem guardedEmptyRemainder {n : Nat} (x : Assignment n)
+    (c : Clause n) (hc : holds x c)
+    (rest : ∀ l ∈ c, x l.1 ≠ l.2) : False := by
+  obtain ⟨l,hl,hv⟩ := hc
+  exact rest l hl hv
+
+-- A complementary guard dispatches two actual finite masks. The
+-- clauses are checked under the wrong-polarity guard and the local
+-- affine contribution is unchanged. Reuse productivePolarityReopen
+-- rather than introducing a new SAT consumer or full-model count.
+theorem guardedXorReopen {n r : Nat}
+    (F : List (Clause n)) (A : Fin r → Fin n → ZMod 3)
+    (D : Finset (Fin n)) (i : Fin n) (hi : i ∈ D) (b : Bool)
+    (target : Fin r → ZMod 3) (guard : Assignment n → Bool)
+    (masks : Bool → Finset (Fin n))
+    (inside : ∀ g, masks g ⊆ D) (flips : ∀ g, i ∈ masks g)
+    (clauses : ∀ x, localOK F D x → x i ≠ b →
+      ∀ c ∈ F, touches D c → holds x (xorClause (masks (guard x)) c))
+    (affine : ∀ x, localOK F D x → x i ≠ b →
+      part A D (xorRepair (masks (guard x)) x) = part A D x) :
+    (∃ x : Assignment n, models F x ∧
+      part A D x + part A (Finset.univ \\ D) x = target) ↔
+    (∃ x : Assignment n, models F x ∧
+      part A D x + part A (Finset.univ \\ D) x = target ∧ x i = b) := by
+  classical
+  apply productivePolarityReopen F A D i hi b target
+  intro x hx
+  by_cases h : x i = b
+  · have he : overwrite D x x = x := by
+      funext j
+      by_cases hj : j ∈ D <;> simp [overwrite,hj]
+    exact ⟨x,h,rfl,by rw [he]; exact hx⟩
+  · let M := masks (guard x)
+    let p := xorRepair M x
+    have hmi : i ∈ M := flips (guard x)
+    have hp : p i = b := by
+      cases hxi : x i <;> cases b <;> simp [p,xorRepair,hmi,hxi] at h ⊢
+    have he : overwrite D p x = p := by
+      funext j
+      by_cases hj : j ∈ D
+      · simp [overwrite,hj]
+      · have hm : j ∉ M := fun hmem => hj (inside (guard x) hmem)
+        simp [overwrite,hj,p,xorRepair,hm]
+    refine ⟨p,hp,affine x hx h,?_⟩
+    rw [he]
+    intro c hc ht
+    exact (xorClauseExact M x c).mpr (clauses x hx h c hc ht)
+
+end PNPConditionalAutarky

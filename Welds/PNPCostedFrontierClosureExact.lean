@@ -141,8 +141,8 @@ theorem layerSelectCredit {I : Type*} [DecidableEq I]
       (∑ i ∈ owners.erase v, zero i) + one v := by
   classical
   unfold layerCredit
-  rw [← Finset.sum_erase_add _ _ hv]
-  simp only [Option.some.injEq, if_pos rfl]
+  rw [← Finset.sum_erase_add owners (fun i => if some v = some i then one i else zero i) hv]
+  simp only [if_pos rfl]
   congr 1
   apply Finset.sum_congr rfl
   intro i hi

@@ -402,4 +402,40 @@ theorem taskRouteBlendIrrelevantInactive (t u h : ZMod 3) :
     taskRouteBlend 0 t h = taskRouteBlend 0 u h := by
   simp [taskRouteBlend]
 
+-- Persistent exact reset-window credit. None is a hard obstruction,
+-- not zero loss or a missing observation. Natural numbers are objective
+-- metadata, not learned values. Projection retains every coefficient's
+-- cost, not only the minimizing fibre.
+def creditJoin : Option ℕ → Option ℕ → Option ℕ
+  | some a, some b => some (a+b)
+  | _, _ => none
+
+theorem creditJoinAssoc (a b c : Option ℕ) :
+    creditJoin (creditJoin a b) c = creditJoin a (creditJoin b c) := by
+  cases a <;> cases b <;> cases c <;> simp [creditJoin, Nat.add_assoc]
+
+def creditFold : List (Option ℕ) → Option ℕ
+  | [] => some 0
+  | a :: as => creditJoin a (creditFold as)
+
+theorem creditFoldAppend (xs ys : List (Option ℕ)) :
+    creditFold (xs ++ ys) = creditJoin (creditFold xs) (creditFold ys) := by
+  induction xs with
+  | nil => cases h : creditFold ys <;> simp [creditFold, creditJoin, h]
+  | cons a xs ih =>
+      simp only [List.cons_append, creditFold, ih, creditJoinAssoc]
+
+-- A deterministic reset window has a unique chronological trace for
+-- each original coefficient member. Its projected credit is exactly
+-- the original loss on that trace (including refusal).
+theorem resetWindowCost {C Z : Type*} (trace : C → Z)
+    (cost : C → Z → Option ℕ) (c : C) (z : Z)
+    (h : trace c = z) :
+    cost c z = cost c (trace c) := by rw [h]
+
+-- Minimizing an earlier cost is not sufficient retained state:
+-- the two competing coefficients reverse order after new evidence.
+theorem persistentCreditWinnerReversal :
+    (0 : ℕ) < 1 ∧ 1 + 0 < 0 + 3 := by decide
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

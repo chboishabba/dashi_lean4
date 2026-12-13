@@ -547,4 +547,35 @@ theorem transportedMissingTwoStep
         r*u*a+r^2*u*b*x-r^3*u*a-r^4*u*b*x := by ring
     _ = _ := by rw [h3,h4] <;> ring
 
+-- Exact cumulative credit histogram. A bin is an observation class,
+-- not a new learned value. Aggregation retains loss for EVERY member.
+def creditBinCount {n : ℕ} (b : Fin n) : List (Fin n) → ℕ
+  | [] => 0
+  | x :: xs => (if b = x then 1 else 0) + creditBinCount b xs
+
+theorem creditHistogramLoss {n : ℕ} (xs : List (Fin n)) (cost : Fin n → ℕ) :
+    (∑ b : Fin n, creditBinCount b xs * cost b) = (xs.map cost).sum := by
+  induction xs with
+  | nil => simp [creditBinCount]
+  | cons x xs ih =>
+    simp only [creditBinCount, List.map_cons, List.sum_cons, Nat.add_mul,
+      Finset.sum_add_distrib, ih]
+    simp [ite_mul]
+
+def creditHits : List Bool → ℕ
+  | [] => 0
+  | true :: xs => 1 + creditHits xs
+  | false :: xs => creditHits xs
+
+def creditMisses : List Bool → ℕ
+  | [] => 0
+  | true :: xs => creditMisses xs
+  | false :: xs => 1 + creditMisses xs
+
+theorem creditHitMissTotal (xs : List Bool) :
+    creditHits xs + creditMisses xs = xs.length := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => cases x <;> simp [creditHits, creditMisses, ih, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm]
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

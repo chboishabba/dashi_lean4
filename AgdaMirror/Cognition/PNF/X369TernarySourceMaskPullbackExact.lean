@@ -319,4 +319,30 @@ theorem sharedPrefixStep {H X : Type*} (step : H → X → H)
     (a b : H) (x : X) (h : a = b) : step a x = step b x := by
   rw [h]
 
+-- Canonical ownership is a joint constraint on a single parameter;
+-- contextual state is not identified by coefficient sharing.
+theorem constituentJointCredit {P X Y : Type*} (K : P → X → Y)
+    (a b : X) (u v : Y) (p : P) :
+    (K p a = u ∧ K p b = v) ↔
+      (p ∈ {q | K q a = u} ∩ {q | K q b = v}) := by
+  rfl
+
+theorem constituentCommonApplication {P X Y : Type*} (K : P → X → Y)
+    (p : P) (a b : X) (ha : a = b) : K p a = K p b := by
+  rw [ha]
+
+theorem constituentSwapTransport {R : Type*} [CommSemiring R]
+    (a b x y : R) : a*x+b*y = b*y+a*x := by
+  exact add_comm _ _
+
+theorem seamForcedOfNoDifference (a b : ZMod 3)
+    (hp : a-b ≠ 1) (hn : a-b ≠ -1) : a=b := by
+  have hz : a-b=0 := by
+    have h : ∀ x : ZMod 3, x=0 ∨ x=1 ∨ x= -1 := by decide
+    rcases h (a-b) with h₀ | h₁ | h₂
+    · exact h₀
+    · exact (hp h₁).elim
+    · exact (hn h₂).elim
+  exact sub_eq_zero.mp hz
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

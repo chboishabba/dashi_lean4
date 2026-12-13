@@ -289,3 +289,63 @@ theorem productivePrefix (P : Nat → Prop) (k : Nat)
       (step k (by omega))
 
 end PNPBinarySupport
+
+
+namespace PNPBinarySupport
+
+-- Canonical productive operations: the chosen repair index plus its
+-- repaired point recover the original wrong-polarity point. This is
+-- the finite cardinality payment, not a discovery or machine bound.
+theorem finiteRepairBound {Bad Good : Type*} [Fintype Bad] [Fintype Good]
+    (m : ℕ) (which : Bad → Fin m) (repair : Bad → Good)
+    (hinj : ∀ x y, which x = which y → repair x = repair y → x = y) :
+    Fintype.card Bad ≤ m * Fintype.card Good := by
+  let f : Bad → Fin m × Good := fun x => (which x, repair x)
+  have hf : Function.Injective f := by
+    intro x y h
+    exact hinj x y (congrArg Prod.fst h) (congrArg Prod.snd h)
+  simpa using Fintype.card_le_of_injective f hf
+
+-- Pay the existing weightedPolarity hypothesis without computing
+-- either exact local histogram in the producer.
+theorem repairCountFraction (a b m : ℕ) (h : b ≤ m*a) :
+    (1 / ((m : ℚ)+1)) * ((a : ℚ)+(b : ℚ)) ≤ (a : ℚ) := by
+  have hq : (b : ℚ) ≤ (m : ℚ)*(a : ℚ) := by exact_mod_cast h
+  have hp : (0 : ℚ) < (m : ℚ)+1 := by positivity
+  rw [div_mul_eq_mul_div, one_mul]
+  apply (div_le_iff₀ hp).2
+  linarith [hq]
+
+-- Only a productive child is the consumer. Equal complete child
+-- languages are stronger than the hypothesis actually required.
+theorem repairSelector {R X Q : Type*}
+    (accepts : R → X → Prop) (bit : R → X → Bool)
+    (observe : R → Q) (choose : Q → Bool)
+    (transport : ∀ r x, accepts r x →
+      bit r x ≠ choose (observe r) →
+      ∃ y, accepts r y ∧ bit r y = choose (observe r)) :
+    ∀ r, (∃ x, accepts r x) →
+      ∃ y, accepts r y ∧ bit r y = choose (observe r) := by
+  intro r h
+  obtain ⟨x,hx⟩ := h
+  by_cases he : bit r x = choose (observe r)
+  · exact ⟨x,hx,he⟩
+  · exact transport r x hx he
+
+-- Consumer-relative collision: equal observations do not suffice
+-- when the only productive directions disagree.
+theorem productiveSelectorCollision {R Q : Type*}
+    (P : R → Bool → Prop) (q : R → Q) (s t : R)
+    (same : q s = q t)
+    (hs : P s false) (hs' : ¬ P s true)
+    (ht : P t true) (ht' : ¬ P t false) :
+    ¬ ∃ g : Q → Bool, ∀ r, (∃ b, P r b) → P r (g (q r)) := by
+  rintro ⟨g,hg⟩
+  have a := hg s ⟨false,hs⟩
+  have b := hg t ⟨true,ht⟩
+  rw [← same] at b
+  cases h : g (q s) with
+  | false => exact ht' (by simpa [h] using b)
+  | true => exact hs' (by simpa [h] using a)
+
+end PNPBinarySupport

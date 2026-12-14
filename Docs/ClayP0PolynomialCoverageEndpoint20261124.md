@@ -1,3 +1,24 @@
+## Live terminal proof cut — 14 December 2026
+
+Synchronized with [Agda exact remaining lemmas](https://github.com/chboishabba/dashi_agda/blob/b693efca7399f4f209e35dc000a128ebe7ed2195/Docs/roadmaps/ClayP0SevenRouteExactRemainingLemmas20261126.md#live-whole-proof-cut--14-december-2026), [Paper 11](https://github.com/chboishabba/dashi_agda/blob/b693efca7399f4f209e35dc000a128ebe7ed2195/Docs/papers/drafts/Paper11GlobalCompatibilityResourceBounds.md), and [visual proof](https://github.com/chboishabba/dashi_agda/blob/b693efca7399f4f209e35dc000a128ebe7ed2195/Docs/proofs/figures/PNPTerminalProofCut20261214.svg). This live cut overrides older status entries, not their results.
+
+| Terminal obligation | Exact remaining payment | Status |
+|---|---|---|
+| C1 | Uniform affordable verified original witness/strict rank gain on every reachable inhabited state, all failed work included. | leafOpen |
+| C2 | Actual canonical fixed-machine whole-run refinement, original witness transport and total polynomial clock. Actual guarded SearchCode and Agda finite patch candidate exist; source/kernel acceptance distinct. | partialPaid |
+| H1 | Calibrated complete-language actual-machine failure for arbitrary allowed machine/clock/cutoff. | leafOpen |
+| H2 | Conditional positive-threshold/nonzero-size LocalProgram and complete archive recurrence/ordinary physical clock; D unchanged. Classical magnification is not a missing external theorem. | partialPaid |
+| S1 | Universal arbitrarily large original inhabited misses or calibrated H transfer; finite miss finder already supplied. | leafOpen |
+
+C1+C2 or S1 or H1+H2 with existing transfer are alternatives; no thirteen serial deliverables. The seven-route/thirteen-target detail in the linked Agda ledger supersedes earlier dispositions. Strict packing rank suffices; individual row identities need not monotonically persist. [Actual costed frontier](../Welds/PNPCostedFrontierClosureExact.lean) 2afda539 adds rankedPaidComplete to existing run (at most capacity-rank+1 steps, cost ≤ (capacity+1-rank)B), originalDualPayment and originalDualColumnBound for exact integer original incidence. Agda counterpart ccc17998 uses existing Paid receiver and decreasing debt. These are receiver proofs under an actual uniform all-in step bound; no producer of that premise, no kernel acceptance. Original X3C recovery under that premise would give C by the existing completeness/witness transport; the converse follows from ordinary search-to-decision under P=NP.
+
+Actual saved independent63/64 paths on both192-row sources; exact fixed-pair exterior bounds ≥7 and ≥5, not algorithm-independent lower bounds. Generator-only reverse audit (Agda b7afb280/2499edca) supplies all18 known64 endpoints and exact positive components, nearest among nine planted partitions47→48 and50→51. These are diagnostic endpoints, not independent acquisition; solver receives no planted identities. Do not revisit excluded scopes or require fixed-pair completion if another verified bypass works. All32 original benchmark inputs unchanged,18 reverse paths replayed,2 old bounded exclusions reproduced,500 exact oracle/cap controls; independent Python/SymPy16,332 rank-cost checks and500 sources/336,304 subsets/1,212 covers/3,694 dual bounds. No native kernels, CI, user workstation, merge, default or Clay promotion.
+
+P0 next: actual uniformly paid productive original acquisition or concrete defect and verified bypass; complete C2 machine run and all-in cost; keep independent H/S unrestricted, not a new representation programme. Use named existing owners and original-source checks. See detailed live Agda matrix for all historical targets and source attribution.
+
+
+## Historical ledger (preserved)
+
 
 ## Section103 — full-circuit local gate and bounded gain patch
 

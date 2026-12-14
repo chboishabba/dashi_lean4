@@ -17,6 +17,10 @@ Actual saved independent63/64 paths on both192-row sources; exact fixed-pair ext
 P0 next: actual uniformly paid productive original acquisition or concrete defect and verified bypass; complete C2 machine run and all-in cost; keep independent H/S unrestricted, not a new representation programme. Use named existing owners and original-source checks. See detailed live Agda matrix for all historical targets and source attribution.
 
 
+### Live multi-hit BIDI continuation — 14 December 2026
+
+[Updated Agda proof and exact scope](https://github.com/chboishabba/dashi_agda/blob/1d7b1da5c26035be6f1cf8f1cefe59b3c46f70d4/Docs/proofs/PNPScopedMatchingBudget20261212.md#paid-affine-hyperfabric-sections-and-multi-hit-backward-prices--14-december-2026). Both actual191-column sections have F3 rank190 and one original Boolean free bit; all disjoint exterior subsets through3 excluded by exact indexed affine guard meet and independent NumPy checks. Replay source-global hit requirements and price their true multiplicities. Existing [costed frontier](../Welds/PNPCostedFrontierClosureExact.lean) extended in206ab8c9 with originalMultiHitDualPayment and originalMultiHitDualColumnBound, source-written/kernel-unrun. Integer bounds65675/50593 at Q10000; new exact fixed-pair necessary exterior sizes **>=8 and >=6**, not arbitrary algorithmic lower bounds. Immutable paid section verified once per shared25M logical cap, seed369 K7/K8 REFUSED/UNKNOWN total22780641, seed370 K5/K6 REFUSED/UNKNOWN total21451264; no proof reopen. Prior source/LP acquisition cost separate. 488 affine/400 shell/350 single-hit/400 multi-hit oracle and cap comparisons,1200 immutable-session queries, independent1152 integer inequalities and10032 prefix-excess updates. Both independent63/64, no new complete witness or combined21/32 improvement. C1 leafOpen: actual uniformly affordable strict rank gain or direct verified witness, including all failed acquisition; C2 partialPaid, H1/S1 leafOpen, H2 partialPaid. No native kernel/CI/default/merge/Clay promotion.
+
 ## Historical ledger (preserved)
 
 

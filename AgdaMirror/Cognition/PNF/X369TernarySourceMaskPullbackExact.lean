@@ -578,6 +578,31 @@ theorem creditHitMissTotal (xs : List Bool) :
   | nil => rfl
   | cons x xs ih => cases x <;> simp [creditHits, creditMisses, ih, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm]
 
+-- The finite output table is supplied by its original activation owner.
+-- The shader selects three disjoint support masks, not a float GELU.
+def finiteActivationSelect (x n z p : ZMod 3) : ZMod 3 :=
+  (-x*(x-1))*n + (1-x*x)*z + (-x*(x+1))*p
+
+theorem finiteActivationSelectNegative (n z p : ZMod 3) :
+    finiteActivationSelect (-1) n z p = n := by
+  fin_cases n <;> fin_cases z <;> fin_cases p <;> decide
+
+theorem finiteActivationSelectZero (n z p : ZMod 3) :
+    finiteActivationSelect 0 n z p = z := by
+  fin_cases n <;> fin_cases z <;> fin_cases p <;> decide
+
+theorem finiteActivationSelectPositive (n z p : ZMod 3) :
+    finiteActivationSelect 1 n z p = p := by
+  fin_cases n <;> fin_cases z <;> fin_cases p <;> decide
+
+-- Count new disjoint evidence in the original hit/miss word.
+theorem creditMissesAppend (xs ys : List Bool) :
+    creditMisses (xs ++ ys) = creditMisses xs + creditMisses ys := by
+  induction xs with
+  | nil => simp [creditMisses]
+  | cons x xs ih =>
+      cases x <;> simp [creditMisses, ih, Nat.add_assoc]
+
 -- Observable chart of the actual reset, one/two-transition, all-missing
 -- V2 receiver. Nonzero route is an explicit premise, not an assumption
 -- about arbitrary PNF transport. No inverse of this quotient is claimed.

@@ -192,3 +192,94 @@ example :
     (0 : Nat) < 1 ∧ (1 : Nat) < 3 := by decide
 
 end PNPCostedFrontierClosure
+
+
+namespace PNPCostedFrontierClosure
+
+/-- The existing paid frontier run, specialized to an original bounded
+rank (e.g. the number of disjoint triples in a packing). No preservation
+of the individual paid rows is required. The step law must account for
+all discovery, failed attempts and verification inside the step.
+This is a receiver theorem, not a uniform producer of that law. -/
+theorem rankedPaidComplete {R W : Type}
+    (step : R → Option (Nat × (W ⊕ R)))
+    (good : R → Prop) (verify : W → Prop) (rank : R → Nat)
+    (capacity B : Nat)
+    (bounded : ∀ r, good r → rank r ≤ capacity)
+    (progress : ∀ r, good r →
+      (∃ c w, step r = some (c, Sum.inl w) ∧ verify w ∧ c ≤ B) ∨
+      (∃ c r', step r = some (c, Sum.inr r') ∧
+        good r' ∧ rank r < rank r' ∧ c ≤ B)) :
+    ∀ fuel r, good r → capacity - rank r < fuel →
+      ∃ c w, run step fuel r = some (c,w) ∧ verify w ∧
+        c ≤ (capacity + 1 - rank r) * B := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro r hg hf
+    omega
+  | succ fuel ih =>
+    intro r hg hf
+    have hr := bounded r hg
+    rcases progress r hg with hit | next
+    · obtain ⟨c,w,hs,hv,hc⟩ := hit
+      refine ⟨c,w,by simp [run,hs],hv,?_⟩
+      calc
+        c ≤ B := hc
+        _ = 1 * B := by simp
+        _ ≤ (capacity + 1 - rank r) * B :=
+          Nat.mul_le_mul_right B (by omega)
+    · obtain ⟨c,r',hs,hg',hinc,hc⟩ := next
+      have hr' := bounded r' hg'
+      have hf' : capacity - rank r' < fuel := by omega
+      obtain ⟨d,w,hd,hv,hcost⟩ := ih r' hg' hf'
+      refine ⟨c+d,w,by simp [run,hs,hd],hv,?_⟩
+      calc
+        c + d ≤ B + (capacity + 1 - rank r') * B :=
+          Nat.add_le_add hc hcost
+        _ = ((capacity + 1 - rank r') + 1) * B := by ring
+        _ ≤ (capacity + 1 - rank r) * B :=
+          Nat.mul_le_mul_right B (by omega)
+
+open scoped BigOperators
+
+/-- Original incidence payment, in integer scaled cost units.
+The chosen columns pay every original row exactly once. This is the
+weak-duality identity used by the retained exterior bank. -/
+theorem originalDualPayment {R J : Type} [Fintype R]
+    (A : R → J → ℤ) (w : R → ℤ) (cost : J → ℤ)
+    (Y : Finset J) (paid : ∀ r, (∑ j ∈ Y, A r j) = 1) :
+    (∑ j ∈ Y, cost j) =
+      (∑ r : R, w r) +
+        ∑ j ∈ Y, (cost j - ∑ r : R, w r * A r j) := by
+  classical
+  have htransport :
+      (∑ j ∈ Y, ∑ r : R, w r * A r j) = ∑ r : R, w r := by
+    rw [Finset.sum_comm]
+    apply Finset.sum_congr rfl
+    intro r _
+    rw [← Finset.mul_sum, paid r, mul_one]
+  rw [Finset.sum_sub_distrib, htransport]
+  ring
+
+/-- Reduced-cost deletion is safe for every original cover within the
+declared cost budget, not only for a particular forward search path.
+No conclusion about unrestricted machine time is implied. -/
+theorem originalDualColumnBound {R J : Type} [Fintype R]
+    (A : R → J → ℤ) (w : R → ℤ) (cost : J → ℤ)
+    (Y : Finset J) (paid : ∀ r, (∑ j ∈ Y, A r j) = 1)
+    (dual : ∀ j, (∑ r : R, w r * A r j) ≤ cost j)
+    (budget : ℤ) (fits : (∑ j ∈ Y, cost j) ≤ budget)
+    (j : J) (hj : j ∈ Y) :
+    cost j - (∑ r : R, w r * A r j) ≤ budget - ∑ r : R, w r := by
+  classical
+  have nonneg : ∀ i : J, 0 ≤ cost i - ∑ r : R, w r * A r i :=
+    fun i => sub_nonneg.mpr (dual i)
+  have hsingle :
+      cost j - (∑ r : R, w r * A r j) ≤
+        ∑ i ∈ Y, (cost i - ∑ r : R, w r * A r i) :=
+    Finset.single_le_sum (fun i _ => nonneg i) hj
+  have heq := originalDualPayment A w cost Y paid
+  linarith
+
+end PNPCostedFrontierClosure

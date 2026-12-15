@@ -939,4 +939,20 @@ theorem compactFutureActualWord (r a b t u A B U e f x z : ZMod 3)
         _ = _ := by rw [hr,h2,h3]; ring
     · exact h1
 
+
+-- Actual cumulative receiver compares the independently expected delta,
+-- not a replacement host table. For nonnegative old/new costs the
+-- forward update and backward difference are equivalent.
+theorem residentFutureDifference (old next delta : ℕ) (h : old ≤ next) :
+    next - old = delta ↔ next = old + delta := by omega
+
+-- Source panel fixture: axes 0 and 1 agree on the fit prefix; the
+-- third actual target shares axis 0 with the first, but differs on
+-- axis 1. The old mask must refuse, not silently keep old loss as a
+-- loss for a different objective.
+theorem observedSupportPanelReopening :
+    ((0 : ℕ), (0 : ℕ)).1 = ((0 : ℕ), (1 : ℕ)).1 ∧
+    ((0 : ℕ), (0 : ℕ)) ≠ ((0 : ℕ), (1 : ℕ)) ∧
+    ((0 : ℕ), (0 : ℕ)) ≠ ((1 : ℕ), (1 : ℕ)) := by decide
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

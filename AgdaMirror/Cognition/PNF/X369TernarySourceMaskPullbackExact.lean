@@ -773,4 +773,107 @@ theorem futureF3DerivativeObstruction :
 theorem futureJointInteraction :
     ((1 : ZMod 3)*0 = 0*0) ∧ (0*1 = 0*0) ∧ (1*1 ≠ 0*0) := by decide
 
+
+-- Actual transported reset-two joint observer, including the history
+-- consumer missing from the previous 81-class token-only quotient.
+@[ext] structure FutureJointChart where
+  e : ZMod 3
+  v : ZMod 3
+  j : ZMod 3
+  k : ZMod 3
+  h : ZMod 3
+  g : ZMod 3
+  deriving DecidableEq
+
+def futureJointChart (r a b t u A B U e f : ZMod 3) : FutureJointChart :=
+  let H := r*u*a
+  let G := u*b
+  let E := e+f*H
+  ⟨E,f*G,E+f*t*r*U*A,f*t*U*B,H,G⟩
+
+theorem futureJointHistory (r a b u x : ZMod 3) (hr : r*r=1) :
+    r*(u*(a+b*r*x)) = r*u*a+u*b*x := by
+  calc
+    _ = r*u*a+u*b*x*(r*r) := by ring
+    _ = _ := by rw [hr]; ring
+
+theorem futureJointProbeSeparation (p q : FutureJointChart)
+    (first : ∀ x, p.e+p.v*x = q.e+q.v*x)
+    (second : ∀ x z, p.j+p.k*x+p.v*z = q.j+q.k*x+q.v*z)
+    (history : ∀ x, p.h+p.g*x = q.h+q.g*x) : p=q := by
+  have he : p.e=q.e := by simpa using first 0
+  have hv : p.v=q.v := by
+    have h := first 1
+    simp only [mul_one] at h
+    rw [he] at h
+    exact add_left_cancel h
+  have hj : p.j=q.j := by simpa using second 0 0
+  have hk : p.k=q.k := by
+    have h := second 1 0
+    simp only [mul_one,mul_zero,add_zero] at h
+    rw [hj] at h
+    exact add_left_cancel h
+  have hh : p.h=q.h := by simpa using history 0
+  have hg : p.g=q.g := by
+    have h := history 1
+    simp only [mul_one] at h
+    rw [hh] at h
+    exact add_left_cancel h
+  exact FutureJointChart.ext he hv hj hk hh hg
+
+-- A zero history slope implies zero token slope; if only the token
+-- slope vanishes then f=0 and both later token coefficients collapse.
+theorem futureJointZeroHistory (r a b t u A B U e f : ZMod 3)
+    (hg : (futureJointChart r a b t u A B U e f).g=0) :
+    (futureJointChart r a b t u A B U e f).v=0 := by
+  change u*b=0 at hg
+  simp [futureJointChart,hg]
+
+theorem futureJointHiddenSlope (r a b t u A B U e f : ZMod 3)
+    (hg : (futureJointChart r a b t u A B U e f).g≠0)
+    (hv : (futureJointChart r a b t u A B U e f).v=0) :
+    (futureJointChart r a b t u A B U e f).j =
+      (futureJointChart r a b t u A B U e f).e ∧
+    (futureJointChart r a b t u A B U e f).k=0 := by
+  change u*b≠0 at hg
+  change f*(u*b)=0 at hv
+  have hf : f=0 := (mul_eq_zero.mp hv).resolve_right hg
+  simp [futureJointChart,hf]
+
+-- Explicit original preimage for f nonzero, for either route sign.
+-- This is a section on the inhabited image, not recovery of all members.
+theorem futureJointSection (r f E J K H G : ZMod 3)
+    (hr : r*r=1) (hf : f*f=1) :
+    futureJointChart r (r*H) G 1 1 (r*f*(J-E)) (f*K) 1 (E-f*H) f =
+      ⟨E,f*G,J,K,H,G⟩ := by
+  have hh : r*(r*H)=H := by
+    calc
+      _ = (r*r)*H := by ring
+      _ = _ := by rw [hr,one_mul]
+  have hj : f*r*(r*f*(J-E))=J-E := by
+    calc
+      _ = (r*r)*(f*f)*(J-E) := by ring
+      _ = _ := by rw [hr,hf]; ring
+  have hk : f*(f*K)=K := by
+    calc
+      _ = (f*f)*K := by ring
+      _ = _ := by rw [hf,one_mul]
+  simp only [futureJointChart,mul_one,one_mul,hh,hj,hk]
+  apply FutureJointChart.ext <;> simp <;> ring
+
+theorem futureJointHiddenSection (r E H G : ZMod 3) (hr : r*r=1) :
+    futureJointChart r (r*H) G 0 1 0 0 1 E 0 =
+      ⟨E,0,E,0,H,G⟩ := by
+  have hh : r*(r*H)=H := by
+    calc
+      _ = (r*r)*H := by ring
+      _ = _ := by rw [hr,one_mul]
+  simp [futureJointChart,hh]
+
+-- Concrete old-chart collision: f=0 hides nonzero history slope.
+theorem futureOldChartCollision :
+    let p := futureJointChart 1 0 0 0 1 0 0 1 0 0
+    let q := futureJointChart 1 0 1 0 1 0 0 1 0 0
+    (p.e,p.v,p.j,p.k)=(q.e,q.v,q.j,q.k) ∧ p.g≠q.g := by decide
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

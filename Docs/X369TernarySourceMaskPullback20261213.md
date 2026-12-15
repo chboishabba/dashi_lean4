@@ -19,3 +19,7 @@ Mirrors Agda fae135dc: exact ternary table selection and additive miss count for
 ### Joint token/history fibre (15 December 2026)
 
 The existing [mask pullback mirror](../AgdaMirror/Cognition/PNF/X369TernarySourceMaskPullbackExact.lean) now carries the joint chart, six-probe separation, zero-slope constraints, original preimage sections and token-only collision. The image is 423 inhabited addresses in the bounded native reset-two source, not a general JEPA theorem. Local independent finite enumeration checked all 39,366 members and 27 token triples, both orientations and additive ranges. Kernel acceptance remains unpaid; no Lean execution was performed.
+
+### H2 compact checkpoint proof attachment
+
+The [actual mirror](../AgdaMirror/Cognition/PNF/X369TernarySourceMaskPullbackExact.lean) extends the original six-coordinate chart with concrete first/second weighted costs, per-seam natural remainder/refusal and original word commuting-square equations. This matches the compact future checkpoint in CORE #8. Agda's existing joint observer additive pullback remains the corresponding abstract owner; no new generic inverse. Source-written only; no kernel run.

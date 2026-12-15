@@ -1,5 +1,10 @@
 # X369 original ternary source mask pullback
 
+## 15 December — controlling hybrid cognition synchronization
+
+The [controlling hybrid cognition roadmap](https://github.com/chboishabba/dashi_agda/blob/ee753e8128d2fc8afd0618eb0f604fc3e8fe0072/Docs/roadmaps/X369PlatonicJEPAExternalTeacherTOEWeld20261201.md) assigns H5 source-specific formal synchronization. Extend the [actual joint chart and causal proof](../AgdaMirror/Cognition/PNF/X369TernarySourceMaskPullbackExact.lean) with original member-preserving credit and causal transition attachment only where needed. No new inverse framework or learned noncollapse claim from the six probes. Kernel remains unpaid.
+
+
 Companion of the [source proof](../AgdaMirror/Cognition/PNF/X369TernarySourceMaskPullbackExact.lean), [Agda original](https://github.com/chboishabba/dashi_agda/tree/research/x369-ternary-source-attachment-20261213), [LeechTransformer #5](https://github.com/chboishabba/LeechTransformer/commit/de585cc19167b26da206658d9ae947d23896b867). Original Leech-LILA Anatolii Kornienko. Actual coherent C3 ordered channel pullback, gauge cancellation, signed/even bitplane term and finite word sum. Source-written only, no Lean kernel execution. This is not a fitted checkpoint descent proof. Existing zeta, residual and future owners remain controlling; native SLR GPU dispatch and recurrent operator are separate.
 
 ### Production finite activation and disjoint credit

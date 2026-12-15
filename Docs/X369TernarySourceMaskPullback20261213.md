@@ -10,3 +10,7 @@ Mirrors Agda fae135dc: exact ternary table selection and additive miss count for
 ### 15 December — fixed-target future credit
 
 [Lean owner](../AgdaMirror/Cognition/PNF/X369TernarySourceMaskPullbackExact.lean) adds same causal prefix/different hard-target refusal, the sharp two-label weighted Hamming floor and attaining prediction, the F3 function-versus-formal-derivative distinction and joint-interaction obstruction. The exact native task/credit owner is [dashiCORE #8](https://github.com/chboishabba/dashiCORE/pull/8); the [Agda integrated causal owner](https://github.com/chboishabba/dashi_agda/blob/research/x369-ternary-source-attachment-20261213/DASHI/Cognition/PNF/X369IntegratedCausalCreditExact.agda) supplies the fixed-prefix obstruction. This is source-written, not kernel-checked, and does not imply actual GPU execution or general JEPA transfer.
+
+### Joint token/history fibre (15 December 2026)
+
+The existing [mask pullback mirror](../AgdaMirror/Cognition/PNF/X369TernarySourceMaskPullbackExact.lean) now carries the joint chart, six-probe separation, zero-slope constraints, original preimage sections and token-only collision. The image is 423 inhabited addresses in the bounded native reset-two source, not a general JEPA theorem. Local independent finite enumeration checked all 39,366 members and 27 token triples, both orientations and additive ranges. Kernel acceptance remains unpaid; no Lean execution was performed.

@@ -746,7 +746,7 @@ theorem futureConflictFloor {Y : Type*} [DecidableEq Y]
   · subst y
     simpa [futureWeightedMiss, hab] using Nat.min_le_right wa wb
   · by_cases hb : y = b
-    · simp [futureWeightedMiss, ha, hb]
+    · simpa [futureWeightedMiss, ha, hb] using Nat.min_le_left wa wb
     · simp only [futureWeightedMiss, if_neg ha, if_neg hb]
       exact le_trans (Nat.min_le_left wa wb) (Nat.le_add_right wa wb)
 

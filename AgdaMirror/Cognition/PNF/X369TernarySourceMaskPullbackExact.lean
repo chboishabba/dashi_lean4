@@ -718,4 +718,59 @@ theorem blockRepairMergeExterior (a b tail : ℕ) :
 theorem blockRepairStrictDominance (a b tail : ℕ) (h : a < b) :
     a+tail < b+tail := Nat.add_lt_add_right h tail
 
+-- Fixed-target future supervision reads the already-computed state.
+-- A causal prefix must not depend on the later observation used as its label.
+def futurePrefix {I S : Type*} (step : I → S → S) : List I → S → S
+  | [], s => s
+  | u :: us, s => futurePrefix step us (step u s)
+
+theorem futurePrefixHardRefusal {I S Y : Type*}
+    (step : I → S → S) (read : S → Y)
+    (us vs : List I) (s t : S) (a b : Y)
+    (hp : us = vs) (hs : s = t) (hab : a ≠ b)
+    (ha : read (futurePrefix step us s) = a)
+    (hb : read (futurePrefix step vs t) = b) : False := by
+  subst vs
+  subst t
+  exact hab (ha.symm.trans hb)
+
+def futureWeightedMiss {Y : Type*} [DecidableEq Y] (w : ℕ) (y a : Y) : ℕ :=
+  if y = a then 0 else w
+
+-- Exact irreducible loss for two different labels on one causal prefix:
+-- the smaller weight must be paid, and predicting a heavier label attains it.
+theorem futureConflictFloor {Y : Type*} [DecidableEq Y]
+    (a b y : Y) (wa wb : ℕ) (hab : a ≠ b) :
+    min wa wb ≤ futureWeightedMiss wa y a + futureWeightedMiss wb y b := by
+  by_cases ha : y = a
+  · subst y
+    simpa [futureWeightedMiss, hab] using Nat.min_le_right wa wb
+  · by_cases hb : y = b
+    · simp [futureWeightedMiss, ha, hb]
+    · simp only [futureWeightedMiss, if_neg ha, if_neg hb]
+      exact le_trans (Nat.min_le_left wa wb) (Nat.le_add_right wa wb)
+
+theorem futureConflictAttains {Y : Type*} [DecidableEq Y]
+    (a b : Y) (wa wb : ℕ) (hab : a ≠ b) :
+    ∃ y, futureWeightedMiss wa y a + futureWeightedMiss wb y b = min wa wb := by
+  by_cases h : wa ≤ wb
+  · refine ⟨b, ?_⟩
+    simp [futureWeightedMiss, Ne.symm hab, min_eq_left h]
+  · refine ⟨a, ?_⟩
+    simp [futureWeightedMiss, hab, min_eq_right (Nat.le_of_lt (Nat.lt_of_not_ge h))]
+
+-- Finite-field function equality is not formal polynomial derivative
+-- equality: X^3 = X on F3, yet their formal derivative evaluations differ.
+theorem futureF3DerivativeObstruction :
+    (∀ x : ZMod 3, x^3 = x) ∧
+    (∀ x : ZMod 3, 3*x^2 ≠ 1) := by
+  constructor
+  · intro x; exact coefficientCube x
+  · intro x; fin_cases x <;> decide
+
+-- Both isolated axis differences vanish at the origin, but the joint
+-- intervention is visible. A one-coordinate local test is insufficient.
+theorem futureJointInteraction :
+    ((1 : ZMod 3)*0 = 0*0) ∧ (0*1 = 0*0) ∧ (1*1 ≠ 0*0) := by decide
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

@@ -876,4 +876,67 @@ theorem futureOldChartCollision :
     let q := futureJointChart 1 0 1 0 1 0 0 1 0 0
     (p.e,p.v,p.j,p.k)=(q.e,q.v,q.j,q.k) ∧ p.g≠q.g := by decide
 
+
+-- Compact reset-two credit stores the original first histogram and the
+-- second histogram, not only total mass. At each (x,z) seam every
+-- second word consumes one first word with that exact seam.
+theorem compactFutureSeamRemainder (first second : ℕ)
+    (h : second ≤ first) : (first - second) + second = first :=
+  Nat.sub_add_cancel h
+
+theorem compactFutureSeamRefusal (first second : ℕ)
+    (h : first < second) : ¬ ∃ single : ℕ, single + second = first := by
+  rintro ⟨single, hs⟩
+  omega
+
+-- Explicit actual joint-chart per-word cost. No minimizer-only
+-- compression: it preserves every original member's loss.
+def compactFutureFirstCost (q : FutureJointChart) (x z : ZMod 3) (n : ℕ) : ℕ :=
+  futureWeightedMiss n (q.e+q.v*x) z
+
+def compactFutureSecondCost (q : FutureJointChart) (x z y : ZMod 3) (n : ℕ) : ℕ :=
+  futureWeightedMiss n (q.j+q.k*x+q.v*z) y +
+  futureWeightedMiss n (q.h+q.g*x) z
+
+theorem compactFutureWeightedAdd {Y : Type*} [DecidableEq Y]
+    (x y : Y) (a b : ℕ) :
+    futureWeightedMiss (a+b) x y =
+      futureWeightedMiss a x y + futureWeightedMiss b x y := by
+  by_cases h : x=y <;> simp [futureWeightedMiss,h]
+
+theorem compactFutureFirstAdd (q : FutureJointChart) (x z : ZMod 3) (a b : ℕ) :
+    compactFutureFirstCost q x z (a+b) =
+      compactFutureFirstCost q x z a + compactFutureFirstCost q x z b := by
+  exact compactFutureWeightedAdd _ _ _ _
+
+theorem compactFutureSecondAdd (q : FutureJointChart) (x z y : ZMod 3) (a b : ℕ) :
+    compactFutureSecondCost q x z y (a+b) =
+      compactFutureSecondCost q x z y a + compactFutureSecondCost q x z y b := by
+  unfold compactFutureSecondCost
+  rw [compactFutureWeightedAdd, compactFutureWeightedAdd]
+  omega
+
+-- The concrete original chart commutes with the selected native
+-- post-observation history, first readout and reset-two second readout.
+theorem compactFutureActualWord (r a b t u A B U e f x z : ZMod 3)
+    (hr : r*r=1) :
+    let q := futureJointChart r a b t u A B U e f
+    let history := r*(u*(a+b*r*x))
+    let prev := r*(U*(A+B*r*x))
+    let next := r*(t*r*prev + u*(a+b*r*z))
+    (e+f*history = q.e+q.v*x) ∧
+    (e+f*next = q.j+q.k*x+q.v*z) ∧
+    (history = q.h+q.g*x) := by
+  dsimp [futureJointChart]
+  have h1 := futureJointHistory r a b u x hr
+  have h2 := futureJointHistory r A B U x hr
+  have h3 := futureJointHistory r a b u z hr
+  constructor
+  · rw [h1]; ring
+  · constructor
+    · calc
+        _ = e+f*((r*r)*t*(r*(U*(A+B*r*x)))+r*(u*(a+b*r*z))) := by ring
+        _ = _ := by rw [hr,h2,h3]; ring
+    · exact h1
+
 end AgdaMirror.X369TernarySourceMaskPullbackExact

@@ -375,6 +375,7 @@ theorem reciprocalBushOfficeSound
   · exact bushOfficeIntervalsDisjoint
 
 
+
 /-- Actual indexed P9 office-interval weld: the independently imported
     qualified statement and the licensed article answer carry the SAME
     subject/property/object/year coordinates. Neither title equality nor

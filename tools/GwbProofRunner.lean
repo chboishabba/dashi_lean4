@@ -639,9 +639,13 @@ def runReciprocalOfficeCheck
        (manifestB.getObjValAs? String "source_text_sha256").toOption != some digests[4]! ||
        (pb.getObjValAs? String "source_text_sha256").toOption != some digests[4]! ||
        digests[0]! == digests[4]! then return 1
-    if !Slr.GwbArticleSystem.indexedOfficeRootCheck .son a sa pa ea ||
-       !Slr.GwbArticleSystem.indexedOfficeRootCheck .father b sb pb eb ||
-       !Slr.GwbArticleSystem.officeLabelChecked office then return 1
+    if !Slr.GwbArticleSystem.officeLabelChecked office then return 1
+    if hRootA : Slr.GwbArticleSystem.indexedOfficeRootCheck .son a sa pa ea = true then
+      pure ()
+    else return 1
+    if hRootB : Slr.GwbArticleSystem.indexedOfficeRootCheck .father b sb pb eb = true then
+      pure ()
+    else return 1
     let some ra := Slr.GwbArticleSystem.entityRevision ea "Q207" | return 1
     let some rb := Slr.GwbArticleSystem.entityRevision eb "Q23505" | return 1
     let some ro := Slr.GwbArticleSystem.entityRevision office "Q11696" | return 1

@@ -204,9 +204,27 @@ structure CSK10ForwardFloor where
   sameNormalization : D = normalization
   floor : delta * D ≤ E
 
+/-!
+P33 is a direct forward producer.  Its Wilson Hessian lower bound already has
+the shape required by the bidi consumer, so it must not be forced through the
+TG141 feature cost or its separate GB3 response inequality.  Those are a
+different route and would silently add an unproved identification.
+-/
+structure CSK10P33ForwardData where
+  D : ℝ
+  E : ℝ
+  delta : ℝ
+  normalization : ℝ
+  positiveD : 0 < D
+  positiveDelta : 0 < delta
+  literalMarkedNormalization : 0 < normalization
+  sameNormalization : D = normalization
+  floor : delta * D ≤ E
+
 inductive CSK10ForwardRoute where
   | feature (w : CSK10FeatureVisibilityData)
   | farBand (w : CSK10FarBandData) (positiveFloor : 0 < w.gain * w.kappa)
+  | p33 (w : CSK10P33ForwardData)
 
 def CSK10ForwardRoute.floorData : CSK10ForwardRoute → CSK10ForwardFloor
   | .feature w =>
@@ -229,6 +247,16 @@ def CSK10ForwardRoute.floorData : CSK10ForwardRoute → CSK10ForwardFloor
       , literalMarkedNormalization := by exact w.positiveD
       , sameNormalization := rfl
       , floor := farBandSuppliesForwardFloor w }
+  | .p33 w =>
+      { D := w.D
+      , E := w.E
+      , delta := w.delta
+      , normalization := w.normalization
+      , positiveD := w.positiveD
+      , positiveDelta := w.positiveDelta
+      , literalMarkedNormalization := w.literalMarkedNormalization
+      , sameNormalization := w.sameNormalization
+      , floor := w.floor }
 
 theorem forwardRouteHasFloor
     (route : CSK10ForwardRoute) :

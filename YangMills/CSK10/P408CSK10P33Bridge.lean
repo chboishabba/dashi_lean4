@@ -10,9 +10,10 @@ genuine Wilson Hessian lower bound on a selected tangent carrier.  This file
 states exactly what must identify that carrier with the CSK10 object.  It does
 not assert those identifications.
 
-Once supplied, the bridge produces the existing CSK10 feature route, retains
-the literal normalization and both residuals, and uses the existing bidi
-consumer without changing witness or direction.
+Once supplied, the bridge produces a direct P33 forward route, retains the
+literal normalization and both residuals, and uses the existing bidi consumer
+without changing witness or direction.  It deliberately does not claim that
+the P33 Hessian is the TG141 effective cost.
 -/
 namespace DASHI.YM.P408
 
@@ -22,7 +23,6 @@ structure CSK10P33SameObjectBridge where
   delta : ℝ
   normalization : ℝ
   p33Hessian : ℝ
-  effectiveCost : ℝ
   movingMarkResidual : ℝ
   normalizationResidual : ℝ
   positiveD : 0 < D
@@ -34,29 +34,24 @@ structure CSK10P33SameObjectBridge where
     movingMarkResidual + normalizationResidual ≤ delta / 8
   p33HessianFloor : delta * D ≤ p33Hessian
   sameNormalization : D = normalization
-  p33HessianToEffectiveCost : p33Hessian ≤ effectiveCost
-  gb3Receiver : 4 * effectiveCost ≤ E
 
-def CSK10P33SameObjectBridge.featureData
+def CSK10P33SameObjectBridge.p33Data
     (w : CSK10P33SameObjectBridge) :
-    CSK10FeatureVisibilityData :=
+    CSK10P33ForwardData :=
   { D := w.D
   , E := w.E
   , delta := w.delta
-  , effectiveCost := w.effectiveCost
   , normalization := w.normalization
   , positiveD := w.positiveD
   , positiveDelta := w.positiveDelta
   , literalMarkedNormalization := w.literalMarkedNormalization
   , sameNormalization := w.sameNormalization
-  , featureCertificate := by
-      exact le_trans w.p33HessianFloor w.p33HessianToEffectiveCost
-  , gb3Receiver := w.gb3Receiver }
+  , floor := by exact w.p33HessianFloor }
 
 def CSK10P33SameObjectBridge.paidRoute
     (w : CSK10P33SameObjectBridge) :
     CSK10PaidForwardRoute :=
-  { route := .feature w.featureData
+  { route := .p33 w.p33Data
   , movingMarkResidual := w.movingMarkResidual
   , normalizationResidual := w.normalizationResidual
   , movingMarkResidualNonnegative := w.residualsNonnegative.1

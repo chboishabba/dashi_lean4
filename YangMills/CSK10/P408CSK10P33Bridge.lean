@@ -33,6 +33,7 @@ structure CSK10P33SameObjectBridge where
   residualBudget :
     movingMarkResidual + normalizationResidual ≤ delta / 8
   p33HessianFloor : delta * D ≤ p33Hessian
+  p33HessianToResponse : p33Hessian ≤ E
   sameNormalization : D = normalization
 
 def CSK10P33SameObjectBridge.p33Data
@@ -46,7 +47,8 @@ def CSK10P33SameObjectBridge.p33Data
   , positiveDelta := w.positiveDelta
   , literalMarkedNormalization := w.literalMarkedNormalization
   , sameNormalization := w.sameNormalization
-  , floor := by exact w.p33HessianFloor }
+  , floor := by
+      exact le_trans w.p33HessianFloor w.p33HessianToResponse }
 
 def CSK10P33SameObjectBridge.paidRoute
     (w : CSK10P33SameObjectBridge) :

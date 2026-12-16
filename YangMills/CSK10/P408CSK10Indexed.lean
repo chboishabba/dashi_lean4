@@ -163,7 +163,7 @@ structure CSK10IndexedP33Family (ι : Type) [Nonempty ι] where
     movingMarkResidual i + normalizationResidual i
       ≤ delta i / 8
   p33Floor : ∀ i, delta i * D i ≤ p33Hessian i
-  sameResponse : ∀ i, p33Hessian i ≤ E i
+  p33HessianToResponse : ∀ i, p33Hessian i ≤ E i
 
 def CSK10IndexedP33Family.p33At
     (w : CSK10IndexedP33Family ι) (i : ι) :
@@ -176,7 +176,7 @@ def CSK10IndexedP33Family.p33At
   , positiveDelta := w.positiveDelta i
   , literalMarkedNormalization := w.literalMarkedNormalization i
   , sameNormalization := w.sameNormalization i
-  , floor := le_trans (w.p33Floor i) (w.sameResponse i) }
+  , floor := le_trans (w.p33Floor i) (w.p33HessianToResponse i) }
 
 def CSK10IndexedP33Family.toPaidRouteFamily
     (w : CSK10IndexedP33Family ι) :

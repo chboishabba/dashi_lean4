@@ -1,0 +1,5 @@
+import Synthesis.MillenniumHodgeDicksonOriginalConePowerCancellationExact
+
+#print axioms DASHI.Hodge.DicksonCoupled.original_cone_h_power_cancel
+#print axioms DASHI.Hodge.DicksonCoupled.original_cone_h_power_difference_zero
+#print axioms DASHI.Hodge.DicksonCoupled.original_cone_homogeneous_bidi

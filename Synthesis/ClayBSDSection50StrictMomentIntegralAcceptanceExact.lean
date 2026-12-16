@@ -1,0 +1,5 @@
+import Synthesis.MillenniumBSDOriginalSignedMomentIntegralExact
+
+#print axioms DASHI.BSD.SignedCrossing.sourceMoment_defect_positive
+#print axioms DASHI.BSD.SignedCrossing.sourceMoment_all_higher_positive
+#print axioms DASHI.BSD.SignedCrossing.sourceMoment_second_zero_obstruction

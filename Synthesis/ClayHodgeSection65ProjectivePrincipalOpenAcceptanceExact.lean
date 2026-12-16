@@ -1,0 +1,5 @@
+import Synthesis.MillenniumHodgeDicksonOriginalProjectivePrincipalOpenExact
+
+#print axioms DASHI.Hodge.DicksonCoupled.originalConeCoordinateLocalization_unit
+#print axioms DASHI.Hodge.DicksonCoupled.originalConeChartNumerator_vanish
+#print axioms DASHI.Hodge.DicksonCoupled.originalConeHChart_denominator_unit

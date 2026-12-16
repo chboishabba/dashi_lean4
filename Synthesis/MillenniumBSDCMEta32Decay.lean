@@ -136,8 +136,11 @@ theorem cmEta32Kernel_rapid_decay (r : ℝ) :
 theorem cmEta32Kernel_continuousOn_pos :
     ContinuousOn cmEta32Kernel (Ioi 0) := by
   intro x hx
-  exact (cmEta32_differentiableAt
-    (cmEta32Kernel_arg_mem_upperHalfPlane hx)).continuousAt.continuousWithinAt
+  have harg : ContinuousAt
+      (fun y : ℝ => Complex.I * ((y / cmEta32Scale : ℝ) : ℂ)) x := by
+    fun_prop
+  exact ((cmEta32_differentiableAt
+    (cmEta32Kernel_arg_mem_upperHalfPlane hx)).continuousAt.comp harg).continuousWithinAt
 
 theorem cmEta32Kernel_locallyIntegrableOn :
     LocallyIntegrableOn cmEta32Kernel (Ioi 0) :=
@@ -165,13 +168,15 @@ noncomputable def cmEta32FEPair : WeakFEPair ℂ where
     intro r
     simpa using cmEta32Kernel_rapid_decay r
 
-theorem cmEta32FEPair_isStrong :
-    IsStrongFEPair cmEta32FEPair where
+-- Pinned Mathlib v4.28.0 (8f9d9cff...) owns StrongFEPair as a
+-- structure extending WeakFEPair, not IsStrongFEPair as a predicate.
+noncomputable def cmEta32FEPair_isStrong : StrongFEPair ℂ where
+  toWeakFEPair := cmEta32FEPair
   hf₀ := rfl
   hg₀ := rfl
 
 noncomputable def cmEta32CompletedMellin (s : ℂ) : ℂ :=
-  cmEta32FEPair.Λ s
+  cmEta32FEPair_isStrong.Λ s
 
 theorem cmEta32CompletedMellin_entire :
     Differentiable ℂ cmEta32CompletedMellin := by
@@ -183,7 +188,8 @@ theorem cmEta32CompletedMellin_eq_mellin (s : ℂ) :
 
 theorem cmEta32CompletedMellin_functional_equation (s : ℂ) :
     cmEta32CompletedMellin (2 - s) = cmEta32CompletedMellin s := by
-  simpa [cmEta32CompletedMellin, cmEta32FEPair] using
-    (cmEta32FEPair.functional_equation s)
+  simpa [cmEta32CompletedMellin, cmEta32FEPair_isStrong, cmEta32FEPair,
+    StrongFEPair.Λ, StrongFEPair.symm, WeakFEPair.symm] using
+    (cmEta32FEPair_isStrong.functional_equation s)
 
 end Synthesis.Millennium.BSD

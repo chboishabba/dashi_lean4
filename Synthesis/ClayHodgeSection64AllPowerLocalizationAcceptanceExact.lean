@@ -1,0 +1,6 @@
+import Synthesis.MillenniumHodgeDicksonAllCoordinatePowerLocalizationExact
+
+#print axioms DASHI.Hodge.DicksonCoupled.original_polynomial_X_pow_regular
+#print axioms DASHI.Hodge.DicksonCoupled.original_cone_coordinate_power_annihilator
+#print axioms DASHI.Hodge.DicksonCoupled.original_cone_coordinate_localization_kernel
+#print axioms DASHI.Hodge.DicksonCoupled.original_cone_h_localization_kernel

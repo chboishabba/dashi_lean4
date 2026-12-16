@@ -1,144 +1,148 @@
 import Synthesis.MillenniumBSDEtaCoefficientFiveFormal
-import Synthesis.MillenniumBSDEllipticCoefficientFive
-import Synthesis.MillenniumBSDCMEta32TaylorSupport
-import Mathlib.RingTheory.PowerSeries.Evaluation
-import Mathlib.RingTheory.PowerSeries.Substitution
 import Mathlib.Analysis.Analytic.OfScalars
+import Mathlib.Analysis.Analytic.Uniqueness
+import Mathlib.Analysis.Normed.Ring.InfiniteSum
 import Mathlib.Tactic
 
-/-!
-# Weld the formal eta coefficient at 5 to the canonical Taylor coefficient
-
-This is deliberately specialized to the existing eta32 object.  We do not
-build a general q-expansion library.
-
-On the open unit disk the formal series
-
-  X * P(X^4)^2 * P(X^8)^2
-
-evaluates to the literal eta product, by Euler's pentagonal theorem.  Hence
-its coefficient series is an alternate local analytic expansion of
-`cmEta32QProduct`.  Uniqueness of `HasFPowerSeriesAt` identifies it with the
-canonical iterated-derivative Taylor series.  The already-computed formal
-coefficient `5 = -2` therefore gives the actual eta coefficient.
--/
+/-! Literal analytic eta32 coefficient weld. The classical Euler coefficient
+sum is supplied by Xiang Huang / Formally Correct, pinned in the Lake lock.
+DASHI specializes the source by injection, norm-summable convolution, and
+canonical Taylor uniqueness. No evaluation of arbitrary formal series. -/
 
 namespace Synthesis.Millennium.BSD
 
-open Complex Set Filter
+open Complex Set Filter PowerSeries
+open scoped Topology
 
-private theorem hasEval_of_norm_lt_one {q : ℂ} (hq : ‖q‖ < 1) :
-    PowerSeries.HasEval q := by
-  change Tendsto (fun n : ℕ => q ^ n) atTop (𝓝 0)
-  exact tendsto_pow_atTop_nhds_zero_of_norm_lt_one hq
-
-theorem evalPentagonal_eq_eulerFunction
-    {q : ℂ} (hq : ‖q‖ < 1) :
-    PowerSeries.eval₂ (RingHom.id ℂ) q cmEtaEulerFormal = eulerFunction q := by
-  have heval := PowerSeries.hasSum_eval₂
-    (continuous_id : Continuous (RingHom.id ℂ))
-    (hasEval_of_norm_lt_one hq) cmEtaEulerFormal
-  have heuler :
-      HasSum (fun n : ℕ => PowerSeries.coeff n cmEtaEulerFormal * q ^ n)
-        (eulerFunction q) := by
-    simpa [cmEtaEulerFormal, smul_eq_mul] using
-      hasSum_eulerFunction_pentagonalSeries hq
-  exact heval.unique heuler
-
-/-- Evaluation commutes with the two monomial substitutions used by eta32. -/
-theorem evalEtaEulerFormal4_eq
-    {q : ℂ} (hq : ‖q‖ < 1) :
-    PowerSeries.eval₂ (RingHom.id ℂ) q cmEtaEulerFormal4 =
-      eulerFunction (q ^ 4) := by
-  have hq4 : ‖q ^ 4‖ < 1 := by
+/-- Reindex only the supported monomial exponents. -/
+theorem cmEtaEulerExpanded_hasSum (k : ℕ) (hk : k ≠ 0)
+    (q : ℂ) (hq : ‖q‖ < 1) :
+    HasSum (fun n : ℕ => (expand k hk cmEtaEulerFormal).coeff n * q^n)
+      (cmEtaEulerProduct (q^k)) := by
+  have hqk : ‖q^k‖ < 1 := by
     rw [norm_pow]
-    exact pow_lt_one₀ (norm_nonneg q) hq (by norm_num)
-  rw [cmEtaEulerFormal4]
-  simpa [PowerSeries.subst_def] using
-    (MvPowerSeries.eval₂_subst
-      (PowerSeries.HasSubst.X_pow (R := ℂ) (by norm_num : (4 : ℕ) ≠ 0))
-      (hasEval_of_norm_lt_one hq)
-      cmEtaEulerFormal).trans
-      (evalPentagonal_eq_eulerFunction hq4)
+    exact pow_lt_one₀ (norm_nonneg q) hq hk
+  let e : ℕ → ℕ := fun n => k*n
+  have he : Function.Injective e := by
+    intro a b hab
+    exact Nat.eq_of_mul_eq_mul_left (Nat.pos_of_ne_zero hk) hab
+  have hzero : ∀ n ∉ Set.range e,
+      (expand k hk cmEtaEulerFormal).coeff n * q^n = 0 := by
+    intro n hn
+    have hnd : ¬ k ∣ n := by
+      rintro ⟨j, hj⟩
+      exact hn ⟨j, hj.symm⟩
+    rw [coeff_expand_of_not_dvd k hk cmEtaEulerFormal hnd, zero_mul]
+  apply (he.hasSum_iff hzero).mp
+  convert cmEtaEulerProduct_hasSum (q^k) hqk using 1
+  funext n
+  change (expand k hk cmEtaEulerFormal).coeff (k*n) * q^(k*n) = _
+  rw [coeff_expand_mul, pow_mul]
 
-theorem evalEtaEulerFormal8_eq
-    {q : ℂ} (hq : ‖q‖ < 1) :
-    PowerSeries.eval₂ (RingHom.id ℂ) q cmEtaEulerFormal8 =
-      eulerFunction (q ^ 8) := by
-  have hq8 : ‖q ^ 8‖ < 1 := by
-    rw [norm_pow]
-    exact pow_lt_one₀ (norm_nonneg q) hq (by norm_num)
-  rw [cmEtaEulerFormal8]
-  simpa [PowerSeries.subst_def] using
-    (MvPowerSeries.eval₂_subst
-      (PowerSeries.HasSubst.X_pow (R := ℂ) (by norm_num : (8 : ℕ) ≠ 0))
-      (hasEval_of_norm_lt_one hq)
-      cmEtaEulerFormal).trans
-      (evalPentagonal_eq_eulerFunction hq8)
+/-- Absolute Cauchy product, retaining the original formal coefficients. -/
+theorem cmHasSum_formal_mul (A B : PowerSeries ℂ) (q a b : ℂ)
+    (hA : HasSum (fun n : ℕ => A.coeff n * q^n) a)
+    (hB : HasSum (fun n : ℕ => B.coeff n * q^n) b) :
+    HasSum (fun n : ℕ => (A*B).coeff n * q^n) (a*b) := by
+  have hconv : ∀ n : ℕ,
+      (A*B).coeff n * q^n =
+        ∑ ij ∈ Finset.antidiagonal n,
+          (A.coeff ij.1 * q^ij.1) * (B.coeff ij.2 * q^ij.2) := by
+    intro n
+    rw [PowerSeries.coeff_mul, Finset.sum_mul]
+    apply Finset.sum_congr rfl
+    intro ij hij
+    have hh := Finset.mem_antidiagonal.mp hij
+    calc
+      _ = (A.coeff ij.1 * B.coeff ij.2) * (q^ij.1*q^ij.2) := by
+        rw [← pow_add, hh]
+      _ = _ := by ring
+  simp_rw [hconv]
+  have hs := (summable_norm_sum_mul_antidiagonal_of_summable_norm
+    hA.summable.norm hB.summable.norm).of_norm
+  rw [← hA.tsum_eq, ← hB.tsum_eq,
+    tsum_mul_tsum_eq_tsum_sum_antidiagonal_of_summable_norm
+      hA.summable.norm hB.summable.norm]
+  exact hs.hasSum
 
-theorem evalEta32Formal_eq_qProduct
-    {q : ℂ} (hq : ‖q‖ < 1) :
-    PowerSeries.eval₂ (RingHom.id ℂ) q cmEta32FormalSeries =
-      cmEta32QProduct q := by
-  rw [cmEta32FormalSeries]
-  simp only [map_mul, map_pow, PowerSeries.eval₂_X]
-  rw [evalEtaEulerFormal4_eq hq, evalEtaEulerFormal8_eq hq]
-  rw [cmEta32QProduct_eventually_eq_pentagonal] <;>
-    simp only [Filter.EventuallyEq] at *
-  exact (cmEta32QProduct_eventually_eq_pentagonal.self_of_nhds
-    (Metric.isOpen_ball.mem_nhds (by simpa using hq))).symm
+/-- Multiplication by X is a genuine shift, including the zero coefficient. -/
+theorem cmHasSum_formal_X_mul (A : PowerSeries ℂ) (q a : ℂ)
+    (hA : HasSum (fun n : ℕ => A.coeff n * q^n) a) :
+    HasSum (fun n : ℕ => (X*A).coeff n * q^n) (q*a) := by
+  have he : Function.Injective Nat.succ := Nat.succ_injective
+  have hz : ∀ n ∉ Set.range Nat.succ, (X*A).coeff n * q^n = 0 := by
+    intro n hn
+    cases n with
+    | zero => simp
+    | succ n => exact (hn ⟨n,rfl⟩).elim
+  apply (he.hasSum_iff hz).mp
+  convert hA.mul_left q using 1
+  funext n
+  change (X*A).coeff (n+1) * q^(n+1) = _
+  rw [show (X : PowerSeries ℂ) = X^1 by simp, coeff_X_pow_mul, pow_succ]
+  ring
 
 theorem hasSum_cmEta32FormalSeries
     {q : ℂ} (hq : ‖q‖ < 1) :
-    HasSum
-      (fun n : ℕ => PowerSeries.coeff n cmEta32FormalSeries * q ^ n)
+    HasSum (fun n : ℕ => cmEta32FormalSeries.coeff n * q^n)
       (cmEta32QProduct q) := by
-  have h := PowerSeries.hasSum_eval₂
-    (continuous_id : Continuous (RingHom.id ℂ))
-    (hasEval_of_norm_lt_one hq) cmEta32FormalSeries
-  simpa [evalEta32Formal_eq_qProduct hq] using h
+  have h4 := cmEtaEulerExpanded_hasSum 4 (by decide) q hq
+  have h8 := cmEtaEulerExpanded_hasSum 8 (by decide) q hq
+  have h44 := cmHasSum_formal_mul _ _ _ _ _ h4 h4
+  have h88 := cmHasSum_formal_mul _ _ _ _ _ h8 h8
+  have h := cmHasSum_formal_X_mul _ _ _
+    (cmHasSum_formal_mul _ _ _ _ _ h44 h88)
+  rw [cmEta32QProduct_eq_eulerProduct_composition q]
+  simpa only [cmEta32FormalSeries, PowerSeries.expand_apply, pow_two, mul_assoc] using h
 
-/-- A local coefficient sum on the unit disk determines an analytic F-power series. -/
+/-- Norm-summable scalar series determine a Taylor expansion on the unit disk. -/
 theorem hasFPowerSeriesAt_of_hasSum_unitDisk
     {f : ℂ → ℂ} {c : ℕ → ℂ}
     (hsum : ∀ q : ℂ, ‖q‖ < 1 →
-      HasSum (fun n : ℕ => c n * q ^ n) (f q)) :
+      HasSum (fun n : ℕ => c n * q^n) (f q)) :
     HasFPowerSeriesAt f (FormalMultilinearSeries.ofScalars ℂ c) 0 := by
-  have hball :
-      HasFPowerSeriesOnBall f (FormalMultilinearSeries.ofScalars ℂ c) 0 1 := by
-    constructor
-    · refine le_of_forall_lt_imp_le_of_dense fun r hr => ?_
-      rcases eq_or_ne r 0 with rfl | hr0
-      · simp
-      · lift r to NNReal using hr.ne_top
-        letI : FiniteDimensional ℝ ℂ := basisOneI.finiteDimensional_of_finite
-        apply FormalMultilinearSeries.le_radius_of_summable
-        simpa [FormalMultilinearSeries.ofScalars_apply_eq, norm_mul, mul_comm] using
-          (hsum (r : ℂ) (by simpa using hr)).summable.norm
-    · simp
-    · intro q hq
-      rw [← ENNReal.coe_one, Metric.eball_coe, NNReal.coe_one,
-        Metric.mem_ball, dist_zero_right] at hq
-      simpa [FormalMultilinearSeries.ofScalars_apply_eq, smul_eq_mul] using hsum q hq
-  exact hball.hasFPowerSeriesAt
+  refine ⟨1, ?_⟩
+  refine ⟨?_, by positivity, ?_⟩
+  · rw [show (1 : ENNReal) = ((1 : NNReal) : ENNReal) by simp]
+    apply ENNReal.le_of_forall_nnreal_lt
+    intro s hs
+    rw [ENNReal.coe_lt_coe] at hs
+    have hq : ‖((s : ℝ) : ℂ)‖ < 1 := by
+      rw [Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg s.coe_nonneg]
+      exact_mod_cast hs
+    apply FormalMultilinearSeries.le_radius_of_summable_norm
+    have hn := (hsum ((s : ℝ) : ℂ) hq).summable.norm
+    simpa only [FormalMultilinearSeries.ofScalars_norm, norm_mul, norm_pow,
+      Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg s.coe_nonneg] using hn
+  · intro y hy
+    rw [zero_add]
+    have hball : y ∈ Metric.ball (0 : ℂ) 1 := by
+      rwa [show (1 : ENNReal) = ENNReal.ofReal 1 by simp, Metric.emetric_ball] at hy
+    have hq : ‖y‖ < 1 := by
+      simpa [dist_zero_right] using Metric.mem_ball.mp hball
+    convert hsum y hq using 1
+    funext n
+    rw [FormalMultilinearSeries.ofScalars_apply_eq, smul_eq_mul]
+
+theorem cmEtaEulerFunction_hasFPowerSeriesAt_zero :
+    HasFPowerSeriesAt cmEtaEulerProduct
+      (FormalMultilinearSeries.ofScalars ℂ (fun n => cmEtaEulerFormal.coeff n)) 0 :=
+  hasFPowerSeriesAt_of_hasSum_unitDisk cmEtaEulerProduct_hasSum
 
 theorem cmEta32_hasFormalPentagonalSeriesAt_zero :
     HasFPowerSeriesAt cmEta32QProduct
       (FormalMultilinearSeries.ofScalars ℂ
-        (fun n => PowerSeries.coeff n cmEta32FormalSeries)) 0 := by
-  apply hasFPowerSeriesAt_of_hasSum_unitDisk
-  intro q hq
-  exact hasSum_cmEta32FormalSeries hq
+        (fun n => cmEta32FormalSeries.coeff n)) 0 :=
+  hasFPowerSeriesAt_of_hasSum_unitDisk (fun q hq => hasSum_cmEta32FormalSeries hq)
 
 theorem cmEta32_formal_coeff_eq_TaylorCoeff (n : ℕ) :
-    PowerSeries.coeff n cmEta32FormalSeries = cmEta32TaylorCoeff n := by
+    cmEta32FormalSeries.coeff n = cmEta32TaylorCoeff n := by
   have hEq := cmEta32_hasFormalPentagonalSeriesAt_zero.eq_formalMultilinearSeries
     cmEta32_hasCanonicalTaylorSeriesAt_zero
   have hc := congrArg (fun p : FormalMultilinearSeries ℂ ℂ ℂ => p.coeff n) hEq
   simpa [FormalMultilinearSeries.coeff_ofScalars] using hc
 
-theorem cmEta32TaylorCoeff_five :
-    cmEta32TaylorCoeff 5 = -2 := by
+theorem cmEta32TaylorCoeff_five : cmEta32TaylorCoeff 5 = -2 := by
   rw [← cmEta32_formal_coeff_eq_TaylorCoeff 5]
   exact cmEta32FormalSeries_coeff_five
 
@@ -146,4 +150,5 @@ theorem etaElliptic_agree_at_five :
     cmEta32TaylorCoeff 5 = cmEllipticCoefficientComplex 5 := by
   rw [cmEta32TaylorCoeff_five, cmEllipticCoefficientComplex_five]
 
+#print axioms cmEta32_formal_coeff_eq_TaylorCoeff
 end Synthesis.Millennium.BSD

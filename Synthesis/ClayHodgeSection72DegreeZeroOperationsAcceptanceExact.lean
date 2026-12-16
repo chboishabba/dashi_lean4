@@ -1,0 +1,7 @@
+import Synthesis.MillenniumHodgeDicksonOriginalDegreeZeroOperationsExact
+
+#print axioms DASHI.Hodge.DicksonCoupled.originalChartDegreeZeroValue_add
+#print axioms DASHI.Hodge.DicksonCoupled.originalChartDegreeZeroValue_neg
+#print axioms DASHI.Hodge.DicksonCoupled.originalChartDegreeZeroValue_sub
+#print axioms DASHI.Hodge.DicksonCoupled.originalChartDegreeZeroValue_degree_zero
+#print axioms DASHI.Hodge.DicksonCoupled.originalChartDegreeZeroValue_add_congr

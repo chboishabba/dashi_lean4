@@ -68,6 +68,272 @@ theorem gb3VisibilitySuppliesForwardFloor
   exact le_trans w.physicalVisibility w.gb3Receiver
 
 /-!
+The P0 weld is stronger than having two separately positive quantities.  The
+Moore--Penrose feature cost and the GB3 conditional dual norm must be values
+of the same late witness, with the literal marked normalization retained.
+This record exposes that identification instead of allowing a caller to
+populate `effectiveCost` and `gNormSq` from different measures or marks.
+The fields `gramQuadratic` and `sameGramQuadratic` are the formal location
+for the literal `mᵀ C† m` construction; they remain an input until the
+physical feature-to-dual identification is supplied.
+-/
+structure CSK10SameObjectFeatureVisibilityData where
+  D : ℝ
+  E : ℝ
+  delta : ℝ
+  remainder : ℝ
+  normalization : ℝ
+  effectiveCost : ℝ
+  gramQuadratic : ℝ
+  gNormSq : ℝ
+  positiveD : 0 < D
+  positiveDelta : 0 < delta
+  literalMarkedNormalization : 0 < normalization
+  remainderNonnegative : 0 ≤ remainder
+  movingMarkResidual : ℝ
+  normalizationResidual : ℝ
+  movingMarkResidualNonnegative : 0 ≤ movingMarkResidual
+  normalizationResidualNonnegative : 0 ≤ normalizationResidual
+  sameNormalization : D = normalization
+  remainderIdentity : remainder = movingMarkResidual + normalizationResidual
+  netDeltaPositive : 0 < delta - remainder
+  paidResidualBudget :
+    movingMarkResidual + normalizationResidual ≤ (delta - remainder) / 8
+  sameGramQuadratic : effectiveCost = gramQuadratic
+  featureReserve : delta * D - remainder * D ≤ effectiveCost
+  featureToDual : gramQuadratic ≤ gNormSq
+  gb3Receiver : gNormSq ≤ E
+
+theorem sameObjectFeatureVisibilitySuppliesForwardFloor
+    (w : CSK10SameObjectFeatureVisibilityData) :
+    w.delta * w.D - w.remainder * w.D ≤ w.E := by
+  calc
+    w.delta * w.D - w.remainder * w.D ≤ w.effectiveCost := w.featureReserve
+    _ = w.gramQuadratic := w.sameGramQuadratic
+    _ ≤ w.gNormSq := w.featureToDual
+    _ ≤ w.E := w.gb3Receiver
+
+theorem sameObjectGramVisibilitySuppliesEffectiveCostFloor
+    (w : CSK10SameObjectFeatureVisibilityData) :
+    w.effectiveCost ≤ w.gNormSq := by
+  calc
+    w.effectiveCost = w.gramQuadratic := w.sameGramQuadratic
+    _ ≤ w.gNormSq := w.featureToDual
+
+/-!
+The original opposite-edge Ward construction supplies a diagonal response
+against elementary plaquette marks, with a bounded probe Gram.  It becomes a
+CSK10 reserve only after the seam score is proved to lie in that same mark
+span and the coefficient mass is compared with the literal `D`.  The record
+below keeps those two identifications visible.  `variationalCertificate` is
+the finite-dimensional Cauchy--Schwarz step; it is not inferred from the
+Ward diagonal alone.
+-/
+structure CSK10WardFrameVisibilityData where
+  D : ℝ
+  E : ℝ
+  delta : ℝ
+  remainder : ℝ
+  normalization : ℝ
+  movingMarkResidual : ℝ
+  normalizationResidual : ℝ
+  response : ℝ
+  probeVariance : ℝ
+  effectiveCost : ℝ
+  positiveD : 0 < D
+  positiveDelta : 0 < delta
+  literalMarkedNormalization : 0 < normalization
+  sameNormalization : D = normalization
+  remainderNonnegative : 0 ≤ remainder
+  sameObjectResponse : delta * D - remainder * D ≤ response
+  netDeltaPositive : 0 < delta - remainder
+  responsePositive : 0 < response
+  probeVarianceNonnegative : 0 ≤ probeVariance
+  effectiveCostNonnegative : 0 ≤ effectiveCost
+  movingMarkResidualNonnegative : 0 ≤ movingMarkResidual
+  normalizationResidualNonnegative : 0 ≤ normalizationResidual
+  variationalCertificate : response * response ≤ effectiveCost * probeVariance
+  probeVarianceUpper : probeVariance ≤ response
+  paidResidualBudget :
+    movingMarkResidual + normalizationResidual ≤ (delta - remainder) / 8
+  gb3Receiver : effectiveCost ≤ E
+
+/-!
+This is the exact route-level consequence of the Ward-frame certificate.  The
+extra `probeVarianceUpper` is deliberately an explicit same-object budget;
+without it the response lower bound alone cannot be converted to a relative
+effective-cost floor.  The strict physical seam is therefore concentrated in
+the two fields `sameObjectResponse` and `probeVarianceUpper`.
+-/
+theorem wardFrameVisibilitySuppliesForwardFloor
+    (w : CSK10WardFrameVisibilityData)
+    : w.delta * w.D - w.remainder * w.D ≤ w.E := by
+  have hcost : w.response ≤ w.effectiveCost := by
+    have hmul := mul_le_mul_of_nonneg_left
+      w.probeVarianceUpper w.effectiveCostNonnegative
+    nlinarith [w.variationalCertificate, hmul]
+  exact le_trans w.sameObjectResponse (le_trans hcost w.gb3Receiver)
+
+theorem wardFrameVisibilitySameObjectCertificate
+    (w : CSK10WardFrameVisibilityData) :
+    w.delta * w.D - w.remainder * w.D ≤ w.response :=
+  w.sameObjectResponse
+
+theorem wardFrameVisibilitySuppliesEffectiveCostFloor
+    (w : CSK10WardFrameVisibilityData) :
+    w.delta * w.D - w.remainder * w.D ≤ w.effectiveCost := by
+  have hcost : w.response ≤ w.effectiveCost := by
+    have hmul := mul_le_mul_of_nonneg_left
+      w.probeVarianceUpper w.effectiveCostNonnegative
+    nlinarith [w.variationalCertificate, hmul]
+  exact le_trans w.sameObjectResponse hcost
+
+/-!
+General Ward-frame scaling.  The earlier visibility record used the special
+normalization `probeVariance ≤ response`.  The actual opposite-edge frame has
+two independent constants: a diagonal response coefficient `alpha` and a
+probe-Gram coefficient `beta`.  This record and theorem retain that scaling
+instead of hiding it in a rescaled response.
+-/
+structure CSK10WardFrameRelativeData where
+  D : ℝ
+  E : ℝ
+  alpha : ℝ
+  beta : ℝ
+  response : ℝ
+  probeVariance : ℝ
+  effectiveCost : ℝ
+  positiveD : 0 < D
+  positiveAlpha : 0 < alpha
+  positiveBeta : 0 < beta
+  responseLower : alpha * D ≤ response
+  probeVarianceNonnegative : 0 ≤ probeVariance
+  probeVarianceUpper : probeVariance ≤ beta * D
+  effectiveCostNonnegative : 0 ≤ effectiveCost
+  variationalCertificate : response * response ≤ effectiveCost * probeVariance
+  gb3Receiver : effectiveCost ≤ E
+
+theorem wardFrameRelativeEffectiveCostFloor
+    (w : CSK10WardFrameRelativeData) :
+    w.alpha ^ 2 / w.beta * w.D ≤ w.effectiveCost := by
+  have hD : 0 ≤ w.D := le_of_lt w.positiveD
+  have hAlpha : 0 ≤ w.alpha := le_of_lt w.positiveAlpha
+  have hBeta : 0 ≤ w.beta := le_of_lt w.positiveBeta
+  have hResponse : 0 ≤ w.response :=
+    le_trans (mul_nonneg hAlpha hD) w.responseLower
+  have hSquared : (w.alpha * w.D) ^ 2 ≤ w.response ^ 2 := by
+    nlinarith [w.responseLower]
+  have hVarianceCost :
+      w.effectiveCost * w.probeVariance
+        ≤ w.effectiveCost * (w.beta * w.D) :=
+    mul_le_mul_of_nonneg_left w.probeVarianceUpper
+      w.effectiveCostNonnegative
+  have hChain :
+      (w.alpha * w.D) ^ 2
+        ≤ w.effectiveCost * (w.beta * w.D) :=
+    le_trans hSquared
+      (le_trans w.variationalCertificate hVarianceCost)
+  have hProduct :
+      (w.alpha ^ 2 * w.D) * w.D
+        ≤ (w.effectiveCost * w.beta) * w.D := by
+    nlinarith [hChain]
+  have hBase : w.alpha ^ 2 * w.D ≤ w.effectiveCost * w.beta :=
+    le_of_mul_le_mul_right hProduct w.positiveD
+  calc
+    w.alpha ^ 2 / w.beta * w.D
+        = (w.alpha ^ 2 * w.D) / w.beta := by ring
+    _ ≤ w.effectiveCost := by
+      exact (div_le_iff₀ w.positiveBeta).2 (by nlinarith [hBase])
+
+theorem wardFrameRelativeForwardFloor
+    (w : CSK10WardFrameRelativeData) :
+    w.alpha ^ 2 / w.beta * w.D ≤ w.E :=
+  le_trans (wardFrameRelativeEffectiveCostFloor w) w.gb3Receiver
+
+/-!
+The CSK10 insertion formula exposes the exact missing identification.  The
+unconditioned multiplier may be written `O = Σ c_p O_p`, but the seam score is
+the entrywise quotient of the full inserted bridge kernel by `K^L`.  Therefore
+membership of `O` in the elementary plaquette span does not by itself imply
+membership of the conditional seam score in the Ward probe span.
+
+This record is the intermediate object accepted by both edges of the bidi
+argument.  Its two proposition fields are deliberately not definitions of
+the desired result: they are the same-object statements that a physical
+construction must prove.  Once they are inhabited, the quantitative fields
+feed the source-faithful alpha/beta Ward theorem above and the existing GB3
+receiver, while the residual budget remains relative to the literal
+`D = M + epsilon`.
+
+Source attribution: the insertion formula and the distinction between the
+physical multiplier and the conditional seam score are reconstructed from
+the DASHI source note
+`https://github.com/chboishabba/dashi_agda/blob/1ded9af15e74b85ea3f10f61cb47b8a6925483a9/Docs/physics/YMClayP408CollectiveSkew20261216.md`
+(CSK9--CSK10, 2026-12-16).  The typed bridge below is a new DASHI formal
+boundary, not a theorem attributed to that source.
+-/
+structure CSK10PhysicalInsertionSpanBridge where
+  D : ℝ
+  E : ℝ
+  alpha : ℝ
+  beta : ℝ
+  response : ℝ
+  probeVariance : ℝ
+  effectiveCost : ℝ
+  gNormSq : ℝ
+  normalization : ℝ
+  movingMarkResidual : ℝ
+  normalizationResidual : ℝ
+  positiveD : 0 < D
+  positiveAlpha : 0 < alpha
+  positiveBeta : 0 < beta
+  literalMarkedNormalization : 0 < normalization
+  sameNormalization : D = normalization
+  scoreInElementaryPlaquetteSpan : Prop
+  conditionalInsertionIdentity : Prop
+  responseLower : alpha * D ≤ response
+  probeVarianceNonnegative : 0 ≤ probeVariance
+  probeVarianceUpper : probeVariance ≤ beta * D
+  effectiveCostNonnegative : 0 ≤ effectiveCost
+  variationalCertificate : response * response ≤ effectiveCost * probeVariance
+  featureToDual : effectiveCost ≤ gNormSq
+  gb3Receiver : gNormSq ≤ E
+  movingMarkResidualNonnegative : 0 ≤ movingMarkResidual
+  normalizationResidualNonnegative : 0 ≤ normalizationResidual
+  paidResidualBudget :
+    movingMarkResidual + normalizationResidual ≤ alpha ^ 2 / beta / 8
+
+theorem CSK10PhysicalInsertionSpanBridge.effectiveCostToPhysical
+    (w : CSK10PhysicalInsertionSpanBridge) :
+    w.effectiveCost ≤ w.E :=
+  le_trans w.featureToDual w.gb3Receiver
+
+def CSK10PhysicalInsertionSpanBridge.toRelativeData
+    (w : CSK10PhysicalInsertionSpanBridge) :
+    CSK10WardFrameRelativeData :=
+  { D := w.D
+  , E := w.E
+  , alpha := w.alpha
+  , beta := w.beta
+  , response := w.response
+  , probeVariance := w.probeVariance
+  , effectiveCost := w.effectiveCost
+  , positiveD := w.positiveD
+  , positiveAlpha := w.positiveAlpha
+  , positiveBeta := w.positiveBeta
+  , responseLower := w.responseLower
+  , probeVarianceNonnegative := w.probeVarianceNonnegative
+  , probeVarianceUpper := w.probeVarianceUpper
+  , effectiveCostNonnegative := w.effectiveCostNonnegative
+  , variationalCertificate := w.variationalCertificate
+  , gb3Receiver := w.effectiveCostToPhysical }
+
+theorem CSK10PhysicalInsertionSpanBridge.forwardFloor
+    (w : CSK10PhysicalInsertionSpanBridge) :
+    w.alpha ^ 2 / w.beta * w.D ≤ w.E :=
+  wardFrameRelativeForwardFloor w.toRelativeData
+
+/-!
 The concrete TG141 feature route supplies the same visibility through a
 finite real feature dictionary.  Its effective cost is the Moore--Penrose
 quadratic `mᵀ C† m`, with null directions retained rather than silently
@@ -223,8 +489,24 @@ structure CSK10P33ForwardData where
 
 inductive CSK10ForwardRoute where
   | feature (w : CSK10FeatureVisibilityData)
+  | sameObjectFeature (w : CSK10SameObjectFeatureVisibilityData)
+  | wardFrame (w : CSK10WardFrameVisibilityData)
+  | physicalSpan (w : CSK10PhysicalInsertionSpanBridge)
+      (positiveDelta : 0 < w.alpha ^ 2 / w.beta)
+  | uniformFeature (w : CSK10SameObjectFeatureVisibilityData)
+      (deltaG : ℝ) (positiveDeltaG : 0 < deltaG)
+      (floor : deltaG * w.D ≤ w.E)
+  | uniformPhysicalSpan (w : CSK10PhysicalInsertionSpanBridge)
+      (deltaG : ℝ) (positiveDeltaG : 0 < deltaG)
+      (floor : deltaG * w.D ≤ w.E)
+  | uniformWard (w : CSK10WardFrameVisibilityData) (deltaG : ℝ)
+      (positiveDeltaG : 0 < deltaG) (floor : deltaG * w.D ≤ w.E)
   | farBand (w : CSK10FarBandData) (positiveFloor : 0 < w.gain * w.kappa)
+  | uniformFarBand (w : CSK10FarBandData) (deltaG : ℝ)
+      (positiveDeltaG : 0 < deltaG) (floor : deltaG * w.D ≤ w.E)
   | p33 (w : CSK10P33ForwardData)
+  | uniformP33 (w : CSK10P33ForwardData) (deltaG : ℝ)
+      (positiveDeltaG : 0 < deltaG) (floor : deltaG * w.D ≤ w.E)
 
 def CSK10ForwardRoute.floorData : CSK10ForwardRoute → CSK10ForwardFloor
   | .feature w =>
@@ -237,6 +519,68 @@ def CSK10ForwardRoute.floorData : CSK10ForwardRoute → CSK10ForwardFloor
       , literalMarkedNormalization := w.literalMarkedNormalization
       , sameNormalization := w.sameNormalization
       , floor := featureVisibilitySuppliesForwardFloor w }
+  | .sameObjectFeature w =>
+      { D := w.D
+      , E := w.E
+      , delta := w.delta - w.remainder
+      , normalization := w.normalization
+      , positiveD := w.positiveD
+      , positiveDelta := w.netDeltaPositive
+      , literalMarkedNormalization := w.literalMarkedNormalization
+      , sameNormalization := w.sameNormalization
+      , floor := sameObjectFeatureVisibilitySuppliesForwardFloor w }
+  | .wardFrame w =>
+      { D := w.D
+      , E := w.E
+      , delta := w.delta - w.remainder
+      , normalization := w.normalization
+      , positiveD := w.positiveD
+      , positiveDelta := w.netDeltaPositive
+      , literalMarkedNormalization := w.literalMarkedNormalization
+      , sameNormalization := w.sameNormalization
+      , floor := by
+          have h := wardFrameVisibilitySuppliesForwardFloor w
+          nlinarith [h] }
+  | .physicalSpan w positiveDelta =>
+      { D := w.D
+      , E := w.E
+      , delta := w.alpha ^ 2 / w.beta
+      , normalization := w.normalization
+      , positiveD := w.positiveD
+      , positiveDelta := positiveDelta
+      , literalMarkedNormalization := w.literalMarkedNormalization
+      , sameNormalization := w.sameNormalization
+      , floor := CSK10PhysicalInsertionSpanBridge.forwardFloor w }
+  | .uniformFeature w deltaG positiveDeltaG floor =>
+      { D := w.D
+      , E := w.E
+      , delta := deltaG
+      , normalization := w.normalization
+      , positiveD := w.positiveD
+      , positiveDelta := positiveDeltaG
+      , literalMarkedNormalization := w.literalMarkedNormalization
+      , sameNormalization := w.sameNormalization
+      , floor := floor }
+  | .uniformPhysicalSpan w deltaG positiveDeltaG floor =>
+      { D := w.D
+      , E := w.E
+      , delta := deltaG
+      , normalization := w.normalization
+      , positiveD := w.positiveD
+      , positiveDelta := positiveDeltaG
+      , literalMarkedNormalization := w.literalMarkedNormalization
+      , sameNormalization := w.sameNormalization
+      , floor := floor }
+  | .uniformWard w deltaG positiveDeltaG floor =>
+      { D := w.D
+      , E := w.E
+      , delta := deltaG
+      , normalization := w.normalization
+      , positiveD := w.positiveD
+      , positiveDelta := positiveDeltaG
+      , literalMarkedNormalization := w.literalMarkedNormalization
+      , sameNormalization := w.sameNormalization
+      , floor := floor }
   | .farBand w h =>
       { D := w.D
       , E := w.E
@@ -247,6 +591,16 @@ def CSK10ForwardRoute.floorData : CSK10ForwardRoute → CSK10ForwardFloor
       , literalMarkedNormalization := by exact w.positiveD
       , sameNormalization := rfl
       , floor := farBandSuppliesForwardFloor w }
+  | .uniformFarBand w deltaG positiveDeltaG floor =>
+      { D := w.D
+      , E := w.E
+      , delta := deltaG
+      , normalization := w.D
+      , positiveD := w.positiveD
+      , positiveDelta := positiveDeltaG
+      , literalMarkedNormalization := w.positiveD
+      , sameNormalization := rfl
+      , floor := floor }
   | .p33 w =>
       { D := w.D
       , E := w.E
@@ -257,6 +611,16 @@ def CSK10ForwardRoute.floorData : CSK10ForwardRoute → CSK10ForwardFloor
       , literalMarkedNormalization := w.literalMarkedNormalization
       , sameNormalization := w.sameNormalization
       , floor := w.floor }
+  | .uniformP33 w deltaG positiveDeltaG floor =>
+      { D := w.D
+      , E := w.E
+      , delta := deltaG
+      , normalization := w.normalization
+      , positiveD := w.positiveD
+      , positiveDelta := positiveDeltaG
+      , literalMarkedNormalization := w.literalMarkedNormalization
+      , sameNormalization := w.sameNormalization
+      , floor := floor }
 
 theorem forwardRouteHasFloor
     (route : CSK10ForwardRoute) :
@@ -345,6 +709,26 @@ structure CSK10PaidForwardRoute where
   combinedResidualPaid :
     movingMarkResidual + normalizationResidual
       ≤ route.floorData.delta / 8
+
+def CSK10SameObjectFeatureVisibilityData.toPaidRoute
+    (w : CSK10SameObjectFeatureVisibilityData) :
+    CSK10PaidForwardRoute :=
+  { route := .sameObjectFeature w
+  , movingMarkResidual := w.movingMarkResidual
+  , normalizationResidual := w.normalizationResidual
+  , movingMarkResidualNonnegative := w.movingMarkResidualNonnegative
+  , normalizationResidualNonnegative := w.normalizationResidualNonnegative
+  , combinedResidualPaid := w.paidResidualBudget }
+
+def CSK10WardFrameVisibilityData.toPaidRoute
+    (w : CSK10WardFrameVisibilityData) :
+    CSK10PaidForwardRoute :=
+  { route := .wardFrame w
+  , movingMarkResidual := w.movingMarkResidual
+  , normalizationResidual := w.normalizationResidual
+  , movingMarkResidualNonnegative := w.movingMarkResidualNonnegative
+  , normalizationResidualNonnegative := w.normalizationResidualNonnegative
+  , combinedResidualPaid := w.paidResidualBudget }
 
 def CSK10PaidForwardRoute.toIntermediate
     (paid : CSK10PaidForwardRoute)
@@ -443,6 +827,47 @@ theorem paidForwardRouteContradictsBackward
     (rateBudget : rate ≤ paid.route.floorData.delta / 4) : False := by
   apply sameWitnessFloorContradictsSlowReceiver
   exact paid.sameWitness rate slowReceiver rateBudget
+
+theorem sameObjectFeatureVisibilityContradictsBackward
+    (w : CSK10SameObjectFeatureVisibilityData)
+    (rate : ℝ)
+    (slowReceiver :
+      (w.toPaidRoute).route.floorData.E ≤
+        (rate + (w.toPaidRoute).movingMarkResidual
+          + (w.toPaidRoute).normalizationResidual)
+          * (w.toPaidRoute).route.floorData.D)
+    (rateBudget :
+      rate ≤ (w.toPaidRoute).route.floorData.delta / 4) :
+    False := by
+  exact paidForwardRouteContradictsBackward
+    w.toPaidRoute rate slowReceiver rateBudget
+
+def CSK10PhysicalInsertionSpanBridge.toPaidRoute
+    (w : CSK10PhysicalInsertionSpanBridge)
+    (positiveDelta : 0 < w.alpha ^ 2 / w.beta) :
+    CSK10PaidForwardRoute :=
+  { route := .physicalSpan w positiveDelta
+  , movingMarkResidual := w.movingMarkResidual
+  , normalizationResidual := w.normalizationResidual
+  , movingMarkResidualNonnegative := w.movingMarkResidualNonnegative
+  , normalizationResidualNonnegative := w.normalizationResidualNonnegative
+  , combinedResidualPaid := by
+      simpa using w.paidResidualBudget }
+
+theorem physicalInsertionSpanBridgeContradictsBackward
+    (w : CSK10PhysicalInsertionSpanBridge)
+    (positiveDelta : 0 < w.alpha ^ 2 / w.beta)
+    (rate : ℝ)
+    (slowReceiver :
+      (w.toPaidRoute positiveDelta).route.floorData.E ≤
+        (rate + (w.toPaidRoute positiveDelta).movingMarkResidual
+          + (w.toPaidRoute positiveDelta).normalizationResidual)
+          * (w.toPaidRoute positiveDelta).route.floorData.D)
+    (rateBudget :
+      rate ≤ (w.toPaidRoute positiveDelta).route.floorData.delta / 4) :
+    False := by
+  exact paidForwardRouteContradictsBackward
+    (w.toPaidRoute positiveDelta) rate slowReceiver rateBudget
 
 theorem forwardRouteWithBackwardContradiction
     (route : CSK10ForwardRoute)

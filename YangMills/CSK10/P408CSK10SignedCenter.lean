@@ -113,6 +113,8 @@ structure CSK10PhysicalBridge (ι : Type*) where
   D : ι → ℚ
   E : ι → ℚ
   delta : ι → ℚ
+  effectiveCost : ι → ℚ
+  gNormSq : ι → ℚ
   markedNormalization : ι → ℚ
   movingMarkResidual : ι → ℚ
   normalizationResidual : ι → ℚ
@@ -121,6 +123,14 @@ structure CSK10PhysicalBridge (ι : Type*) where
     0 ≤ movingMarkResidual i ∧ 0 ≤ normalizationResidual i
   residualBudget : ∀ i,
     movingMarkResidual i + normalizationResidual i ≤ delta i / 8
-  relativeSignedBound : ∀ i, delta i * D i ≤ E i
+  relativeCostBound : ∀ i, delta i * D i ≤ effectiveCost i
+  costToDual : ∀ i, effectiveCost i ≤ gNormSq i
+  dualToPhysical : ∀ i, gNormSq i ≤ E i
+
+theorem CSK10PhysicalBridge.relativeSignedBound
+    (w : CSK10PhysicalBridge ι) (i : ι) :
+    w.delta i * w.D i ≤ w.E i := by
+  exact le_trans (w.relativeCostBound i)
+    (le_trans (w.costToDual i) (w.dualToPhysical i))
 
 end DASHI.YM.P408

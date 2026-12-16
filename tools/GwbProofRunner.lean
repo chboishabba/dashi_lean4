@@ -1,3 +1,4 @@
+import RequestProject.Slr.IndexedWorldFibreInspection
 import RequestProject.Slr.GwbProductionTrace
 import RequestProject.Slr.GwbCanonicalSourceProof
 import RequestProject.Slr.GwbRelationTransport
@@ -14,6 +15,7 @@ import RequestProject.Slr.GwbArticleSystemSoundness
 import RequestProject.Slr.GwbP4SourceLicence
 import RequestProject.Slr.GwbP4ArticleEndToEnd
 import RequestProject.Slr.GwbP5P10ExactWeld
+import RequestProject.Slr.GwbWorldSemanticWeld
 
 open Wikidata
 open Lean
@@ -648,11 +650,22 @@ def runReciprocalOfficeCheck
       if hb : Slr.GwbArticleSystem.indexedOfficeLeadMatches .father b = true then
         let wa := Slr.GwbWorldGraph.originalQualifiedYearWitnesses ea "Q207" "P39" "Q11696" 2001 2009
         let wb := Slr.GwbWorldGraph.originalQualifiedYearWitnesses eb "Q23505" "P39" "Q11696" 1989 1993
-        if wa.isEmpty || wb.isEmpty then return 1
-        for w in wa do
-          let _ := Slr.GwbWorldGraph.originalQualifiedYearWitnessSound w
-        for w in wb do
-          let _ := Slr.GwbWorldGraph.originalQualifiedYearWitnessSound w
+        let some witnessA := wa.head? | return 1
+        let some witnessB := wb.head? | return 1
+        if hRootA : Slr.GwbArticleSystem.indexedOfficeRootCheck .son a sa pa ea = true then
+          if hRootB : Slr.GwbArticleSystem.indexedOfficeRootCheck .father b sb pb eb = true then
+            for w in wa do
+              let _ := Slr.GwbArticleSystem.indexedOfficeOriginalQualifiedAgreement .son hRootA ha w
+            for w in wb do
+              let _ := Slr.GwbArticleSystem.indexedOfficeOriginalQualifiedAgreement .father hRootB hb w
+            let _ := Slr.GwbArticleSystem.indexedOfficeDistinctHolderComparison
+              hRootA hRootB ha hb witnessA witnessB
+            let _ := Slr.GwbArticleSystem.exactOfficeIntervalCompressionSound .son hRootA ha witnessA
+            let _ := Slr.GwbArticleSystem.exactOfficeIntervalCompressionSound .father hRootB hb witnessB
+            let _ := Slr.GwbArticleSystem.officeOnlyCompressionLosesHolder
+            pure ()
+          else return 1
+        else return 1
         let _ := Slr.GwbArticleSystem.reciprocalBushOfficeSound ha hb
         let some literalA := Slr.GwbArticleSystem.matchedOfficeLead? .son a | return 1
         let some literalB := Slr.GwbArticleSystem.matchedOfficeLead? .father b | return 1
@@ -689,6 +702,11 @@ def runReciprocalOfficeCheck
           ("forward", toJson ("son tenure after father tenure" : String)),
           ("backward", toJson ("father tenure before son tenure" : String)),
           ("same_office", toJson true), ("distinct_holders", toJson true),
+          ("bounded_article_kb_interval_weld_checked", toJson true),
+          ("exact_interval_consumer_compression_checked", toJson true),
+          ("office_only_holder_compression_obstructed", toJson true),
+          ("context_compression_scope", toJson ("exact original holder/property/object/year tuple; not a common pair query" : String)),
+          ("weld_theorem", toJson ("Wikidata.Slr.GwbArticleSystem.indexedOfficeDistinctHolderComparison" : String)),
           ("disjoint_year_intervals", toJson true), ("direct_succession_paid", toJson false),
           ("shared_event_identity_paid", toJson false),
           ("bounded_shared_election_outcome_paid", toJson sharedElection),
@@ -703,6 +721,87 @@ def runReciprocalOfficeCheck
     else return 1
   | _, _, _, _, _, _, _ => return 1
 
+
+/-- Generic revision-pinned source inventory. Check original article bytes
+and independent EntityData before emitting the recorded fibre. -/
+def runIndexedWorldFibre (qid title articlePath slrPath projectionPath entityPath
+    outputPath : String) (properties : List String) : IO UInt32 := do
+  let article ← IO.FS.readFile articlePath
+  let paths := [articlePath, slrPath, projectionPath, entityPath]
+  let mut hashes : List String := []
+  for p in paths do
+    let out ← IO.Process.output { cmd := "sha256sum", args := #[p] }
+    if out.exitCode != 0 then return 1
+    hashes := hashes ++ [(out.stdout.splitOn " ").head!]
+  match Json.parse (← IO.FS.readFile slrPath), Json.parse (← IO.FS.readFile projectionPath),
+      Json.parse (← IO.FS.readFile entityPath) with
+  | .ok source, .ok projection, .ok entity =>
+    let manifest := (source.getObjVal? "manifestation").toOption.getD Json.null
+    if (manifest.getObjValAs? String "source_text_sha256").toOption != some hashes[0]! ||
+       (projection.getObjValAs? String "source_text_sha256").toOption != some hashes[0]! then
+      return 1
+    let some revision := Slr.GwbArticleSystem.entityRevision entity qid | return 1
+    if revision == 0 then return 1
+    if h : Slr.IndexedWorldFibreInspection.checkRoot qid title article source projection entity = true then
+      let _checked : Slr.IndexedWorldFibreInspection.CheckedRoot qid title article source projection entity := ⟨h⟩
+      let inventory := Slr.IndexedWorldFibreInspection.inventory qid title source projection entity properties
+      IO.FS.writeFile outputPath ((Json.mkObj [
+        ("schema", toJson ("slr.jmd-indexed-world-fibre-receipt.v1" : String)),
+        ("source_sha256", toJson hashes[0]!),
+        ("original_slr_sha256", toJson hashes[1]!),
+        ("projection_sha256", toJson hashes[2]!),
+        ("entity_sha256", toJson hashes[3]!),
+        ("entity_revision", toJson revision), ("inventory", inventory),
+        ("source_observation_checked", toJson true),
+        ("cross_source_alignment_paid", toJson false),
+        ("world_truth_paid", toJson false)]).pretty ++ "\n")
+      return 0
+    else return 1
+  | _, _, _ => return 1
+
+
+/-- Original GWB root and exact controlled Rice passage. Never issues an
+    authenticated referee receipt or resolves the source-local name. -/
+def runRiceControlledReport (articlePath slrPath projectionPath rootPath output : String) : IO UInt32 := do
+  let article ← IO.FS.readFile articlePath
+  let s ← IO.FS.readFile slrPath
+  let p ← IO.FS.readFile projectionPath
+  let k ← IO.FS.readFile rootPath
+  match Json.parse s, Json.parse p, Json.parse k with
+  | .ok slr, .ok projection, .ok root =>
+      if h : Slr.GwbArticleIdentity.checkGwbRootIdentity article slr projection root = true then
+        if hm : Slr.GwbWorldSemanticWeld.riceSlice article = Slr.GwbWorldSemanticWeld.riceClause then
+          let a : Slr.WorldSemanticFibre.Anchor :=
+            ⟨"enwiki-revid:1385850169", "a88ef63b9c109f0f09c2fc2a266373a9ecaae855104cb0e11c4e6c53d90d3233",
+              "codepoints:70387:70616", "controlled-rice-report"⟩
+          let checked : Slr.GwbArticleIdentity.CheckedGwbRootIdentity article slr projection root := ⟨h⟩
+          let _proof := Slr.GwbWorldSemanticWeld.riceControlledSourceSound checked a hm
+          let _negative := Slr.GwbWorldSemanticWeld.riceReportedWriteInNotAssertedAction a
+          let readings := Slr.GwbWorldSemanticWeld.riceReadings a
+          let packet := Json.mkObj [
+            ("schema", Json.str "slr.gwb-rice-controlled-report.v1"),
+            ("source_revision", Json.str a.revision),
+            ("source_digest", Json.str a.digest),
+            ("source_span", toJson ([70387,70616] : List Nat)),
+            ("controlled_reading_count", toJson readings.length),
+            ("controlled_readings", toJson (readings.map reprStr)),
+            ("original_root_and_clause_checked", Json.bool true),
+            ("reported_write_in_is_unqualified_asserted_action", Json.bool false),
+            ("independent_rice_identity_paid", Json.bool false),
+            ("full_document_semantic_coverage_paid", Json.bool false),
+            ("formal_referee_payment_issued", Json.bool false),
+            ("world_truth_paid", Json.bool false)]
+          IO.FS.writeFile output packet.compress
+          return 0
+        else
+          IO.eprintln "controlled Rice source clause mismatch"
+          return 1
+      else
+        IO.eprintln "original GWB root source check failed"
+        return 1
+  | _, _, _ =>
+      IO.eprintln "original source JSON rejected"
+      return 1
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -730,6 +829,10 @@ def main (args : List String) : IO UInt32 := do
       runArticleP4Check article slr projection native wikidata
   | ["reciprocal-office-check", a, sa, pa, ea, b, sb, pb, eb, office, output] =>
       runReciprocalOfficeCheck a sa pa ea b sb pb eb office output
+  | "indexed-world-fibre" :: qid :: title :: article :: slr :: projection :: entity :: output :: properties =>
+      runIndexedWorldFibre qid title article slr projection entity output properties
+  | ["rice-controlled-report", article, slr, projection, root, output] =>
+      runRiceControlledReport article slr projection root output
   | ["article-clause-check", article, slr, projection, root, output] =>
       runArchivedClauseCheck article slr projection root output
   | ["article-office-check", article, slr, projection, root, office, output] =>
@@ -846,6 +949,8 @@ def main (args : List String) : IO UInt32 := do
 
 #print axioms Wikidata.Slr.GwbArticleSystem.reciprocalBushOfficeSound
 #print axioms Wikidata.Slr.GwbArticleSystem.indexedOfficeAnswerSound
+#print axioms Wikidata.Slr.GwbArticleSystem.indexedOfficeOriginalQualifiedAgreement
+#print axioms Wikidata.Slr.GwbArticleSystem.indexedOfficeDistinctHolderComparison
 
 #print axioms Wikidata.Slr.GwbArticleSystem.electionRowsExact
 #print axioms Wikidata.Slr.GwbArticleSystem.reciprocalElectionClaimSound

@@ -101,4 +101,66 @@ theorem indexedReserveFamilyContradicts
   exact indexedReserveContradictsBackward w i (rate i)
     (slowReceiver i) (rateBudget i)
 
+/-!
+General indexed route family.
+
+The feature and far-band certificates are two forward producers for the same
+consumer.  This record makes that disjunction explicit at the ordered-family
+level: the route may vary with the index, but `D`, `E`, `delta`, normalization,
+and both paid residuals are still read from one route object at that index.
+No route is allowed to replace the witness or renormalize `D` between the
+forward and backward edges.
+-/
+structure CSK10IndexedPaidRouteFamily (ι : Type) [Nonempty ι] where
+  route : ι → CSK10ForwardRoute
+  movingMarkResidual : ι → ℝ
+  normalizationResidual : ι → ℝ
+  movingMarkResidualNonnegative : ∀ i, 0 ≤ movingMarkResidual i
+  normalizationResidualNonnegative : ∀ i, 0 ≤ normalizationResidual i
+  combinedResidualPaid : ∀ i,
+    movingMarkResidual i + normalizationResidual i
+      ≤ (route i).floorData.delta / 8
+
+def CSK10IndexedPaidRouteFamily.paidRouteAt
+    (w : CSK10IndexedPaidRouteFamily ι) (i : ι) :
+    CSK10PaidForwardRoute :=
+  { route := w.route i
+  , movingMarkResidual := w.movingMarkResidual i
+  , normalizationResidual := w.normalizationResidual i
+  , movingMarkResidualNonnegative :=
+      w.movingMarkResidualNonnegative i
+  , normalizationResidualNonnegative :=
+      w.normalizationResidualNonnegative i
+  , combinedResidualPaid := w.combinedResidualPaid i }
+
+def CSK10IndexedPhysicalReserveFamily.toPaidRouteFamily
+    (w : CSK10IndexedPhysicalReserveFamily ι) :
+    CSK10IndexedPaidRouteFamily ι :=
+  { route := fun i => .feature (w.featureAt i)
+  , movingMarkResidual := w.movingMarkResidual
+  , normalizationResidual := fun i =>
+      w.normalizationResidual i + w.asymptoticResidual i
+  , movingMarkResidualNonnegative := w.movingMarkResidualNonnegative
+  , normalizationResidualNonnegative := fun i =>
+      add_nonneg (w.normalizationResidualNonnegative i)
+        (w.asymptoticResidualNonnegative i)
+  , combinedResidualPaid := by
+      intro i
+      simpa [add_assoc] using w.combinedResidualPaid i }
+
+theorem indexedPaidRouteFamilyContradictsBackward
+    (w : CSK10IndexedPaidRouteFamily ι)
+    (rate : ι → ℝ)
+    (slowReceiver : ∀ i,
+      (w.paidRouteAt i).route.floorData.E ≤
+        (rate i + (w.paidRouteAt i).movingMarkResidual
+          + (w.paidRouteAt i).normalizationResidual)
+          * (w.paidRouteAt i).route.floorData.D)
+    (rateBudget : ∀ i,
+      rate i ≤ (w.paidRouteAt i).route.floorData.delta / 4) :
+    False := by
+  let i : ι := Classical.choice (inferInstance : Nonempty ι)
+  exact paidForwardRouteContradictsBackward
+    (w.paidRouteAt i) (rate i) (slowReceiver i) (rateBudget i)
+
 end DASHI.YM.P408

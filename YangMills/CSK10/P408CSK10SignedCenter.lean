@@ -100,14 +100,27 @@ theorem signedGramCentering {ι : Type*}
   rw [h8QG, h8MQF, h4Q2F, hqG, hq2F]
   simp [hF]
 
-/- The physical bridge remains a separate obligation.  This is intentionally
-   an explicit interface rather than an imported equality: the insertion
-   kernel must be the original Wilson transfer and the estimate must be
-   uniform after division by the marked normalization. -/
+/- The physical bridge remains a separate obligation.  It is explicit about
+   the same object consumed by the bidi layer: the insertion kernel must be
+   the original Wilson transfer, `D` is the literal marked normalization, the
+   two moving/normalization residuals are paid on that `D`, and the signed
+   forward floor is relative to the same `E`.  This is a DASHI contract, not
+   an imported physical estimate. -/
 structure CSK10PhysicalBridge (ι : Type*) where
   seamScore : ι → ℚ
   insertionScore : ι → ℚ
   scoreIsPhysicalInsertion : ∀ i, seamScore i = insertionScore i
-  relativeSignedBound : Prop
+  D : ι → ℚ
+  E : ι → ℚ
+  delta : ι → ℚ
+  markedNormalization : ι → ℚ
+  movingMarkResidual : ι → ℚ
+  normalizationResidual : ι → ℚ
+  DIsLiteralMarkedNormalization : ∀ i, D i = markedNormalization i
+  residualsNonnegative : ∀ i,
+    0 ≤ movingMarkResidual i ∧ 0 ≤ normalizationResidual i
+  residualBudget : ∀ i,
+    movingMarkResidual i + normalizationResidual i ≤ delta i / 8
+  relativeSignedBound : ∀ i, delta i * D i ≤ E i
 
 end DASHI.YM.P408

@@ -14,7 +14,9 @@ fi
 
 cd "$root_dir"
 
+emit_olean=0
 if [[ "${1:-}" == "--emit-olean" ]]; then
+  emit_olean=1
   shift
   "$runner" -o YangMills/CSK10/P408CSK10Bidi.olean \
     YangMills/CSK10/P408CSK10Bidi.lean
@@ -24,12 +26,21 @@ fi
 
 if [[ "${1:-}" == "--dependents" ]]; then
   shift
+  if [[ "$emit_olean" -eq 0 ]]; then
+    "$runner" -o YangMills/CSK10/P408CSK10Bidi.olean \
+      YangMills/CSK10/P408CSK10Bidi.lean
+  fi
+  "$runner" -o YangMills/CSK10/P408CSK10Indexed.olean \
+    YangMills/CSK10/P408CSK10Indexed.lean
   for source in \
     YangMills/CSK10/P408CSK10Indexed.lean \
     YangMills/CSK10/P408CSK10P33Bridge.lean \
     YangMills/CSK10/P408CSK10SignedCenter.lean; do
     "$runner" "$source"
   done
+  "$runner" -o YangMills/CSK10/P408CSK10TypedSpan.olean \
+    YangMills/CSK10/P408CSK10TypedSpan.lean
+  "$runner" YangMills/CSK10/P408CSK10TypedSpan.lean
 fi
 
 if [[ $# -ne 0 ]]; then

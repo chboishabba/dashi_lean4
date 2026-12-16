@@ -133,6 +133,77 @@ def CSK10IndexedPaidRouteFamily.paidRouteAt
       w.normalizationResidualNonnegative i
   , combinedResidualPaid := w.combinedResidualPaid i }
 
+/-!
+Indexed P33 producer boundary.
+
+The Agda owners
+`BalabanP33LiteralPhysicalPerturbationAdapterExact` and
+`BalabanSelectedBackgroundActualCorrelatedSingletonProducerExact` keep the
+Wilson Hessian and physical perturbation on one background.  Their remaining
+family leaf is the construction of the selected plaquette family.  This
+record is the exact Lean handoff for that leaf: it does not manufacture the
+family, but once supplied it projects directly to `.p33` and cannot
+accidentally pass through TG141 effective-cost fields.
+-/
+structure CSK10IndexedP33Family (ι : Type) [Nonempty ι] where
+  D : ι → ℝ
+  E : ι → ℝ
+  delta : ι → ℝ
+  normalization : ι → ℝ
+  p33Hessian : ι → ℝ
+  movingMarkResidual : ι → ℝ
+  normalizationResidual : ι → ℝ
+  positiveD : ∀ i, 0 < D i
+  positiveDelta : ∀ i, 0 < delta i
+  literalMarkedNormalization : ∀ i, 0 < normalization i
+  sameNormalization : ∀ i, D i = normalization i
+  movingMarkResidualNonnegative : ∀ i, 0 ≤ movingMarkResidual i
+  normalizationResidualNonnegative : ∀ i, 0 ≤ normalizationResidual i
+  combinedResidualPaid : ∀ i,
+    movingMarkResidual i + normalizationResidual i
+      ≤ delta i / 8
+  p33Floor : ∀ i, delta i * D i ≤ p33Hessian i
+  sameResponse : ∀ i, p33Hessian i ≤ E i
+
+def CSK10IndexedP33Family.p33At
+    (w : CSK10IndexedP33Family ι) (i : ι) :
+    CSK10P33ForwardData :=
+  { D := w.D i
+  , E := w.E i
+  , delta := w.delta i
+  , normalization := w.normalization i
+  , positiveD := w.positiveD i
+  , positiveDelta := w.positiveDelta i
+  , literalMarkedNormalization := w.literalMarkedNormalization i
+  , sameNormalization := w.sameNormalization i
+  , floor := le_trans (w.p33Floor i) (w.sameResponse i) }
+
+def CSK10IndexedP33Family.toPaidRouteFamily
+    (w : CSK10IndexedP33Family ι) :
+    CSK10IndexedPaidRouteFamily ι :=
+  { route := fun i => .p33 (w.p33At i)
+  , movingMarkResidual := w.movingMarkResidual
+  , normalizationResidual := w.normalizationResidual
+  , movingMarkResidualNonnegative := w.movingMarkResidualNonnegative
+  , normalizationResidualNonnegative :=
+      w.normalizationResidualNonnegative
+  , combinedResidualPaid := w.combinedResidualPaid }
+
+theorem indexedP33FamilyProducesSameWitness
+    (w : CSK10IndexedP33Family ι)
+    (i : ι)
+    (rate : ℝ)
+    (slowReceiver :
+      (w.toPaidRouteFamily.paidRouteAt i).route.floorData.E ≤
+        (rate + (w.toPaidRouteFamily.paidRouteAt i).movingMarkResidual
+          + (w.toPaidRouteFamily.paidRouteAt i).normalizationResidual)
+          * (w.toPaidRouteFamily.paidRouteAt i).route.floorData.D)
+    (rateBudget :
+      rate ≤ (w.toPaidRouteFamily.paidRouteAt i).route.floorData.delta / 4) :
+    False := by
+  exact paidForwardRouteContradictsBackward
+    (w.toPaidRouteFamily.paidRouteAt i) rate slowReceiver rateBudget
+
 def CSK10IndexedPhysicalReserveFamily.toPaidRouteFamily
     (w : CSK10IndexedPhysicalReserveFamily ι) :
     CSK10IndexedPaidRouteFamily ι :=

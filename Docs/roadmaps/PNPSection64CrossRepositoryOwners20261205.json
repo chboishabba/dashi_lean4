@@ -1,0 +1,124 @@
+{
+  "section": 64,
+  "date": "2026-12-05",
+  "status": "targeted source audit, no donor kernel builds",
+  "previous": "Docs/roadmaps/PNPSection62SourceOwners20261205.json",
+  "donors": [
+    {
+      "repository": "open-goat/pequalnp-proofs",
+      "revision": "a4d76e17d5fe4d18e1c92438022f6cc3a26af9ef",
+      "declarations": [
+        "Library/Machines/ComposeTime.lean: comp_time",
+        "Library/Machines/IterMeasure.lean: iter_run_bdd, iter_polyTime_measure",
+        "Library/Machines/ReduceNP.lean: output_length_poly",
+        "Library/Machines/NormalForm.lean: nf_decider",
+        "MetaComplexity/Helpers/HittingSet.lean: hitting_iff",
+        "MetaComplexity/L014.lean: L014",
+        "Library/Evasion/NoCollapseFinal.lean: noScaledCollapse",
+        "Search/L002Refutation.lean; L003Refutation.lean; L004Refutation.lean"
+      ],
+      "boundary": "DirectOwners package source-written; binary-name reference tested; TM2-to-physical transport and actual kernel outstanding. Existing recipient promise-cover already present."
+    },
+    {
+      "repository": "SamuelSchlesinger/complexitylib-v1",
+      "revision": "1d31cd7627ebca5290ae808c15ed74a49d227baa",
+      "declarations": [
+        "Complexitylib/Classes/P/Cobham.lean: Cobham.cobham_iff_FPn, CobhamFP_eq_FP",
+        "Complexitylib/Interop/Mathlib/TM2/Internal/Simulation.lean: execution_length; StackToOne.execution_time, OneToZero.execution_time (exports)"
+      ],
+      "boundary": "Recovered actual renamed repository. Stack length <= L+C*t; whole run transport may incur unacceptable global overhead. Recover per-update/reset cost, not an exponent-preserving H1 proof."
+    },
+    {
+      "repository": "cslib-community/cslib-frontier",
+      "revision": "43a7b40d926750475e3876e545759dfa5c69d07a",
+      "declarations": [
+        "CslibFrontier/Computability/Circuit/Frontier/TensorNetwork/FastContractionPolyTime.lean: scheme_nativeMk_polyTime",
+        "CslibFrontier/Computability/Circuit/Boolean/ElementDistinctness/VolumeToSize.lean: eventual_complexity_of_single_copy_volume",
+        "CslibFrontier/Computability/Circuit/Boolean/ElementDistinctness/SourceTransfer.lean: exists_bounds_of_exact_compiler_of_hard_verifier"
+      ],
+      "boundary": "Distinct from Complexitylib-v1. SourceTransfer explicitly assumes exact tagged compiler and hard joint-batch verifier; scheme polynomial time is a typed scheme result, not unconditional SAT contraction."
+    },
+    {
+      "repository": "openai/math",
+      "revision": "231fff3d84657fd4e36282e32c099d048bbe6b68",
+      "declarations": [
+        "lean/docs/379.md"
+      ],
+      "boundary": "Source register reports arithmetic hierarchy separation, tensor geometry, etc.; not independent kernel acceptance. Boolean restriction/MCSP transport unpaid."
+    },
+    {
+      "repository": "openai/math",
+      "revision": "7ef5c0cc5ca4b0e072b7a050fca09ab24bc6fa3a",
+      "declarations": [
+        "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/Final.lean: compiled_exact_count_and_sat, exact_count_and_sat, sat_polynomial_space"
+      ],
+      "boundary": "Existing #78 adapter retained. Fixed-width subexponential counting; not polynomial acquisition."
+    },
+    {
+      "repository": "danielweis/list-distinctness-circuits",
+      "revision": "eea4c995b8693f510be51cb685765864863046fb",
+      "declarations": [
+        "CircuitLowerBound.lean: circuit_net, circuit_lower_bound, cslib_lower_bound, full_basis_complexity, deMorgan_complexity"
+      ],
+      "boundary": "Actual source inspected. Circuit inequality N*w^sigma < 18*size+6*N+12, N=2^w*2w. Reported proof not independently checked; target distinctness not MCSP, not N^1.01."
+    },
+    {
+      "repository": "anthropics/formal-math",
+      "revision": "16a5ce41304fcdaea4e0be7c132e1c361dc26da5",
+      "declarations": [
+        "eth/MainResults.lean: DecidesKSat, ETHIsFalse, MainTheorem"
+      ],
+      "boundary": "Existing Section62 register and ETH target retained."
+    },
+    {
+      "repository": "TSavo/eth-bridge",
+      "revision": "34f9ca204bed7fa6c595e56966773726e98dd3fd",
+      "declarations": [
+        "bridge/Bridge/FrontEnd.lean: sortBy_polyT, pre_polyT, pre_enc"
+      ],
+      "boundary": "Existing proof frontend normalizes clauses for its own ABI; do not replace original ordered counterexample source."
+    },
+    {
+      "repository": "EdouardBonnet/cook-levin",
+      "revision": "905f2da2698d5b38002676f74632aa716e731389",
+      "declarations": [
+        "proofs/Lax429075Proofs/CircuitMachine.lean: verifier_polynomial_time, circuit_machine"
+      ],
+      "boundary": "Section63 isolated package retained; concept-axiom chain outstanding."
+    },
+    {
+      "repository": "EdouardBonnet/classical-complexity",
+      "revision": "0c0840319318215fd7b36a9a822b81ce55cf6941",
+      "declarations": [
+        "proofs/Lax434930Proofs/ModelEquivalence.lean: singleTapeP_eq_P_closed"
+      ],
+      "boundary": "Direct closed class equality source; not calibrated physical execution."
+    }
+  ],
+  "literature": [
+    {
+      "url": "https://arxiv.org/abs/2612.03668",
+      "boundary": "After ETH solution-preserving sparsification under structural hypotheses; no universal acquisition."
+    },
+    {
+      "url": "https://doi.org/10.4230/LIPIcs.SAT.2024.19",
+      "boundary": "OBDD reordering lower bound; restricted algorithm model."
+    },
+    {
+      "url": "https://doi.org/10.4230/LIPIcs.ITCS.2020.70",
+      "boundary": "Locality barrier."
+    },
+    {
+      "url": "https://doi.org/10.4230/LIPIcs.STACS.2021.23",
+      "boundary": "Original CHMY calibrated model/threshold distinguish stronger lower bound at larger threshold."
+    },
+    {
+      "url": "https://doi.org/10.4230/LIPIcs.ITP.2021.20",
+      "boundary": "Coq Cook-Levin precedent retained, no source integration this cut."
+    },
+    {
+      "url": "https://devel.isa-afp.org/entries/Cook_Levin.html",
+      "boundary": "Isabelle precedent retained, no source integration this cut."
+    }
+  ]
+}

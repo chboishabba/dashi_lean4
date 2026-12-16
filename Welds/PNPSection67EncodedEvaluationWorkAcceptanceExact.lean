@@ -1,0 +1,6 @@
+import Welds.PNPOriginalEncodedEvaluationWorkWeldExact
+
+#print axioms PNPOriginalCNFSyntax.full_eval_visits_le_encoded_bits
+#print axioms PNPOriginalCNFSyntax.early_eval_visits_le_encoded_bits
+#print axioms PNPOriginalCNFSyntax.original_encoded_sat_decision_weld
+#print axioms PNPOriginalCNFSyntax.original_encoding_early_full_semantics

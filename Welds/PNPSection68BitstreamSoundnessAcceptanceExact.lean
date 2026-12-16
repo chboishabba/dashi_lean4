@@ -1,0 +1,8 @@
+import Welds.PNPOriginalCNFBitstreamSoundnessExact
+
+#print axioms PNPOriginalCNFSyntax.readUnary_sound
+#print axioms PNPOriginalCNFSyntax.decodeLiteral_sound
+#print axioms PNPOriginalCNFSyntax.decodeClauseFuel_sound
+#print axioms PNPOriginalCNFSyntax.decodeCNFFuel_sound
+#print axioms PNPOriginalCNFSyntax.decodeCNF_sound
+#print axioms PNPOriginalCNFSyntax.decodeCNF_iff_canonical

@@ -1,0 +1,15 @@
+import Welds.PNPOriginalCNFInstructionMachineWorkExact
+
+#print axioms PNPOriginalCNFSyntax.originalCNFRunProgram_instruction_count
+#print axioms PNPOriginalCNFSyntax.compileOriginalCNF_length
+#print axioms PNPOriginalCNFSyntax.originalCNFRun_step_count
+#print axioms PNPOriginalCNFSyntax.originalCNFRun_steps_le_encoded_bits
+#print axioms PNPOriginalCNFSyntax.originalCNFRun_semantics
+#print axioms PNPOriginalCNFSyntax.originalCNFRun_halted
+#print axioms PNPOriginalCNFSyntax.originalEncodedCNFRun_semantics
+#print axioms PNPOriginalCNFSyntax.originalCNFProgram_read_count
+#print axioms PNPOriginalCNFSyntax.originalCNFProgram_clause_count
+#print axioms PNPOriginalCNFSyntax.originalCNFCompile_read_charges
+#print axioms PNPOriginalCNFSyntax.originalCNFCompile_clause_charges
+#print axioms PNPOriginalCNFSyntax.originalCNFRun_exact_work
+#print axioms PNPOriginalCNFSyntax.originalEncodedCNFRun_rejects_malformed

@@ -1,0 +1,6 @@
+import Welds.PNPOriginalEncodedSATDecisionExact
+
+#print axioms PNPOriginalCNFSyntax.decideEncodedCNF_encode
+#print axioms PNPOriginalCNFSyntax.decideEncodedCNF_true_iff
+#print axioms PNPOriginalCNFSyntax.decideEncodedCNF_false_iff
+#print axioms PNPOriginalCNFSyntax.decideEncodedCNF_none_iff

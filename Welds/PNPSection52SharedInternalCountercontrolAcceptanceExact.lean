@@ -1,0 +1,6 @@
+import Welds.PNPOriginalResidualClosedInternalNoGoExact
+import Welds.PNPSharedDenseCountercontrolExact
+
+#print axioms PNPOriginalResidualClosedEventNoGo.anchored_original_visible_requires_external_information
+#print axioms PNPSharedDenseCountercontrol.mask_involution
+#print axioms PNPSharedDenseCountercontrol.toffoli_involution

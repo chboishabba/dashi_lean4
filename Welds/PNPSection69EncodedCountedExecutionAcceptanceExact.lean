@@ -1,0 +1,9 @@
+import Welds.PNPOriginalEncodedCountedExecutionExact
+
+#print axioms PNPOriginalCNFSyntax.evalEncodedCNFCount_encode
+#print axioms PNPOriginalCNFSyntax.evalEncodedCNFEarly_encode
+#print axioms PNPOriginalCNFSyntax.evalEncodedCNFCount_sound
+#print axioms PNPOriginalCNFSyntax.evalEncodedCNFEarly_sound
+#print axioms PNPOriginalCNFSyntax.encoded_full_visit_budget
+#print axioms PNPOriginalCNFSyntax.encoded_early_visit_budget
+#print axioms PNPOriginalCNFSyntax.encoded_evaluators_agree

@@ -1,0 +1,252 @@
+{
+  "date": "2026-12-05",
+  "purpose": "Section 62 source-owner consolidation, not a native import or accepted proof receipt. Source references are pinned where retrieved; external toolchains are separate.",
+  "recipient": {
+    "head": "8bdd29caa49fdad471537dc7ada55ea2ea6f08d1",
+    "toolchain": "leanprover/lean4:v4.28.0",
+    "mathlib": "8f9d9cff6bd728b17a24e163c9402775d9e6a365",
+    "file": "Welds/PNPTerminalConsumerLeavesExact.lean",
+    "existing": [
+      "MergeFits",
+      "selectSuffix_exact",
+      "nestedBoundedExact",
+      "calibratedLocalUpper",
+      "FoldedStandard"
+    ]
+  },
+  "donors": [
+    {
+      "repository": "leanprover-community/mathlib4",
+      "revision": "8f9d9cff6bd728b17a24e163c9402775d9e6a365",
+      "status": "existing recipient dependency; source inspected",
+      "files": [
+        {
+          "path": "Mathlib/Computability/TuringMachine.lean",
+          "blob": "35d0dc43d985bfee1152ed0e4cfaf294ed796207",
+          "declarations": [
+            "Turing.TM2to1.tr_respects",
+            "Turing.TM2to1.tr_eval",
+            "Turing.TM2to1.tr_supports"
+          ]
+        }
+      ],
+      "boundary": "semantic simulation, not certified calibrated time; current native dependency uses old unsplit file"
+    },
+    {
+      "repository": "leanprover-community/mathlib4",
+      "revision": "f5968138493f85bdf0651647a4f829c63175874e",
+      "status": "Lean World ingestion manifest pin, distinct from recipient build pin",
+      "files": [
+        {
+          "path": "Mathlib/Computability/TuringMachine/Computable.lean",
+          "declarations": [
+            "FinTM2",
+            "TM2ComputableInPolyTime",
+            "TM2ComputableInTime"
+          ]
+        },
+        {
+          "path": "Mathlib/Computability/TuringMachine/StackTuringMachine.lean",
+          "declarations": [
+            "TM2to1.tr",
+            "TM2to1.tr_respects",
+            "TM2to1.tr_eval"
+          ]
+        }
+      ],
+      "boundary": "do not import this revision's split paths into v4.28.0 without adaptation"
+    },
+    {
+      "repository": "openai/math",
+      "revision": "7ef5c0cc5ca4b0e072b7a050fca09ab24bc6fa3a",
+      "toolchain": "leanprover/lean4:v4.34.1",
+      "mathlib": "d13f23b723b8a846827a245b89c10fc7d3f11612",
+      "status": "existing separate source pin in Lean #78; actual original source inspected",
+      "files": [
+        {
+          "path": "lean/OAI/Algorithms/SubexponentialSAT/Encoding.lean",
+          "declarations": [
+            "encodeCNF",
+            "encodeCNF_injective",
+            "formulaBitLength_upper"
+          ]
+        },
+        {
+          "path": "lean/OAI/Algorithms/SubexponentialSAT/SqrtLogSpace/Final.lean",
+          "declarations": [
+            "compiled_exact_count_and_sat",
+            "exact_count_and_sat",
+            "sat_polynomial_space",
+            "exact_count_eth"
+          ]
+        }
+      ],
+      "recipientAdapter": {
+        "repository": "chboishabba/dashi_lean4",
+        "revision": "32a7c06f2795427680173a3e61ec00c55e2e21fe",
+        "pr": 78,
+        "path": "Integration/OpenAIMath/Upstream378FiniteCNFBridge.lean",
+        "declarations": [
+          "exactAssignmentTruth",
+          "exactUpstreamCount",
+          "upstreamQuadraticBitLengthBound",
+          "sourceListExactCountMachine",
+          "originalCircuitExactCountMachineOfIngress"
+        ]
+      },
+      "boundary": "subexponential fixed-width counting/SAT and polynomial visited space, not universal polynomial SAT; source adapter version gated and unaccepted"
+    },
+    {
+      "repository": "anthropics/formal-math",
+      "revision": "16a5ce41304fcdaea4e0be7c132e1c361dc26da5",
+      "toolchain": "leanprover/lean4:v4.33.1",
+      "mathlib": "0df444a360eaa60ab8c11dca51a86af692955474",
+      "files": [
+        {
+          "path": "eth/MainResults.lean",
+          "blob": "1c62a550fa1e4cbec65bb7112f92ad67589afddc",
+          "declarations": [
+            "MainResults.encClauses",
+            "MainResults.DecidesKSat",
+            "MainResults.InTime",
+            "MainResults.s",
+            "MainResults.ETHIsFalse"
+          ]
+        },
+        {
+          "path": "eth/Solution.lean",
+          "blob": "176892178e49792ae41368c13bb4973bae035b29",
+          "declarations": [
+            "MainResults.ethIsFalse",
+            "MainResults.mainTheorem"
+          ]
+        }
+      ],
+      "boundary": "ETH target, different CNF and time ABI; not P=NP or H1"
+    },
+    {
+      "repository": "TSavo/eth-bridge",
+      "revision": "34f9ca204bed7fa6c595e56966773726e98dd3fd",
+      "toolchain": "leanprover/lean4:v4.33.1",
+      "status": "prior-art ledger donor; exact source fetched; third-party replay reported in anthropics/formal-math issue 36",
+      "files": [
+        {
+          "path": "bridge/Bridge/Main.lean",
+          "blob": "c5a33c3492eb326670448a3cba923e2fb6dd8a25",
+          "declarations": [
+            "Bridge.stepRep_sound",
+            "Bridge.rel_trace",
+            "Bridge.size_le_visitedSpace",
+            "Bridge.ethIsFalse_of_claim"
+          ]
+        },
+        {
+          "path": "bridge/Bridge/FrontEnd.lean",
+          "blob": "9e3d759c505989a483144db3030d2f0a3b7e3f00",
+          "declarations": [
+            "Bridge.pre_polyT",
+            "Bridge.pre_enc"
+          ]
+        },
+        {
+          "path": "bridge/Bridge/BitLength.lean",
+          "blob": "da74aca776af48d546f1a063530cd2160b4e4344",
+          "declarations": [
+            "Bridge.formulaBitLength_poly"
+          ]
+        }
+      ],
+      "boundary": "reuse frontend and simulation, not identity of OpenAI and Anthropic toolchains; bridge antecedent is a re-elaborated statement, not imported original proof"
+    },
+    {
+      "repository": "EdouardBonnet/cook-levin",
+      "revision": "905f2da2698d5b38002676f74632aa716e731389",
+      "toolchain": "Lean v4.33.0 (archive epoch)",
+      "mathlib": "db584cd6d46c (archive abbreviated pin)",
+      "archive": "https://laxarchive.org/lax-429075/",
+      "status": "new candidate donor; actual proof files fetched, full dependency closure not acquired",
+      "files": [
+        {
+          "path": "proofs/Lax429075Proofs/CircuitMachine.lean",
+          "declarations": [
+            "Lax429075Proofs.Streaming.verifier_polynomial_time",
+            "Lax429075Proofs.Streaming.circuit_machine"
+          ]
+        },
+        {
+          "path": "proofs/Lax429075Proofs/CookLevin.lean",
+          "blob": "34d7d63d7b85504443d6278011c02923ce4faf22",
+          "declarations": [
+            "Lax429075Proofs.sat_hard",
+            "Lax429075Proofs.cook_levin"
+          ]
+        },
+        {
+          "path": "proofs/Lax429075Proofs/Tseitin.lean",
+          "blob": "f60a51234f368c6c44f8dc9a50095663e8f984fd",
+          "declarations": [
+            "tseitin_correct",
+            "gate_correct"
+          ]
+        },
+        {
+          "path": "proofs/Lax429075Proofs/OutputMachine.lean",
+          "blob": "da3878d30399c87b945c8f24c824a7617318a4e4",
+          "declarations": [
+            "Code.polynomial_time"
+          ]
+        }
+      ],
+      "boundary": "strong candidate for uniform nested compiler; requires exact encoding/word model transport and separate toolchain, no implicit import"
+    },
+    {
+      "repository": "EdouardBonnet/classical-complexity",
+      "revision": "0c0840319318215fd7b36a9a822b81ce55cf6941",
+      "toolchain": "Lean v4.33.0 (archive epoch)",
+      "mathlib": "db584cd6d46c (archive abbreviated pin)",
+      "archive": "https://laxarchive.org/lax-434930/",
+      "files": [
+        {
+          "path": "proofs/Lax434930Proofs/ModelEquivalence.lean",
+          "blob": "b15c0c073e350815957c13f66ce3c3520f8c615d",
+          "declarations": [
+            "Lax434930Proofs.ModelEquivalence.singleTapeP_eq_P_closed",
+            "Lax434930Proofs.ModelEquivalence.singleTapeP_eq_P"
+          ]
+        },
+        {
+          "path": "proofs/Lax434930Proofs/StackToTape.lean",
+          "blob": "5258b977603fd33cc938e3ac1cc2cacce3e17346",
+          "declarations": [
+            "finiteStackP_subset_singleTapeP",
+            "P_subset_singleTapeP"
+          ]
+        }
+      ],
+      "boundary": "polynomial class equivalence not exponent-preserving simulation at H1's fixed N^1.01; need actual compact per-update scratch interface"
+    }
+  ],
+  "additionalCandidates": [
+    {
+      "repository": "cslib-community/complexitylib",
+      "revision": "7c66eb718fb2c1ea8d5037bc0bbee64912cfc030",
+      "pinSource": "https://github.com/carlostoledo1891/claimbox/blob/235fbfa90e7e19827be462431fd822c82ccaf5fc/lean/eth-bridge/lakefile.toml",
+      "status": "source retrieval failed at attempted paths; no import promoted",
+      "scope": "reported standard-machine ETH bridge and polynomial simulation; user-local build still unpaid"
+    },
+    {
+      "repository": "DominicBreuker/cook-levin-lean",
+      "status": "candidate only, repository overview; no pin or proof audit"
+    },
+    {
+      "repository": "uds-psl/cook-levin",
+      "status": "Coq precedent, source citation DOI 10.4230/LIPIcs.ITP.2021.20; cross-prover not direct import"
+    },
+    {
+      "repository": "Isabelle AFP Cook_Levin",
+      "source": "https://devel.isa-afp.org/entries/Cook_Levin.html",
+      "status": "cross-prover precedent only"
+    }
+  ],
+  "policy": "Reuse theorem owner before authoring generic proof; keep semantic equivalence, byte equality, exact step count, uniform resource bound, dependency pin, and kernel acceptance distinct. Do not upgrade recipient or add untested dependencies automatically. C1/H1/S1 remain open."
+}

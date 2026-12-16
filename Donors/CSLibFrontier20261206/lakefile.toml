@@ -1,0 +1,10 @@
+name = "DashiCSLibFrontierWeld"
+defaultTargets = ["DirectOwners"]
+
+[[require]]
+name = "cslib-frontier"
+git = "https://github.com/cslib-community/cslib-frontier"
+rev = "39bf4f39bb74e497204a508c06e3d308fa292e0f"
+
+[[lean_lib]]
+name = "DirectOwners"

@@ -1,0 +1,6 @@
+import Welds.PNPOriginalCNFUnaryBitEncodingExact
+
+#print axioms PNPOriginalCNFSyntax.literal_encoding_length
+#print axioms PNPOriginalCNFSyntax.clause_encoding_length
+#print axioms PNPOriginalCNFSyntax.cnf_encoding_length
+#print axioms PNPOriginalCNFSyntax.cnf_encoding_length_bound

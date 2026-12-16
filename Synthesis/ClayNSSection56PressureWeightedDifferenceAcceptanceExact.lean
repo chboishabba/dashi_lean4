@@ -1,0 +1,4 @@
+import Synthesis.NavierStokesOriginalPressureWeightedDifferenceExact
+
+#print axioms DASHI.NavierStokes.EuclideanMidpoint.original_pressure_cell_amplitude_bound
+#print axioms DASHI.NavierStokes.EuclideanMidpoint.original_pressure_cell_difference_bound

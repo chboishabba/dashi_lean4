@@ -1,0 +1,5 @@
+import Synthesis.NavierStokesOriginalMomentumUniformFourierTestBoundExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_raw_momentum_coefficient_energy_bound
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_raw_momentum_finite_test_energy_bound
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_raw_momentum_uniform_time_test_bound

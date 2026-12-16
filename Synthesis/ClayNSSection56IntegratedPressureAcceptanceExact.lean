@@ -1,0 +1,4 @@
+import Synthesis.NavierStokesOriginalPressureIntegratedTsumExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_integrated_pressure_abs_summable
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_pressure_time_tsum_exchange

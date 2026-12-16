@@ -1,0 +1,5 @@
+import Synthesis.NavierStokesOriginalMomentumTestLinearityExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_momentum_pair_add
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_momentum_pair_smul
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_momentum_pair_test_difference

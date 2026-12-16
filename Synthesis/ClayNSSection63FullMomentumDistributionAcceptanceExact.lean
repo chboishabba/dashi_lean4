@@ -1,0 +1,4 @@
+import Synthesis.NavierStokesOriginalFullMomentumFourierDistributionExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_raw_momentum_fourier_test_summable
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_raw_momentum_fourier_test_split

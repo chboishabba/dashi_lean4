@@ -1,0 +1,4 @@
+import Synthesis.NavierStokesOriginalSelectedPressureIntegralLimitExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_pressure_integral_limit_of_modal_error
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_selected_modal_pressure_integral_limit

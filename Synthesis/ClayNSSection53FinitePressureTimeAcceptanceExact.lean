@@ -1,0 +1,4 @@
+import Synthesis.NavierStokesOriginalFinitePressureTimeExchangeExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_finite_pressure_difference
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_finite_pressure_time_exchange

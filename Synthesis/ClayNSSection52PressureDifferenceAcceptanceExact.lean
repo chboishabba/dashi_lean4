@@ -1,0 +1,4 @@
+import Synthesis.NavierStokesOriginalPressureBilinearSeriesDifferenceExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_pressure_series_difference_exact
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_pressure_series_difference_zero_mode

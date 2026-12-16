@@ -1,0 +1,5 @@
+import Synthesis.NavierStokesOriginalMomentumFourierTruncationExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.originalMomentumTruncate_add_tail
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_momentum_truncation_error
+#print axioms DASHI.NavierStokes.PhysicalMixed.originalMomentumTail_zero_of_support

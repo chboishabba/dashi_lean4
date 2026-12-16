@@ -1,0 +1,5 @@
+import Synthesis.NavierStokesOriginalPressureGradientDistributionExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_pressure_gradient_test_summable
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_pressure_gradient_test_bound
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_pressure_gradient_zero_mode

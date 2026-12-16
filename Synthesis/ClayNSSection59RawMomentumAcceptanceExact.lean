@@ -1,0 +1,6 @@
+import Synthesis.NavierStokesOriginalRawMomentumIntegralWeldExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_raw_momentum_eq_projected
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_raw_momentum_primitive_eq
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_raw_momentum_integral_equation
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_selected_raw_momentum_integral_witness

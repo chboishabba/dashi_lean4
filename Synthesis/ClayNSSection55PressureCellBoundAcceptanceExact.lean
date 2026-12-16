@@ -1,0 +1,3 @@
+import Synthesis.NavierStokesOriginalPressureCellSquaredBoundExact
+
+#print axioms DASHI.NavierStokes.EuclideanMidpoint.original_pressure_cell_squared_bound

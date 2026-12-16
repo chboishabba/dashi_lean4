@@ -1,0 +1,4 @@
+import Synthesis.NavierStokesOriginalPressureSeriesWorkOrthogonalityExact
+
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_pressure_mode_work_zero
+#print axioms DASHI.NavierStokes.PhysicalMixed.original_pressure_zero_mode_work

@@ -171,7 +171,12 @@ theorem wardFrameVisibilitySuppliesForwardFloor
   have hcost : w.response ≤ w.effectiveCost := by
     have hmul := mul_le_mul_of_nonneg_left
       w.probeVarianceUpper w.effectiveCostNonnegative
-    nlinarith [w.variationalCertificate, hmul]
+    by_contra hnot
+    have hstrict : w.effectiveCost * w.response
+        < w.response * w.response :=
+      mul_lt_mul_of_pos_right (lt_of_not_ge hnot) w.responsePositive
+    exact (not_lt_of_ge
+      (le_trans w.variationalCertificate hmul)) hstrict
   exact le_trans w.sameObjectResponse (le_trans hcost w.gb3Receiver)
 
 theorem wardFrameVisibilitySameObjectCertificate
@@ -185,7 +190,12 @@ theorem wardFrameVisibilitySuppliesEffectiveCostFloor
   have hcost : w.response ≤ w.effectiveCost := by
     have hmul := mul_le_mul_of_nonneg_left
       w.probeVarianceUpper w.effectiveCostNonnegative
-    nlinarith [w.variationalCertificate, hmul]
+    by_contra hnot
+    have hstrict : w.effectiveCost * w.response
+        < w.response * w.response :=
+      mul_lt_mul_of_pos_right (lt_of_not_ge hnot) w.responsePositive
+    exact (not_lt_of_ge
+      (le_trans w.variationalCertificate hmul)) hstrict
   exact le_trans w.sameObjectResponse hcost
 
 /-!
@@ -222,7 +232,16 @@ theorem wardFrameRelativeEffectiveCostFloor
   have hResponse : 0 ≤ w.response :=
     le_trans (mul_nonneg hAlpha hD) w.responseLower
   have hSquared : (w.alpha * w.D) ^ 2 ≤ w.response ^ 2 := by
-    nlinarith [w.responseLower]
+    have hAlphaD : 0 ≤ w.alpha * w.D := mul_nonneg hAlpha hD
+    have hLeft :
+        (w.alpha * w.D) * (w.alpha * w.D)
+          ≤ w.response * (w.alpha * w.D) :=
+      mul_le_mul_of_nonneg_right w.responseLower hAlphaD
+    have hRight :
+        w.response * (w.alpha * w.D)
+          ≤ w.response * w.response :=
+      mul_le_mul_of_nonneg_left w.responseLower hResponse
+    simpa [pow_two] using le_trans hLeft hRight
   have hVarianceCost :
       w.effectiveCost * w.probeVariance
         ≤ w.effectiveCost * (w.beta * w.D) :=
@@ -232,7 +251,8 @@ theorem wardFrameRelativeEffectiveCostFloor
       (w.alpha * w.D) ^ 2
         ≤ w.effectiveCost * (w.beta * w.D) :=
     le_trans hSquared
-      (le_trans w.variationalCertificate hVarianceCost)
+      (le_trans (by simpa [pow_two] using w.variationalCertificate)
+        hVarianceCost)
   have hProduct :
       (w.alpha ^ 2 * w.D) * w.D
         ≤ (w.effectiveCost * w.beta) * w.D := by
@@ -508,7 +528,7 @@ inductive CSK10ForwardRoute where
   | uniformP33 (w : CSK10P33ForwardData) (deltaG : ℝ)
       (positiveDeltaG : 0 < deltaG) (floor : deltaG * w.D ≤ w.E)
 
-def CSK10ForwardRoute.floorData : CSK10ForwardRoute → CSK10ForwardFloor
+noncomputable def CSK10ForwardRoute.floorData : CSK10ForwardRoute → CSK10ForwardFloor
   | .feature w =>
       { D := w.D
       , E := w.E
@@ -528,7 +548,8 @@ def CSK10ForwardRoute.floorData : CSK10ForwardRoute → CSK10ForwardFloor
       , positiveDelta := w.netDeltaPositive
       , literalMarkedNormalization := w.literalMarkedNormalization
       , sameNormalization := w.sameNormalization
-      , floor := sameObjectFeatureVisibilitySuppliesForwardFloor w }
+      , floor := by simpa [sub_mul] using
+          (sameObjectFeatureVisibilitySuppliesForwardFloor w) }
   | .wardFrame w =>
       { D := w.D
       , E := w.E
@@ -730,7 +751,7 @@ def CSK10WardFrameVisibilityData.toPaidRoute
   , normalizationResidualNonnegative := w.normalizationResidualNonnegative
   , combinedResidualPaid := w.paidResidualBudget }
 
-def CSK10PaidForwardRoute.toIntermediate
+noncomputable def CSK10PaidForwardRoute.toIntermediate
     (paid : CSK10PaidForwardRoute)
     (backward : CSK10BackwardRequirement)
     (sameD : paid.route.floorData.D = backward.D)
@@ -753,7 +774,7 @@ def CSK10PaidForwardRoute.toIntermediate
   , remainderIdentity := remainderIdentity
   , residualBudget := paid.combinedResidualPaid }
 
-def CSK10PaidForwardRoute.sameWitness
+noncomputable def CSK10PaidForwardRoute.sameWitness
     (paid : CSK10PaidForwardRoute)
     (rate : ℝ)
     (slowReceiver : paid.route.floorData.E ≤

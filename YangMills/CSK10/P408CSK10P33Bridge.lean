@@ -72,14 +72,17 @@ def CSK10P33SameObjectBridge.paidRoute
   , movingMarkResidualNonnegative := w.residualsNonnegative.1
   , normalizationResidualNonnegative := add_nonneg
       w.residualsNonnegative.2.1 w.residualsNonnegative.2.2
-  , combinedResidualPaid := w.residualBudget }
+  , combinedResidualPaid := by
+      simpa [CSK10ForwardRoute.floorData, add_assoc] using
+        w.residualBudget }
 
 theorem p33BridgeProducesSameWitness
     (w : CSK10P33SameObjectBridge)
     (rate : ℝ)
     (slowReceiver :
       (w.paidRoute).route.floorData.E ≤
-        (rate + w.movingMarkResidual + w.normalizationResidual)
+      (rate + w.movingMarkResidual
+        + (w.normalizationResidual + w.asymptoticResidual))
           * (w.paidRoute).route.floorData.D)
     (rateBudget : rate ≤ (w.paidRoute).route.floorData.delta / 4) :
     False := by

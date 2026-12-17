@@ -8,6 +8,8 @@ uniform analytical reserve as a premise rather than silently proving it.
 -/
 namespace DASHI.YM.P408
 
+variable {ι : Type} [Nonempty ι]
+
 structure CSK10IndexedPhysicalReserveFamily (ι : Type) [Nonempty ι] where
   D : ι → ℝ
   effectiveCost : ι → ℝ
@@ -57,9 +59,13 @@ def CSK10IndexedPhysicalReserveFamily.paidRouteAt
       add_nonneg (w.normalizationResidualNonnegative i)
         (w.asymptoticResidualNonnegative i)
   , combinedResidualPaid := by
-      simpa using w.combinedResidualPaid i }
+      have h := w.combinedResidualPaid i
+      convert h using 1 <;> try ring
+      simp only [CSK10ForwardRoute.floorData,
+        CSK10IndexedPhysicalReserveFamily.featureAt]
+      ring_nf }
 
-theorem indexedReserveProducesSameWitness
+noncomputable def indexedReserveProducesSameWitness
     (w : CSK10IndexedPhysicalReserveFamily ι)
     (i : ι)
     (rate : ℝ)
@@ -84,7 +90,7 @@ theorem indexedReserveContradictsBackward
     (rateBudget : rate ≤ (w.paidRouteAt i).route.floorData.delta / 4) :
     False := by
   exact sameWitnessFloorContradictsSlowReceiver
-    (w.indexedReserveProducesSameWitness i rate slowReceiver rateBudget)
+    (indexedReserveProducesSameWitness w i rate slowReceiver rateBudget)
 
 theorem indexedReserveFamilyContradicts
     (w : CSK10IndexedPhysicalReserveFamily ι)
@@ -197,7 +203,8 @@ def CSK10UniformFarBandProducer.toPaidRouteFamily
       fun i => add_nonneg (w.family.normalizationResidualNonnegative i)
         (w.family.asymptoticResidualNonnegative i)
   , combinedResidualPaid := fun i => by
-      simpa [w.uniformRouteAt, add_assoc] using w.uniformPaidResidual i }
+      simpa [CSK10UniformFarBandProducer.uniformRouteAt, add_assoc]
+        using w.uniformPaidResidual i }
 
 /-!
 Indexed same-object feature producer.  This is the direct family form of
@@ -250,9 +257,12 @@ theorem CSK10UniformSameObjectFeatureProducer.uniformFloor
     le_of_lt (w.family.at i).positiveD
   have hlocal := sameObjectFeatureVisibilitySuppliesForwardFloor
     (w.family.at i)
+  have hlocal' : ((w.family.at i).delta - (w.family.at i).remainder)
+      * (w.family.at i).D ≤ (w.family.at i).E := by
+    simpa [sub_mul] using hlocal
   exact le_trans
     (mul_le_mul_of_nonneg_right (w.uniformNetDelta i) hD)
-    hlocal
+    hlocal'
 
 def CSK10UniformSameObjectFeatureProducer.uniformRouteAt
     (w : CSK10UniformSameObjectFeatureProducer ι) (i : ι) :
@@ -274,7 +284,8 @@ def CSK10UniformSameObjectFeatureProducer.toPaidRouteFamily
       add_nonneg (w.family.at i).normalizationResidualNonnegative
         (w.asymptoticResidualNonnegative i)
   , combinedResidualPaid := fun i => by
-      simpa [w.uniformRouteAt, add_assoc] using w.uniformPaidResidual i }
+      simpa [CSK10UniformSameObjectFeatureProducer.uniformRouteAt, add_assoc]
+        using w.uniformPaidResidual i }
 
 theorem indexedSameObjectFeatureFamilyProducesSameWitness
     (w : CSK10IndexedSameObjectFeatureFamily ι)
@@ -356,7 +367,7 @@ def CSK10IndexedPhysicalInsertionSpanFamily.toPaidRouteFamily
       (w.at i).normalizationResidualNonnegative
   , combinedResidualPaid := fun i => by
       simpa [CSK10ForwardRoute.floorData] using
-        (w.at i).paidResidualBudget }
+      (w.at i).paidResidualBudget }
 
 structure CSK10UniformPhysicalInsertionSpanProducer
     (ι : Type) [Nonempty ι] where
@@ -409,7 +420,8 @@ def CSK10UniformPhysicalInsertionSpanProducer.toPaidRouteFamily
       add_nonneg (w.family.at i).normalizationResidualNonnegative
         (w.asymptoticResidualNonnegative i)
   , combinedResidualPaid := fun i => by
-      simpa [w.uniformRouteAt, add_assoc] using w.uniformPaidResidual i }
+      simpa [CSK10UniformPhysicalInsertionSpanProducer.uniformRouteAt, add_assoc]
+        using w.uniformPaidResidual i }
 
 /-!
 Uniform producer wrapper.  An indexed family with unrelated positive deltas
@@ -460,7 +472,8 @@ def CSK10UniformWardFrameProducer.toPaidRouteFamily
   , normalizationResidualNonnegative := fun i =>
       (w.family.at i).normalizationResidualNonnegative
   , combinedResidualPaid := fun i => by
-      simpa [w.uniformRouteAt] using w.uniformPaidResidual i }
+      simpa [CSK10UniformWardFrameProducer.uniformRouteAt]
+        using w.uniformPaidResidual i }
 
 /-!
 Indexed P33 producer boundary.
@@ -528,7 +541,10 @@ def CSK10IndexedP33Family.toPaidRouteFamily
   , normalizationResidualNonnegative :=
       fun i => add_nonneg (w.normalizationResidualNonnegative i)
         (w.asymptoticResidualNonnegative i)
-  , combinedResidualPaid := w.combinedResidualPaid }
+  , combinedResidualPaid := by
+      intro i
+      simpa [add_assoc, CSK10ForwardRoute.floorData] using
+        w.combinedResidualPaid i }
 
 theorem indexedP33FamilyProducesSameWitness
     (w : CSK10IndexedP33Family ι)
@@ -589,7 +605,8 @@ def CSK10UniformP33Producer.toPaidRouteFamily
       add_nonneg (w.family.normalizationResidualNonnegative i)
         (w.family.asymptoticResidualNonnegative i)
   , combinedResidualPaid := fun i => by
-      simpa [w.uniformRouteAt, add_assoc] using w.uniformPaidResidual i }
+      simpa [CSK10UniformP33Producer.uniformRouteAt, add_assoc]
+        using w.uniformPaidResidual i }
 
 /-!
 Source-shaped P33 producer.  The selected owner naturally emits a common
@@ -620,14 +637,18 @@ def CSK10UniformP33BondProducer.p33At
   , literalMarkedNormalization :=
       w.family.literalMarkedNormalization i
   , sameNormalization := w.family.sameNormalization i
-  , floor := le_trans (w.uniformBondFloor i)
+  , floor := le_trans
+      (le_trans
+        (mul_le_mul_of_nonneg_left (w.family.markedDToBond i)
+          (le_of_lt w.positiveDeltaG))
+        (w.uniformBondFloor i))
       (w.family.p33HessianToResponse i) }
 
 def CSK10UniformP33BondProducer.uniformRouteAt
     (w : CSK10UniformP33BondProducer ι) (i : ι) :
     CSK10ForwardRoute :=
   .uniformP33 (w.p33At i) w.deltaG w.positiveDeltaG
-    ((w.p33At i).floor)
+    (by simpa using (w.p33At i).floor)
 
 def CSK10UniformP33BondProducer.toPaidRouteFamily
     (w : CSK10UniformP33BondProducer ι) :
@@ -642,7 +663,8 @@ def CSK10UniformP33BondProducer.toPaidRouteFamily
       add_nonneg (w.family.normalizationResidualNonnegative i)
         (w.family.asymptoticResidualNonnegative i)
   , combinedResidualPaid := fun i => by
-      simpa [w.uniformRouteAt, w.p33At, add_assoc]
+      simpa [CSK10UniformP33BondProducer.uniformRouteAt,
+        CSK10UniformP33BondProducer.p33At, add_assoc]
         using w.uniformPaidResidual i }
 
 def CSK10IndexedPhysicalReserveFamily.toPaidRouteFamily
@@ -658,7 +680,11 @@ def CSK10IndexedPhysicalReserveFamily.toPaidRouteFamily
         (w.asymptoticResidualNonnegative i)
   , combinedResidualPaid := by
       intro i
-      simpa [add_assoc] using w.combinedResidualPaid i }
+      have h := w.combinedResidualPaid i
+      convert h using 1 <;> try ring
+      simp only [CSK10ForwardRoute.floorData,
+        CSK10IndexedPhysicalReserveFamily.featureAt]
+      ring_nf }
 
 /-!
 The indexed family now exposes the literal middle node directly.  The
@@ -674,7 +700,7 @@ theorem CSK10BidiIntermediateFamily.contradicts
   let i : ι := Classical.choice (inferInstance : Nonempty ι)
   exact bidiIntermediateContradicts (w.at i)
 
-def CSK10IndexedPaidRouteFamily.toIntermediateAt
+noncomputable def CSK10IndexedPaidRouteFamily.toIntermediateAt
     (w : CSK10IndexedPaidRouteFamily ι) (i : ι)
     (backward : CSK10BackwardRequirement)
     (sameD : (w.paidRouteAt i).route.floorData.D = backward.D)
@@ -688,7 +714,7 @@ def CSK10IndexedPaidRouteFamily.toIntermediateAt
   (w.paidRouteAt i).toIntermediate backward sameD sameE sameDelta
     remainderIdentity
 
-def CSK10IndexedPaidRouteFamily.toIntermediateFamily
+noncomputable def CSK10IndexedPaidRouteFamily.toIntermediateFamily
     (w : CSK10IndexedPaidRouteFamily ι)
     (backward : ∀ i, CSK10BackwardRequirement)
     (sameD : ∀ i,
@@ -729,7 +755,7 @@ structure CSK10IndexedGB1Receiver
   rateBudget : ∀ i,
     rate i ≤ (w.paidRouteAt i).route.floorData.delta / 4
 
-def CSK10IndexedGB1Receiver.backwardAt
+noncomputable def CSK10IndexedGB1Receiver.backwardAt
     (w : CSK10IndexedPaidRouteFamily ι)
     (receiver : CSK10IndexedGB1Receiver w) (i : ι) :
     CSK10BackwardRequirement :=
@@ -750,7 +776,7 @@ def CSK10IndexedGB1Receiver.backwardAt
       (w.paidRouteAt i).movingMarkResidualNonnegative
       (w.paidRouteAt i).normalizationResidualNonnegative }
 
-def CSK10IndexedGB1Receiver.thresholdAt
+noncomputable def CSK10IndexedGB1Receiver.thresholdAt
     (w : CSK10IndexedPaidRouteFamily ι)
     (receiver : CSK10IndexedGB1Receiver w) (i : ι) :
     CSK10ThresholdData :=
@@ -781,12 +807,13 @@ theorem CSK10IndexedGB1Receiver.thresholdFamilyContradicts
   let i : ι := Classical.choice (inferInstance : Nonempty ι)
   exact receiver.thresholdContradicts w i
 
-def CSK10IndexedGB1Receiver.toIntermediateFamily
+noncomputable def CSK10IndexedGB1Receiver.toIntermediateFamily
     (w : CSK10IndexedPaidRouteFamily ι)
     (receiver : CSK10IndexedGB1Receiver w) :
     CSK10BidiIntermediateFamily ι :=
   { at := fun i =>
-      w.toIntermediateAt i (receiver.backwardAt i) rfl rfl rfl rfl }
+      w.toIntermediateAt i (CSK10IndexedGB1Receiver.backwardAt w receiver i)
+        rfl rfl rfl rfl }
 
 theorem CSK10IndexedGB1Receiver.contradicts
     (w : CSK10IndexedPaidRouteFamily ι)

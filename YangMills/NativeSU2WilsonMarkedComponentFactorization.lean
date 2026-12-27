@@ -4339,5 +4339,191 @@ theorem nativeReplicaComponentFiber_abs_sum_le_geometric_charge
           (Real.exp (|β| * 2) - 1)) ^ C.card := by
       rfl
 
+set_option maxHeartbeats 800000 in
+theorem nativeReplicaComponentFiber_abs_sum_tail_le
+    {L : ℕ} [NeZero L]
+    (β : ℝ) (hβ : 0 ≤ β) (hβpos : 0 < β)
+    (p : NativePlaquetteIndex L) (time : ℕ)
+    (hp : p ∈ nativePlaquetteSet L)
+    (hq : nativeTimeTranslateIndex p time ∈ nativePlaquetteSet L)
+    (hpq : p ≠ nativeTimeTranslateIndex p time)
+    (hsmall : (257 : ℝ) ^ 2 *
+        (4 * Real.exp (1028 * β) * (Real.exp (β * 2) - 1)) ≤ 1 / 5) :
+    (∑ C ∈ ((nativeConnectedReplicaClusters p
+        (nativeTimeTranslateIndex p time)).image
+          (fun x => nativeReplicaMarkedComponent x.1 x.2 p
+            (nativeTimeTranslateIndex p time))).filter
+          (fun C => nativePeriodicTimeDistance L time < C.card),
+      |∑ x ∈ nativeReplicaComponentFiber p
+          (nativeTimeTranslateIndex p time) C,
+          nativeNormalizedConnectedReplicaClusterWeight β p
+            (nativeTimeTranslateIndex p time) x|) ≤
+      (2 / (Real.exp (β * 2) - 1) ^ 2) *
+        (((257 : ℝ) ^ 2 *
+          (4 * Real.exp (1028 * β) * (Real.exp (β * 2) - 1))) ^
+            (nativePeriodicTimeDistance L time + 1)) /
+        (1 - (257 : ℝ) ^ 2 *
+          (4 * Real.exp (1028 * β) * (Real.exp (β * 2) - 1))) := by
+  classical
+  let q : NativePlaquetteIndex L := nativeTimeTranslateIndex p time
+  let d : ℕ := nativePeriodicTimeDistance L time
+  let a : ℝ := Real.exp (β * 2) - 1
+  let b : ℝ := 4 * Real.exp (1028 * β) * a
+  let r : ℝ := (257 : ℝ) ^ 2 * b
+  let K : Finset (Finset (NativePlaquetteIndex L)) :=
+    (nativeConnectedReplicaClusters p q).image
+      (fun x => nativeReplicaMarkedComponent x.1 x.2 p q)
+  let S : Finset (Finset (NativePlaquetteIndex L)) :=
+    K.filter (fun C => d < C.card)
+  let T : Finset ℕ := Finset.Ico (d + 1)
+      (Fintype.card (NativePlaquetteIndex L) + 1)
+  have ha_pos : 0 < a := by
+    dsimp [a]
+    exact sub_pos.mpr (Real.one_lt_exp_iff.mpr (by positivity))
+  have ha_nonneg : 0 ≤ a := ha_pos.le
+  have hb_nonneg : 0 ≤ b := by
+    dsimp [b]
+    positivity
+  have hr_nonneg : 0 ≤ r := by
+    dsimp [r]
+    positivity
+  have hr_small : r ≤ 1 / 5 := by
+    simpa [r, b, a, abs_of_nonneg hβ] using hsmall
+  have hr_lt_one : r < 1 := lt_of_le_of_lt hr_small (by norm_num)
+  have hden : 0 < 1 - r := sub_pos.mpr hr_lt_one
+  have hmaps : ∀ C ∈ S, C.card ∈ T := by
+    intro C hC
+    simp only [S, T, Finset.mem_filter, Finset.mem_Ico] at hC ⊢
+    have hle : C.card ≤ Fintype.card (NativePlaquetteIndex L) :=
+      Finset.card_le_univ C
+    exact ⟨hC.2, by omega⟩
+  have hpowtail :
+      (∑ C ∈ S, b ^ C.card) ≤
+        ∑ j ∈ T, (257 : ℝ) ^ (2 * j) * b ^ j := by
+    rw [← Finset.sum_fiberwise_of_maps_to hmaps]
+    apply Finset.sum_le_sum
+    intro j hj
+    let Sj : Finset (Finset (NativePlaquetteIndex L)) :=
+      S.filter (fun C => C.card = j)
+    have hj_ge : d + 1 ≤ j := (Finset.mem_Ico.mp hj).1
+    obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : j ≠ 0)
+    have hSj_sub :
+        Sj ⊆ (Finset.univ : Finset (Finset (NativePlaquetteIndex L))).filter
+          (fun C => p ∈ C ∧ C ∈ nativeConnectedPolymers L ∧
+            C.card = n + 1) := by
+      intro C hC
+      have hCS := Finset.mem_filter.mp hC
+      have hCK := Finset.mem_filter.mp hCS.1
+      have hmarked : C ∈ nativeConnectedMarkedPolymers L p q :=
+        nativeReplicaComponentImage_subset_connectedMarkedPolymers
+          p q hp hq hCK.1
+      have hroot : C ∈ nativeConnectedRootedPolymers L p :=
+        (Finset.mem_filter.mp hmarked).1
+      have hroot' := (Finset.mem_filter.mp hroot).2
+      exact Finset.mem_filter.mpr
+        ⟨Finset.mem_univ _, hroot'.2, hroot'.1, hCS.2⟩
+    have hcardSj : Sj.card ≤ 257 ^ (2 * (n + 1)) := by
+      have h1 := Finset.card_le_card hSj_sub
+      have h2 := NativeWalk.nativeConnectedPolymer_card_through_le p n
+      have h3 : 257 ^ (2 * n) ≤ 257 ^ (2 * (n + 1)) :=
+        Nat.pow_le_pow_right (by norm_num) (by omega)
+      exact h1.trans (h2.trans h3)
+    change (Finset.sum Sj (fun C => b ^ C.card)) ≤
+      (257 : ℝ) ^ (2 * (n + 1)) * b ^ (n + 1)
+    calc
+      Finset.sum Sj (fun C => b ^ C.card) =
+          (Sj.card : ℝ) * b ^ (n + 1) := by
+        calc
+          Finset.sum Sj (fun C => b ^ C.card) =
+              Finset.sum Sj (fun _ => b ^ (n + 1)) := by
+            apply Finset.sum_congr rfl
+            intro C hC
+            simpa using congrArg (fun m : ℕ => b ^ m)
+              (Finset.mem_filter.mp hC).2
+          _ = Sj.card • b ^ (n + 1) := by simp [Finset.sum_const]
+          _ = (Sj.card : ℝ) * b ^ (n + 1) := by simp [nsmul_eq_mul]
+      _ ≤ (257 : ℝ) ^ (2 * (n + 1)) * b ^ (n + 1) := by
+        exact mul_le_mul_of_nonneg_right (by exact_mod_cast hcardSj)
+          (pow_nonneg hb_nonneg _)
+  have hrewrite :
+      (∑ j ∈ T, (257 : ℝ) ^ (2 * j) * b ^ j) =
+        ∑ j ∈ T, r ^ j := by
+    apply Finset.sum_congr rfl
+    intro j hj
+    dsimp [r]
+    rw [pow_mul, mul_pow]
+    simp [b, mul_pow, mul_assoc]
+  have hgeom : (∑ j ∈ T, r ^ j) ≤ r ^ (d + 1) / (1 - r) := by
+    rw [Finset.sum_Ico_eq_sum_range]
+    have hfactor :
+        (∑ k ∈ Finset.range
+            (Fintype.card (NativePlaquetteIndex L) + 1 - (d + 1)),
+          r ^ (d + 1 + k)) =
+          r ^ (d + 1) *
+            ∑ k ∈ Finset.range
+              (Fintype.card (NativePlaquetteIndex L) + 1 - (d + 1)),
+            r ^ k := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro k hk
+      rw [pow_add]
+    rw [hfactor]
+    have hsum :
+        (∑ k ∈ Finset.range
+            (Fintype.card (NativePlaquetteIndex L) + 1 - (d + 1)), r ^ k) ≤
+          1 / (1 - r) := by
+      rw [geom_sum_eq hr_lt_one.ne, ← neg_div_neg_eq, neg_sub, neg_sub]
+      exact div_le_div_of_nonneg_right
+        (sub_le_self 1 (pow_nonneg hr_nonneg _)) hden.le
+    exact (mul_le_mul_of_nonneg_left hsum
+      (pow_nonneg hr_nonneg _)).trans_eq (by rw [mul_one_div])
+  have hcharge :
+      (∑ C ∈ S,
+        |∑ x ∈ nativeReplicaComponentFiber p q C,
+          nativeNormalizedConnectedReplicaClusterWeight β p q x|) ≤
+      (2 / a ^ 2) * (∑ C ∈ S, b ^ C.card) := by
+    rw [Finset.mul_sum]
+    apply Finset.sum_le_sum
+    intro C hC
+    have hCK := (Finset.mem_filter.mp hC).1
+    have hCsub : C ⊆ nativePlaquetteSet L := by
+      have hmarked := nativeReplicaComponentImage_subset_connectedMarkedPolymers
+        p q hp hq hCK
+      have hroot : C ∈ nativeConnectedRootedPolymers L p :=
+        (Finset.mem_filter.mp hmarked).1
+      have hconnected : C ∈ nativeConnectedPolymers L :=
+        (Finset.mem_filter.mp hroot).2.1
+      exact Finset.mem_powerset.mp (Finset.mem_filter.mp hconnected).1
+    have ha1 : a ≤ 1 := by
+      have hexp1028 : 1 ≤ Real.exp (1028 * β) :=
+        Real.one_le_exp (by positivity)
+      have hcoef : 0 ≤ (257 : ℝ) ^ 2 * 4 * Real.exp (1028 * β) := by
+        positivity
+      have hcoef_ge : 1 ≤ (257 : ℝ) ^ 2 * 4 * Real.exp (1028 * β) := by
+        nlinarith [hexp1028]
+      dsimp [r, b] at hr_small
+      nlinarith [hr_small]
+    have hchargeC := nativeReplicaComponentFiber_abs_sum_le_geometric_charge
+      β hβ hp hq hβpos hpq hCsub hCK (by
+        simpa [a, abs_of_nonneg hβ] using ha1)
+    simpa [q, a, b, abs_of_nonneg hβ] using hchargeC
+  calc
+    (∑ C ∈ S,
+        |∑ x ∈ nativeReplicaComponentFiber p q C,
+          nativeNormalizedConnectedReplicaClusterWeight β p q x|) ≤
+      (2 / a ^ 2) * (∑ C ∈ S, b ^ C.card) := hcharge
+    _ ≤ (2 / a ^ 2) * (∑ j ∈ T, r ^ j) := by
+      exact mul_le_mul_of_nonneg_left (hrewrite.symm ▸ hpowtail) (by positivity)
+    _ ≤ (2 / a ^ 2) * (r ^ (d + 1) / (1 - r)) :=
+      mul_le_mul_of_nonneg_left hgeom (by positivity)
+    _ = (2 / (Real.exp (β * 2) - 1) ^ 2) *
+        (((257 : ℝ) ^ 2 *
+          (4 * Real.exp (1028 * β) * (Real.exp (β * 2) - 1))) ^
+            (nativePeriodicTimeDistance L time + 1)) /
+        (1 - (257 : ℝ) ^ 2 *
+          (4 * Real.exp (1028 * β) * (Real.exp (β * 2) - 1))) := by
+      dsimp [a, b, r, d, q]
+      ring
+
 end
 end RequestProject.YangMills

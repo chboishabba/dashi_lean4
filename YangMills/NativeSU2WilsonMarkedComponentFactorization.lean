@@ -4507,6 +4507,46 @@ theorem nativeWilsonCMP116TwoSourcePartition_mixedLogDerivative_of_local_source
     (nativeWilsonTwoSourcePartition_mixedLogDerivative_of_eventually_ne
       (L := L) β hβ f g hLeft hRight hProduct hnear)
 
+/-! The literal neighborhood condition is automatic for the finite native
+observable: a sufficiently small source parameter makes the affine source
+line nonzero. -/
+theorem nativeWilsonCMP116TwoSourcePartition_mixedLogDerivative_of_auto_local_source
+    {L : ℕ} [NeZero L] (β : ℝ) (hβ : 0 ≤ β)
+    (left right : NativePlaquetteIndex L) (time : ℕ) :
+    HasDerivAt
+      (fun t => deriv
+        (fun s => Real.log
+          (nativeWilsonTwoSourcePartition β
+            (nativeWilsonCMP116Observable left)
+            (nativeWilsonCMP116TimeTranslate right time) s t)) 0)
+      (nativeWilsonProbabilityCovariance L β hβ
+        (nativeWilsonCMP116Observable left)
+        (nativeWilsonCMP116TimeTranslate right time)) 0 := by
+  let B : ℝ := nativeWilsonNormalizedExpectation L β
+    (nativeWilsonCMP116TimeTranslate right time)
+  have hsmall : ∀ᶠ t in 𝓝 (0 : ℝ), |t| * |B| < 1 := by
+    let ε : ℝ := 1 / (|B| + 1)
+    have hε : 0 < ε := by
+      dsimp [ε]
+      positivity
+    filter_upwards [
+      eventually_gt_nhds (show -ε < (0 : ℝ) by linarith),
+      eventually_lt_nhds hε] with t hlow hupp
+    have habs : |t| < ε := (abs_lt).2 ⟨hlow, hupp⟩
+    have hB : 0 ≤ |B| := abs_nonneg B
+    calc
+      |t| * |B| ≤ |t| * (|B| + 1) := by
+        nlinarith [abs_nonneg t]
+      _ < ε * (|B| + 1) := by
+        exact mul_lt_mul_of_pos_right habs (by positivity)
+      _ ≤ 1 := by
+        dsimp [ε]
+        have hden : 0 < |B| + 1 := by positivity
+        field_simp
+        exact le_rfl
+  exact nativeWilsonCMP116TwoSourcePartition_mixedLogDerivative_of_local_source
+    β hβ left right time (by simpa [B] using hsmall)
+
 /-! The component-cover estimate in the preceding theorem is often used
 through a geometric tail.  Expose its pointwise form on the same normalized
 replica carrier, keeping the explicit `2 * Z^2` normalization. -/

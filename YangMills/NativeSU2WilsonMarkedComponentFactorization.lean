@@ -4298,6 +4298,53 @@ theorem nativeWilsonTwoSourcePartition_mixedLogDerivative_eq_covariance
   rw [hcov]
   field_simp [hZ]
 
+/-! A literal source specialization of the preceding calculus receipt.  The
+marks are the native CMP116 plaquette and time-translated plaquette
+observables, rather than arbitrary bounded continuous functions.  This is
+still a finite native Lean theorem; it deliberately does not identify the
+native carrier with the Agda `originalWilsonMeasure`. -/
+theorem nativeWilsonCMP116TwoSourcePartition_mixedLogDerivative_eq_covariance
+    {L : ℕ} [NeZero L] (β : ℝ) (hβ : 0 ≤ β)
+    (left right : NativePlaquetteIndex L) (time : ℕ)
+    (hsourcePos : ∀ t : ℝ,
+      0 < nativeWilsonTwoSourcePartition β
+        (nativeWilsonCMP116Observable left)
+        (nativeWilsonCMP116TimeTranslate right time) 0 t) :
+    HasDerivAt
+      (fun t => deriv
+        (fun s => Real.log
+          (nativeWilsonTwoSourcePartition β
+            (nativeWilsonCMP116Observable left)
+            (nativeWilsonCMP116TimeTranslate right time) s t)) 0)
+      (nativeWilsonProbabilityCovariance L β hβ
+        (nativeWilsonCMP116Observable left)
+        (nativeWilsonCMP116TimeTranslate right time)) 0 := by
+  let μ : Measure (NativeLinks L) :=
+    ((nativeProductLinkHaar L : ProbabilityMeasure (NativeLinks L)) :
+      Measure (NativeLinks L))
+  let f : BoundedContinuousFunction (NativeLinks L) ℝ :=
+    nativeWilsonCMP116Observable left
+  let g : BoundedContinuousFunction (NativeLinks L) ℝ :=
+    nativeWilsonCMP116TimeTranslate right time
+  have hW : Integrable (nativeWilsonWeight L β) μ := by
+    exact native_wilson_weight_integrable L β hβ
+  have hLeft : Integrable
+      (fun links => nativeWilsonWeight L β links * f links) μ := by
+    exact hW.mul_bdd f.measurable.aestronglyMeasurable
+      (Filter.Eventually.of_forall f.norm_coe_le_norm)
+  have hRight : Integrable
+      (fun links => nativeWilsonWeight L β links * g links) μ := by
+    exact hW.mul_bdd g.measurable.aestronglyMeasurable
+      (Filter.Eventually.of_forall g.norm_coe_le_norm)
+  have hProduct : Integrable
+      (fun links => nativeWilsonWeight L β links * (f links * g links)) μ := by
+    exact hW.mul_bdd (f.measurable.mul g.measurable).aestronglyMeasurable
+      (Filter.Eventually.of_forall (fun links =>
+        (f * g).norm_coe_le_norm links))
+  simpa [μ, f, g] using
+    (nativeWilsonTwoSourcePartition_mixedLogDerivative_eq_covariance
+      (L := L) β hβ f g hLeft hRight hProduct hsourcePos)
+
 /-! The component-cover estimate in the preceding theorem is often used
 through a geometric tail.  Expose its pointwise form on the same normalized
 replica carrier, keeping the explicit `2 * Z^2` normalization. -/

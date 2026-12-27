@@ -46,7 +46,7 @@ theorem su2_positive_field_reflected_to_negative_measurable
   split <;> fun_prop
 
 /-- Assemble two positive copies and a shared boundary into one literal full link field. -/
-def su2AssembleReflectedPair
+noncomputable def su2AssembleReflectedPair
     (n : ℕ) [NeZero n]
     (left : SU2PositiveInteriorLinks n)
     (boundary : SU2BoundaryTemporalLinks n)
@@ -57,7 +57,7 @@ def su2AssembleReflectedPair
       (left, boundary, su2PositiveFieldReflectedToNegative n right))
 
 /-- Exact full finite Wilson density evaluated on the reflected-pair assembly. -/
-def literalSU2ReflectedPairWilsonDensity
+noncomputable def literalSU2ReflectedPairWilsonDensity
     (n : ℕ) [NeZero n]
     (β : ℝ)
     (left : SU2PositiveInteriorLinks n)

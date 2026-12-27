@@ -2,6 +2,7 @@ import Mathlib
 import YangMills.LiteralSU2FourDimensionalLattice
 import YangMills.LiteralSU2WilsonFirstVariation
 import YangMills.LiteralSU2BoundaryGaugeProjectionCut
+import YangMills.LiteralSU2MarkedWilsonResponse
 
 /-!
 # Literal SU(2) link right-exponential path: first coordinate
@@ -679,6 +680,74 @@ theorem literalSU2ReflectedPairWilsonDensity_eq_exp_neg_action
   rw [← Real.exp_sum]
   congr 1
   simp [Finset.sum_neg_distrib, Finset.mul_sum]
+
+theorem literalSU2ReflectedPairWilsonDensity_nonneg_le_one
+    {n : ℕ} [NeZero n]
+    (β : ℝ) (hβ : 0 ≤ β)
+    (left : SU2PositiveInteriorLinks n)
+    (boundary : SU2BoundaryTemporalLinks n)
+    (right : SU2PositiveInteriorLinks n) :
+    0 ≤ literalSU2ReflectedPairWilsonDensity n β left boundary right ∧
+      literalSU2ReflectedPairWilsonDensity n β left boundary right ≤ 1 := by
+  rw [literalSU2ReflectedPairWilsonDensity_eq_exp_neg_action]
+  constructor
+  · exact Real.exp_nonneg _
+  · rw [← Real.exp_zero]
+    exact Real.exp_le_exp.mpr (neg_nonpos.mpr
+      (su2_four_dimensional_wilson_action_bounds
+        (2 * n) (su2AssembleReflectedPair n left boundary right) β hβ).1)
+
+theorem literalSU2ReflectedPairWilsonDensity_integrable
+    {n : ℕ} [NeZero n]
+    (β : ℝ) (hβ : 0 ≤ β)
+    (left right : SU2PositiveInteriorLinks n) :
+    Integrable
+      (fun boundary : SU2BoundaryTemporalLinks n =>
+        literalSU2ReflectedPairWilsonDensity n β left boundary right)
+      (literalSU2BoundaryTemporalHaar n) := by
+  letI : Fintype (SU2BoundaryTemporalLinkIndex n) := Fintype.ofFinite _
+  let μ : Measure SU2PlaquetteHolonomy :=
+    ((literalSU2OneLinkHaar : ProbabilityMeasure SU2PlaquetteHolonomy) :
+      Measure SU2PlaquetteHolonomy)
+  letI : IsFiniteMeasure μ := by
+    dsimp [μ]
+    infer_instance
+  have hBoundary : literalSU2BoundaryTemporalHaar n =
+      Measure.pi (fun _ : SU2BoundaryTemporalLinkIndex n => μ) := by
+    rfl
+  rw [hBoundary]
+  have hassemble : Measurable (fun boundary : SU2BoundaryTemporalLinks n =>
+      su2AssembleReflectedPair n left boundary right) := by
+    have hfields : Measurable (fun boundary : SU2BoundaryTemporalLinks n =>
+        (left, boundary, su2PositiveFieldReflectedToNegative n right)) := by
+      exact measurable_const.prodMk
+        (measurable_id.prodMk measurable_const)
+    have hsector := (su2_literal_sector_assemble_measurable n).comp hfields
+    have hunflatten : Measurable
+        (@fourDimensionalUnflattenLinks SU2PlaquetteHolonomy _ (2 * n)) := by
+      unfold fourDimensionalUnflattenLinks
+      fun_prop
+    exact hunflatten.comp hsector
+  have hmeas : Measurable (fun boundary : SU2BoundaryTemporalLinks n =>
+      literalSU2ReflectedPairWilsonDensity n β left boundary right) := by
+    rw [show (fun boundary : SU2BoundaryTemporalLinks n =>
+        literalSU2ReflectedPairWilsonDensity n β left boundary right) =
+        (fun boundary => literalWilsonWeight (2 * n) β
+          (su2AssembleReflectedPair n left boundary right)) by
+      funext boundary
+      simpa [literalWilsonWeight] using
+        literalSU2ReflectedPairWilsonDensity_eq_exp_neg_action
+          β left boundary right]
+    exact (literal_wilson_weight_measurable (2 * n) β).comp hassemble
+  apply Integrable.of_bound
+    hmeas.aestronglyMeasurable
+    1
+  filter_upwards with boundary
+  rw [Real.norm_eq_abs, abs_of_nonneg
+    (literalSU2ReflectedPairWilsonDensity_nonneg_le_one β hβ
+      left boundary right).1]
+  exact (literalSU2ReflectedPairWilsonDensity_nonneg_le_one β hβ
+    left boundary right).2
 
 theorem hasDerivAt_literalSU2ReflectedPairWilsonDensity_of_action
     {n : ℕ} [NeZero n]

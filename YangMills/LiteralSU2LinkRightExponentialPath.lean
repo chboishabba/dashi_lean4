@@ -1453,84 +1453,6 @@ theorem hasDerivAt_literalSU2BoundaryGaugeProjectedWilsonKernel_of_pointwise_dom
     hMeas hInt hDMeas hBound hBoundInt hDiff
   simpa [μ] using h.2
 
-theorem hasDerivAt_literalSU2BoundaryGaugeProjectedWilsonKernel_selectedBoundaryTemporalRightBPath
-    {n : ℕ} [NeZero n]
-    (β : ℝ) (hβ : 0 ≤ β)
-    (left : SU2PositiveInteriorLinks n)
-    (right : SU2PositiveInteriorLinks n)
-    (p : SU2BoundaryTemporalLinkIndex n) (r : ℝ) :
-    HasDerivAt
-      (fun t => ∫ boundary : SU2BoundaryTemporalLinks n,
-        literalSU2ReflectedPairWilsonDensity n β left
-          (su2SelectedBoundaryTemporalRightBPath boundary p r t) right
-        ∂(literalSU2BoundaryTemporalHaar n))
-      (∫ boundary : SU2BoundaryTemporalLinks n,
-        literalSU2SelectedBoundaryWilsonDensityDerivativeAt
-          β left right p r 0 boundary
-        ∂(literalSU2BoundaryTemporalHaar n)) 0 := by
-  let path : SU2BoundaryTemporalLinks n → ℝ → SU2BoundaryTemporalLinks n :=
-    fun boundary t => su2SelectedBoundaryTemporalRightBPath boundary p r t
-  let D : ℝ → SU2BoundaryTemporalLinks n → ℝ :=
-    fun t boundary => literalSU2SelectedBoundaryWilsonDensityDerivativeAt
-      β left right p r t boundary
-  let bound : SU2BoundaryTemporalLinks n → ℝ := fun _boundary =>
-    β * (su2FourDimensionalPlaquettes (2 * n)).card * (512 * |r|)
-  have hMeasAll : ∀ t : ℝ,
-      Measurable (fun boundary : SU2BoundaryTemporalLinks n =>
-        literalSU2ReflectedPairWilsonDensity n β left
-          (path boundary t) right) := by
-    intro t
-    unfold path
-    rw [show (fun boundary : SU2BoundaryTemporalLinks n =>
-        literalSU2ReflectedPairWilsonDensity n β left
-          (su2SelectedBoundaryTemporalRightBPath boundary p r t) right) =
-        (fun boundary => Real.exp
-          (-su2FourDimensionalWilsonAction (2 * n)
-            (su2AssembleReflectedPair n left
-              (su2SelectedBoundaryTemporalRightBPath boundary p r t) right) β)) by
-      funext boundary
-      exact literalSU2ReflectedPairWilsonDensity_eq_exp_neg_action
-        β left (su2SelectedBoundaryTemporalRightBPath boundary p r t) right]
-    fun_prop
-  have hMeas : ∀ᶠ t in 𝓝 (0 : ℝ),
-      AEStronglyMeasurable
-        (fun boundary => literalSU2ReflectedPairWilsonDensity n β left
-          (path boundary t) right) (literalSU2BoundaryTemporalHaar n) := by
-    filter_upwards [] with t
-    exact (hMeasAll t).aestronglyMeasurable
-  have hzero : ∀ boundary : SU2BoundaryTemporalLinks n,
-      path boundary 0 = boundary := by
-    intro boundary
-    exact su2SelectedBoundaryTemporalRightBPath_zero boundary p r
-  have hInt : Integrable
-      (fun boundary => literalSU2ReflectedPairWilsonDensity n β left
-        (path boundary 0) right) (literalSU2BoundaryTemporalHaar n) := by
-    simp_rw [hzero]
-    exact literalSU2ReflectedPairWilsonDensity_integrable β hβ left right
-  have hDMeas : AEStronglyMeasurable (D 0)
-      (literalSU2BoundaryTemporalHaar n) := by
-    exact (measurable_literalSU2SelectedBoundaryWilsonDensityDerivativeAt
-      β left right p r 0).aestronglyMeasurable
-  have hBound : ∀ᵐ boundary ∂(literalSU2BoundaryTemporalHaar n),
-      ∀ t ∈ Metric.ball (0 : ℝ) 1, ‖D t boundary‖ ≤ bound boundary := by
-    filter_upwards [] with boundary t ht
-    exact norm_literalSU2SelectedBoundaryWilsonDensityDerivativeAt_le
-      β hβ left right p r t boundary
-  have hBoundInt : Integrable bound (literalSU2BoundaryTemporalHaar n) := by
-    exact integrable_literalSU2SelectedBoundaryWilsonDensityDerivativeMajorant β r
-  have hDiff : ∀ᵐ boundary ∂(literalSU2BoundaryTemporalHaar n),
-      ∀ t ∈ Metric.ball (0 : ℝ) 1,
-        HasDerivAt
-          (fun s => literalSU2ReflectedPairWilsonDensity n β left
-            (path boundary s) right)
-          (D t boundary) t := by
-    filter_upwards [] with boundary t ht
-    exact hasDerivAt_literalSU2ReflectedPairWilsonDensity_selectedBoundaryTemporalRightBPath_at
-      β left boundary right p r t
-  have h := hasDerivAt_literalSU2BoundaryGaugeProjectedWilsonKernel_of_pointwise_dominated_derivative
-    β left right path D hMeas hInt hDMeas bound hBound hBoundInt hDiff
-  simpa [path, D] using h
-
 /-! Exact finite reindexing needed for a physical boundary-coordinate path. -/
 
 theorem su2LiteralSectorAssemble_boundary_update_of_physical_ne
@@ -1846,5 +1768,83 @@ theorem measurable_literalSU2SelectedBoundaryWilsonDensityDerivativeAt
       literalSU2SelectedBoundaryWilsonDensityDerivativeAt β left right p r t boundary) := by
   unfold literalSU2SelectedBoundaryWilsonDensityDerivativeAt
   fun_prop
+
+theorem hasDerivAt_literalSU2BoundaryGaugeProjectedWilsonKernel_selectedBoundaryTemporalRightBPath
+    {n : ℕ} [NeZero n]
+    (β : ℝ) (hβ : 0 ≤ β)
+    (left : SU2PositiveInteriorLinks n)
+    (right : SU2PositiveInteriorLinks n)
+    (p : SU2BoundaryTemporalLinkIndex n) (r : ℝ) :
+    HasDerivAt
+      (fun t => ∫ boundary : SU2BoundaryTemporalLinks n,
+        literalSU2ReflectedPairWilsonDensity n β left
+          (su2SelectedBoundaryTemporalRightBPath boundary p r t) right
+        ∂(literalSU2BoundaryTemporalHaar n))
+      (∫ boundary : SU2BoundaryTemporalLinks n,
+        literalSU2SelectedBoundaryWilsonDensityDerivativeAt
+          β left right p r 0 boundary
+        ∂(literalSU2BoundaryTemporalHaar n)) 0 := by
+  let path : SU2BoundaryTemporalLinks n → ℝ → SU2BoundaryTemporalLinks n :=
+    fun boundary t => su2SelectedBoundaryTemporalRightBPath boundary p r t
+  let D : ℝ → SU2BoundaryTemporalLinks n → ℝ :=
+    fun t boundary => literalSU2SelectedBoundaryWilsonDensityDerivativeAt
+      β left right p r t boundary
+  let bound : SU2BoundaryTemporalLinks n → ℝ := fun _boundary =>
+    β * (su2FourDimensionalPlaquettes (2 * n)).card * (512 * |r|)
+  have hMeasAll : ∀ t : ℝ,
+      Measurable (fun boundary : SU2BoundaryTemporalLinks n =>
+        literalSU2ReflectedPairWilsonDensity n β left
+          (path boundary t) right) := by
+    intro t
+    unfold path
+    rw [show (fun boundary : SU2BoundaryTemporalLinks n =>
+        literalSU2ReflectedPairWilsonDensity n β left
+          (su2SelectedBoundaryTemporalRightBPath boundary p r t) right) =
+        (fun boundary => Real.exp
+          (-su2FourDimensionalWilsonAction (2 * n)
+            (su2AssembleReflectedPair n left
+              (su2SelectedBoundaryTemporalRightBPath boundary p r t) right) β)) by
+      funext boundary
+      exact literalSU2ReflectedPairWilsonDensity_eq_exp_neg_action
+        β left (su2SelectedBoundaryTemporalRightBPath boundary p r t) right]
+    fun_prop
+  have hMeas : ∀ᶠ t in 𝓝 (0 : ℝ),
+      AEStronglyMeasurable
+        (fun boundary => literalSU2ReflectedPairWilsonDensity n β left
+          (path boundary t) right) (literalSU2BoundaryTemporalHaar n) := by
+    filter_upwards [] with t
+    exact (hMeasAll t).aestronglyMeasurable
+  have hzero : ∀ boundary : SU2BoundaryTemporalLinks n,
+      path boundary 0 = boundary := by
+    intro boundary
+    exact su2SelectedBoundaryTemporalRightBPath_zero boundary p r
+  have hInt : Integrable
+      (fun boundary => literalSU2ReflectedPairWilsonDensity n β left
+        (path boundary 0) right) (literalSU2BoundaryTemporalHaar n) := by
+    simp_rw [hzero]
+    exact literalSU2ReflectedPairWilsonDensity_integrable β hβ left right
+  have hDMeas : AEStronglyMeasurable (D 0)
+      (literalSU2BoundaryTemporalHaar n) := by
+    exact (measurable_literalSU2SelectedBoundaryWilsonDensityDerivativeAt
+      β left right p r 0).aestronglyMeasurable
+  have hBound : ∀ᵐ boundary ∂(literalSU2BoundaryTemporalHaar n),
+      ∀ t ∈ Metric.ball (0 : ℝ) 1, ‖D t boundary‖ ≤ bound boundary := by
+    filter_upwards [] with boundary t ht
+    exact norm_literalSU2SelectedBoundaryWilsonDensityDerivativeAt_le
+      β hβ left right p r t boundary
+  have hBoundInt : Integrable bound (literalSU2BoundaryTemporalHaar n) := by
+    exact integrable_literalSU2SelectedBoundaryWilsonDensityDerivativeMajorant β r
+  have hDiff : ∀ᵐ boundary ∂(literalSU2BoundaryTemporalHaar n),
+      ∀ t ∈ Metric.ball (0 : ℝ) 1,
+        HasDerivAt
+          (fun s => literalSU2ReflectedPairWilsonDensity n β left
+            (path boundary s) right)
+          (D t boundary) t := by
+    filter_upwards [] with boundary t ht
+    exact hasDerivAt_literalSU2ReflectedPairWilsonDensity_selectedBoundaryTemporalRightBPath_at
+      β left boundary right p r t
+  have h := hasDerivAt_literalSU2BoundaryGaugeProjectedWilsonKernel_of_pointwise_dominated_derivative
+    β left right path D hMeas hInt hDMeas bound hBound hBoundInt hDiff
+  simpa [path, D] using h
 
 end RequestProject.YangMills

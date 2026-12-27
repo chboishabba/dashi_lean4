@@ -901,6 +901,20 @@ noncomputable def su2SelectedBoundaryTemporalRightBPath
     SU2BoundaryTemporalLinks n :=
   Function.update boundary p (su2RightBPath (boundary p) r t)
 
+theorem su2SelectedBoundaryTemporalRightBPath_add
+    {n : ℕ} [NeZero n]
+    (boundary : SU2BoundaryTemporalLinks n)
+    (p : SU2BoundaryTemporalLinkIndex n) (r t s : ℝ) :
+    su2SelectedBoundaryTemporalRightBPath boundary p r (t + s) =
+      su2SelectedBoundaryTemporalRightBPath
+        (su2SelectedBoundaryTemporalRightBPath boundary p r t) p r s := by
+  funext q
+  by_cases hq : q = p
+  · subst q
+    simp [su2SelectedBoundaryTemporalRightBPath, Function.update,
+      su2RightBPath_add]
+  · simp [su2SelectedBoundaryTemporalRightBPath, Function.update, hq]
+
 theorem su2LiteralSectorAssemble_boundary_readback_local
     {n : ℕ} [NeZero n]
     (fields : SU2LinkSectorFields n)

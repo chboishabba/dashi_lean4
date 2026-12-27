@@ -24,6 +24,34 @@ namespace RequestProject.YangMills
 open MeasureTheory
 open scoped Topology
 
+private theorem literal_su2_coordinate_abs_le_one
+    (i : Fin 4) (U : SU2PlaquetteHolonomy) :
+    |su2QuaternionCoordinate i U| ≤ 1 := by
+  fin_cases i
+  · simp only [su2QuaternionCoordinate, if_pos rfl]
+    have h := U.unit_quaternion
+    have ha : U.a ^ 2 ≤ 1 := by
+      nlinarith [sq_nonneg U.b, sq_nonneg U.c, sq_nonneg U.d]
+    nlinarith [sq_abs U.a]
+  · simp only [su2QuaternionCoordinate, Fin.mk.injEq, OfNat.ofNat,
+      OfNat.ofNat, if_false, if_pos rfl]
+    have h := U.unit_quaternion
+    have hb : U.b ^ 2 ≤ 1 := by
+      nlinarith [sq_nonneg U.a, sq_nonneg U.c, sq_nonneg U.d]
+    nlinarith [sq_abs U.b]
+  · simp only [su2QuaternionCoordinate, Fin.mk.injEq, OfNat.ofNat,
+      OfNat.ofNat, if_false, if_pos rfl]
+    have h := U.unit_quaternion
+    have hc : U.c ^ 2 ≤ 1 := by
+      nlinarith [sq_nonneg U.a, sq_nonneg U.b, sq_nonneg U.d]
+    nlinarith [sq_abs U.c]
+  · simp only [su2QuaternionCoordinate, Fin.mk.injEq, OfNat.ofNat,
+      OfNat.ofNat, if_false]
+    have h := U.unit_quaternion
+    have hd : U.d ^ 2 ≤ 1 := by
+      nlinarith [sq_nonneg U.a, sq_nonneg U.b, sq_nonneg U.c]
+    nlinarith [sq_abs U.d]
+
 noncomputable def su2PureBPath (x t : ℝ) : SU2PlaquetteHolonomy :=
   ⟨Real.cos (t * x), Real.sin (t * x), 0, 0, by
     nlinarith [Real.sin_sq_add_cos_sq (t * x)]⟩
@@ -71,9 +99,10 @@ theorem su2RightBPath_zero (U : SU2PlaquetteHolonomy) (x : ℝ) :
 theorem su2RightBPath_add (U : SU2PlaquetteHolonomy) (x t s : ℝ) :
     su2RightBPath U x (t + s) =
       su2RightBPath (su2RightBPath U x t) x s := by
+  have harg : (t + s) * x = t * x + s * x := by ring
   apply su2_holonomy_ext <;>
     simp [su2RightBPath_a, su2RightBPath_b, su2RightBPath_c,
-      su2RightBPath_d, Real.cos_add, Real.sin_add] <;> ring
+      su2RightBPath_d, harg, Real.cos_add, Real.sin_add] <;> ring
 
 theorem literalSU2LinkRightBPathDerivativeAtZero
     (U : SU2PlaquetteHolonomy) (x : ℝ) :
@@ -158,8 +187,275 @@ def su2RightBPathTangent (U : SU2PlaquetteHolonomy) (x : ℝ) : SU2Tangent :=
     c := U.d * x
     d := -U.c * x }
 
+private theorem abs_add8 (a b c d e f g h : ℝ) :
+    |a + b + c + d + e + f + g + h| ≤
+      |a| + |b| + |c| + |d| + |e| + |f| + |g| + |h| := by
+  have h₁ : |a + b| ≤ |a| + |b| := abs_add_le _ _
+  have h₂ : |a + b + c| ≤ |a + b| + |c| := abs_add_le _ _
+  have h₃ : |a + b + c + d| ≤ |a + b + c| + |d| := abs_add_le _ _
+  have h₄ : |a + b + c + d + e| ≤ |a + b + c + d| + |e| := abs_add_le _ _
+  have h₅ : |a + b + c + d + e + f| ≤
+      |a + b + c + d + e| + |f| := abs_add_le _ _
+  have h₆ : |a + b + c + d + e + f + g| ≤
+      |a + b + c + d + e + f| + |g| := abs_add_le _ _
+  have h₇ : |a + b + c + d + e + f + g + h| ≤
+      |a + b + c + d + e + f + g| + |h| := abs_add_le _ _
+  linarith
+
+private theorem su2TangentMul_coord_abs_le
+    (U V : SU2PlaquetteHolonomy) (T S : SU2Tangent) (M : ℝ)
+    (hM : 0 ≤ M)
+    (hUa : |U.a| ≤ 1) (hUb : |U.b| ≤ 1)
+    (hUc : |U.c| ≤ 1) (hUd : |U.d| ≤ 1)
+    (hVa : |V.a| ≤ 1) (hVb : |V.b| ≤ 1)
+    (hVc : |V.c| ≤ 1) (hVd : |V.d| ≤ 1)
+    (hTa : |T.a| ≤ M) (hTb : |T.b| ≤ M)
+    (hTc : |T.c| ≤ M) (hTd : |T.d| ≤ M)
+    (hSa : |S.a| ≤ M) (hSb : |S.b| ≤ M)
+    (hSc : |S.c| ≤ M) (hSd : |S.d| ≤ M) :
+    |(su2TangentMul U V T S).a| ≤ 8 * M ∧
+    |(su2TangentMul U V T S).b| ≤ 8 * M ∧
+    |(su2TangentMul U V T S).c| ≤ 8 * M ∧
+    |(su2TangentMul U V T S).d| ≤ 8 * M := by
+  have hTVaa : |T.a * V.a| ≤ M := by
+    rw [abs_mul]
+    calc
+      |T.a| * |V.a| ≤ M * 1 := mul_le_mul hTa hVa (abs_nonneg _) hM
+      _ = M := by ring
+  have hTVab : |T.a * V.b| ≤ M := by
+    rw [abs_mul]
+    calc
+      |T.a| * |V.b| ≤ M * 1 := mul_le_mul hTa hVb (abs_nonneg _) hM
+      _ = M := by ring
+  have hTVac : |T.a * V.c| ≤ M := by
+    rw [abs_mul]
+    calc
+      |T.a| * |V.c| ≤ M * 1 := mul_le_mul hTa hVc (abs_nonneg _) hM
+      _ = M := by ring
+  have hTVad : |T.a * V.d| ≤ M := by
+    rw [abs_mul]
+    calc
+      |T.a| * |V.d| ≤ M * 1 := mul_le_mul hTa hVd (abs_nonneg _) hM
+      _ = M := by ring
+  have hTVba : |T.b * V.a| ≤ M := by
+    rw [abs_mul]
+    calc
+      |T.b| * |V.a| ≤ M * 1 := mul_le_mul hTb hVa (abs_nonneg _) hM
+      _ = M := by ring
+  have hTVbb : |T.b * V.b| ≤ M := by
+    rw [abs_mul]
+    calc
+      |T.b| * |V.b| ≤ M * 1 := mul_le_mul hTb hVb (abs_nonneg _) hM
+      _ = M := by ring
+  have hTVbc : |T.b * V.c| ≤ M := by
+    rw [abs_mul]
+    calc
+      |T.b| * |V.c| ≤ M * 1 := mul_le_mul hTb hVc (abs_nonneg _) hM
+      _ = M := by ring
+  have hTVbd : |T.b * V.d| ≤ M := by
+    rw [abs_mul]
+    calc
+      |T.b| * |V.d| ≤ M * 1 := mul_le_mul hTb hVd (abs_nonneg _) hM
+      _ = M := by ring
+  have hTVca : |T.c * V.a| ≤ M := by
+    rw [abs_mul]
+    calc
+      |T.c| * |V.a| ≤ M * 1 := mul_le_mul hTc hVa (abs_nonneg _) hM
+      _ = M := by ring
+  have hTVcb : |T.c * V.b| ≤ M := by
+    rw [abs_mul]
+    calc
+      |T.c| * |V.b| ≤ M * 1 := mul_le_mul hTc hVb (abs_nonneg _) hM
+      _ = M := by ring
+  have hTVcc : |T.c * V.c| ≤ M := by
+    rw [abs_mul]
+    calc
+      |T.c| * |V.c| ≤ M * 1 := mul_le_mul hTc hVc (abs_nonneg _) hM
+      _ = M := by ring
+  have hTVcd : |T.c * V.d| ≤ M := by
+    rw [abs_mul]
+    calc
+      |T.c| * |V.d| ≤ M * 1 := mul_le_mul hTc hVd (abs_nonneg _) hM
+      _ = M := by ring
+  have hTVda : |T.d * V.a| ≤ M := by
+    rw [abs_mul]
+    calc
+      |T.d| * |V.a| ≤ M * 1 := mul_le_mul hTd hVa (abs_nonneg _) hM
+      _ = M := by ring
+  have hTVdb : |T.d * V.b| ≤ M := by
+    rw [abs_mul]
+    calc
+      |T.d| * |V.b| ≤ M * 1 := mul_le_mul hTd hVb (abs_nonneg _) hM
+      _ = M := by ring
+  have hTVdc : |T.d * V.c| ≤ M := by
+    rw [abs_mul]
+    calc
+      |T.d| * |V.c| ≤ M * 1 := mul_le_mul hTd hVc (abs_nonneg _) hM
+      _ = M := by ring
+  have hTVdd : |T.d * V.d| ≤ M := by
+    rw [abs_mul]
+    calc
+      |T.d| * |V.d| ≤ M * 1 := mul_le_mul hTd hVd (abs_nonneg _) hM
+      _ = M := by ring
+  have hUSaa : |U.a * S.a| ≤ M := by
+    rw [abs_mul]
+    calc
+      |U.a| * |S.a| ≤ 1 * M := mul_le_mul hUa hSa (abs_nonneg _) (by norm_num)
+      _ = M := by ring
+  have hUSab : |U.a * S.b| ≤ M := by
+    rw [abs_mul]
+    calc
+      |U.a| * |S.b| ≤ 1 * M := mul_le_mul hUa hSb (abs_nonneg _) (by norm_num)
+      _ = M := by ring
+  have hUSac : |U.a * S.c| ≤ M := by
+    rw [abs_mul]
+    calc
+      |U.a| * |S.c| ≤ 1 * M := mul_le_mul hUa hSc (abs_nonneg _) (by norm_num)
+      _ = M := by ring
+  have hUSad : |U.a * S.d| ≤ M := by
+    rw [abs_mul]
+    calc
+      |U.a| * |S.d| ≤ 1 * M := mul_le_mul hUa hSd (abs_nonneg _) (by norm_num)
+      _ = M := by ring
+  have hUSba : |U.b * S.a| ≤ M := by
+    rw [abs_mul]
+    calc
+      |U.b| * |S.a| ≤ 1 * M := mul_le_mul hUb hSa (abs_nonneg _) (by norm_num)
+      _ = M := by ring
+  have hUSbb : |U.b * S.b| ≤ M := by
+    rw [abs_mul]
+    calc
+      |U.b| * |S.b| ≤ 1 * M := mul_le_mul hUb hSb (abs_nonneg _) (by norm_num)
+      _ = M := by ring
+  have hUSca : |U.c * S.a| ≤ M := by
+    rw [abs_mul]
+    calc
+      |U.c| * |S.a| ≤ 1 * M := mul_le_mul hUc hSa (abs_nonneg _) (by norm_num)
+      _ = M := by ring
+  have hUScb : |U.c * S.b| ≤ M := by
+    rw [abs_mul]
+    calc
+      |U.c| * |S.b| ≤ 1 * M := mul_le_mul hUc hSb (abs_nonneg _) (by norm_num)
+      _ = M := by ring
+  have hUScd : |U.c * S.d| ≤ M := by
+    rw [abs_mul]
+    calc
+      |U.c| * |S.d| ≤ 1 * M := mul_le_mul hUc hSd (abs_nonneg _) (by norm_num)
+      _ = M := by ring
+  have hUSda : |U.d * S.a| ≤ M := by
+    rw [abs_mul]
+    calc
+      |U.d| * |S.a| ≤ 1 * M := mul_le_mul hUd hSa (abs_nonneg _) (by norm_num)
+      _ = M := by ring
+  have hUSdb : |U.d * S.b| ≤ M := by
+    rw [abs_mul]
+    calc
+      |U.d| * |S.b| ≤ 1 * M := mul_le_mul hUd hSb (abs_nonneg _) (by norm_num)
+      _ = M := by ring
+  have hUSdc : |U.d * S.c| ≤ M := by
+    rw [abs_mul]
+    calc
+      |U.d| * |S.c| ≤ 1 * M := mul_le_mul hUd hSc (abs_nonneg _) (by norm_num)
+      _ = M := by ring
+  have hUSdd : |U.d * S.d| ≤ M := by
+    rw [abs_mul]
+    calc
+      |U.d| * |S.d| ≤ 1 * M := mul_le_mul hUd hSd (abs_nonneg _) (by norm_num)
+      _ = M := by ring
+  have ha := abs_add8 (T.a * V.a) (U.a * S.a)
+    (-(T.b * V.b)) (-(U.b * S.b)) (-(T.c * V.c)) (-(U.c * S.c))
+    (-(T.d * V.d)) (-(U.d * S.d))
+  have hb := abs_add8 (T.a * V.b) (U.a * S.b)
+    (T.b * V.a) (U.b * S.a) (T.c * V.d) (U.c * S.d)
+    (-(T.d * V.c)) (-(U.d * S.c))
+  have hc := abs_add8 (T.a * V.c) (U.a * S.c)
+    (-(T.b * V.d)) (-(U.b * S.d)) (T.c * V.a) (U.c * S.a)
+    (T.d * V.b) (U.d * S.b)
+  have hd := abs_add8 (T.a * V.d) (U.a * S.d)
+    (T.b * V.c) (U.b * S.c) (-(T.c * V.b)) (-(U.c * S.b))
+    (T.d * V.a) (U.d * S.a)
+  constructor
+  · calc
+      |(su2TangentMul U V T S).a| ≤
+          |T.a * V.a| + |U.a * S.a| + |T.b * V.b| + |U.b * S.b| +
+            |T.c * V.c| + |U.c * S.c| + |T.d * V.d| + |U.d * S.d| := by
+              simpa [su2TangentMul, sub_eq_add_neg, abs_neg] using ha
+      _ ≤ 8 * M := by linarith
+  constructor
+  · calc
+      |(su2TangentMul U V T S).b| ≤
+          |T.a * V.b| + |U.a * S.b| + |T.b * V.a| + |U.b * S.a| +
+            |T.c * V.d| + |U.c * S.d| + |T.d * V.c| + |U.d * S.c| := by
+              simpa [su2TangentMul, sub_eq_add_neg, abs_neg] using hb
+      _ ≤ 8 * M := by linarith
+  constructor
+  · calc
+      |(su2TangentMul U V T S).c| ≤
+          |T.a * V.c| + |U.a * S.c| + |T.b * V.d| + |U.b * S.d| +
+            |T.c * V.a| + |U.c * S.a| + |T.d * V.b| + |U.d * S.b| := by
+              simpa [su2TangentMul, sub_eq_add_neg, abs_neg] using hc
+      _ ≤ 8 * M := by linarith
+  · calc
+      |(su2TangentMul U V T S).d| ≤
+          |T.a * V.d| + |U.a * S.d| + |T.b * V.c| + |U.b * S.c| +
+            |T.c * V.b| + |U.c * S.b| + |T.d * V.a| + |U.d * S.a| := by
+              simpa [su2TangentMul, sub_eq_add_neg, abs_neg] using hd
+      _ ≤ 8 * M := by linarith
+
 def su2ZeroTangent : SU2Tangent :=
   { a := 0, b := 0, c := 0, d := 0 }
+
+def su2SelectedLinkTangent {L : ℕ}
+    (links : SU2TorusLinks L)
+    (x₀ : SU2TorusSite L) (μ₀ : Fin 4) (r : ℝ)
+    (x : SU2TorusSite L) (μ : Fin 4) : SU2Tangent :=
+  if x = x₀ ∧ μ = μ₀ then
+    su2RightBPathTangent (links x₀ μ₀) r
+  else
+    su2ZeroTangent
+
+theorem su2SelectedLinkTangent_coords_abs_le
+    {L : ℕ} (links : SU2TorusLinks L)
+    (x₀ : SU2TorusSite L) (μ₀ : Fin 4) (r : ℝ)
+    (x : SU2TorusSite L) (μ : Fin 4) :
+    |(su2SelectedLinkTangent links x₀ μ₀ r x μ).a| ≤ |r| ∧
+    |(su2SelectedLinkTangent links x₀ μ₀ r x μ).b| ≤ |r| ∧
+    |(su2SelectedLinkTangent links x₀ μ₀ r x μ).c| ≤ |r| ∧
+    |(su2SelectedLinkTangent links x₀ μ₀ r x μ).d| ≤ |r| := by
+  by_cases h : x = x₀ ∧ μ = μ₀
+  · have ha : |(links x₀ μ₀).a| ≤ 1 := by
+      simpa [su2QuaternionCoordinate] using
+        literal_su2_coordinate_abs_le_one (0 : Fin 4) (links x₀ μ₀)
+    have hb : |(links x₀ μ₀).b| ≤ 1 := by
+      simpa [su2QuaternionCoordinate] using
+        literal_su2_coordinate_abs_le_one (1 : Fin 4) (links x₀ μ₀)
+    have hc : |(links x₀ μ₀).c| ≤ 1 := by
+      simpa [su2QuaternionCoordinate] using
+        literal_su2_coordinate_abs_le_one (2 : Fin 4) (links x₀ μ₀)
+    have hd : |(links x₀ μ₀).d| ≤ 1 := by
+      simpa [su2QuaternionCoordinate] using
+        literal_su2_coordinate_abs_le_one (3 : Fin 4) (links x₀ μ₀)
+    simp only [su2SelectedLinkTangent, if_pos h, su2RightBPathTangent]
+    constructor
+    · calc
+        |-((links x₀ μ₀).b * r)| = |(links x₀ μ₀).b| * |r| := by rw [abs_mul, abs_neg]
+        _ ≤ 1 * |r| := mul_le_mul_of_nonneg_right hb (abs_nonneg _)
+        _ = |r| := one_mul _
+    constructor
+    · calc
+        |(links x₀ μ₀).a * r| = |(links x₀ μ₀).a| * |r| := abs_mul _ _
+        _ ≤ 1 * |r| := mul_le_mul_of_nonneg_right ha (abs_nonneg _)
+        _ = |r| := one_mul _
+    constructor
+    · calc
+        |(links x₀ μ₀).d * r| = |(links x₀ μ₀).d| * |r| := abs_mul _ _
+        _ ≤ 1 * |r| := mul_le_mul_of_nonneg_right hd (abs_nonneg _)
+        _ = |r| := one_mul _
+    · calc
+        |-((links x₀ μ₀).c * r)| = |(links x₀ μ₀).c| * |r| := by rw [abs_mul, abs_neg]
+        _ ≤ 1 * |r| := mul_le_mul_of_nonneg_right hc (abs_nonneg _)
+        _ = |r| := one_mul _
+  · simp [su2SelectedLinkTangent, h, su2ZeroTangent]
 
 def su2PureBPathTangent (x : ℝ) : SU2Tangent :=
   { a := 0, b := x, c := 0, d := 0 }
@@ -433,6 +729,84 @@ def su2FourFactorTangent
     (su2TangentMul (U₁ * U₂) U₃
       (su2TangentMul U₁ U₂ T₁ T₂) T₃) T₄
 
+theorem su2FourFactorTangent_coord_abs_le
+    (U₁ U₂ U₃ U₄ : SU2PlaquetteHolonomy)
+    (T₁ T₂ T₃ T₄ : SU2Tangent) (M : ℝ) (hM : 0 ≤ M)
+    (hU₁a : |U₁.a| ≤ 1) (hU₁b : |U₁.b| ≤ 1)
+    (hU₁c : |U₁.c| ≤ 1) (hU₁d : |U₁.d| ≤ 1)
+    (hU₂a : |U₂.a| ≤ 1) (hU₂b : |U₂.b| ≤ 1)
+    (hU₂c : |U₂.c| ≤ 1) (hU₂d : |U₂.d| ≤ 1)
+    (hU₃a : |U₃.a| ≤ 1) (hU₃b : |U₃.b| ≤ 1)
+    (hU₃c : |U₃.c| ≤ 1) (hU₃d : |U₃.d| ≤ 1)
+    (hU₄a : |U₄.a| ≤ 1) (hU₄b : |U₄.b| ≤ 1)
+    (hU₄c : |U₄.c| ≤ 1) (hU₄d : |U₄.d| ≤ 1)
+    (hT₁a : |T₁.a| ≤ M) (hT₁b : |T₁.b| ≤ M)
+    (hT₁c : |T₁.c| ≤ M) (hT₁d : |T₁.d| ≤ M)
+    (hT₂a : |T₂.a| ≤ M) (hT₂b : |T₂.b| ≤ M)
+    (hT₂c : |T₂.c| ≤ M) (hT₂d : |T₂.d| ≤ M)
+    (hT₃a : |T₃.a| ≤ M) (hT₃b : |T₃.b| ≤ M)
+    (hT₃c : |T₃.c| ≤ M) (hT₃d : |T₃.d| ≤ M)
+    (hT₄a : |T₄.a| ≤ M) (hT₄b : |T₄.b| ≤ M)
+    (hT₄c : |T₄.c| ≤ M) (hT₄d : |T₄.d| ≤ M) :
+    |(su2FourFactorTangent U₁ U₂ U₃ U₄ T₁ T₂ T₃ T₄).a| ≤ 512 * M ∧
+    |(su2FourFactorTangent U₁ U₂ U₃ U₄ T₁ T₂ T₃ T₄).b| ≤ 512 * M ∧
+    |(su2FourFactorTangent U₁ U₂ U₃ U₄ T₁ T₂ T₃ T₄).c| ≤ 512 * M ∧
+    |(su2FourFactorTangent U₁ U₂ U₃ U₄ T₁ T₂ T₃ T₄).d| ≤ 512 * M := by
+  have h12 := su2TangentMul_coord_abs_le U₁ U₂ T₁ T₂ M hM
+    hU₁a hU₁b hU₁c hU₁d hU₂a hU₂b hU₂c hU₂d
+    hT₁a hT₁b hT₁c hT₁d hT₂a hT₂b hT₂c hT₂d
+  have h12M : 0 ≤ 8 * M := by linarith
+  have h12a : |(U₁ * U₂).a| ≤ 1 := by
+    simpa [su2QuaternionCoordinate] using
+      literal_su2_coordinate_abs_le_one (0 : Fin 4) (U₁ * U₂)
+  have h12b : |(U₁ * U₂).b| ≤ 1 := by
+    simpa [su2QuaternionCoordinate] using
+      literal_su2_coordinate_abs_le_one (1 : Fin 4) (U₁ * U₂)
+  have h12c : |(U₁ * U₂).c| ≤ 1 := by
+    simpa [su2QuaternionCoordinate] using
+      literal_su2_coordinate_abs_le_one (2 : Fin 4) (U₁ * U₂)
+  have h12d : |(U₁ * U₂).d| ≤ 1 := by
+    simpa [su2QuaternionCoordinate] using
+      literal_su2_coordinate_abs_le_one (3 : Fin 4) (U₁ * U₂)
+  have hT₃a' : |T₃.a| ≤ 8 * M := by linarith
+  have hT₃b' : |T₃.b| ≤ 8 * M := by linarith
+  have hT₃c' : |T₃.c| ≤ 8 * M := by linarith
+  have hT₃d' : |T₃.d| ≤ 8 * M := by linarith
+  have h123 := su2TangentMul_coord_abs_le (U₁ * U₂) U₃
+    (su2TangentMul U₁ U₂ T₁ T₂) T₃ (8 * M) h12M
+    h12a h12b h12c h12d hU₃a hU₃b hU₃c hU₃d
+    h12.1 h12.2.1 h12.2.2.1 h12.2.2.2
+    hT₃a' hT₃b' hT₃c' hT₃d'
+  have h123M : 0 ≤ 64 * M := by linarith
+  have h123a : |((U₁ * U₂) * U₃).a| ≤ 1 := by
+    simpa [su2QuaternionCoordinate] using
+      literal_su2_coordinate_abs_le_one (0 : Fin 4) ((U₁ * U₂) * U₃)
+  have h123b : |((U₁ * U₂) * U₃).b| ≤ 1 := by
+    simpa [su2QuaternionCoordinate] using
+      literal_su2_coordinate_abs_le_one (1 : Fin 4) ((U₁ * U₂) * U₃)
+  have h123c : |((U₁ * U₂) * U₃).c| ≤ 1 := by
+    simpa [su2QuaternionCoordinate] using
+      literal_su2_coordinate_abs_le_one (2 : Fin 4) ((U₁ * U₂) * U₃)
+  have h123d : |((U₁ * U₂) * U₃).d| ≤ 1 := by
+    simpa [su2QuaternionCoordinate] using
+      literal_su2_coordinate_abs_le_one (3 : Fin 4) ((U₁ * U₂) * U₃)
+  have hT₄a' : |T₄.a| ≤ 64 * M := by linarith
+  have hT₄b' : |T₄.b| ≤ 64 * M := by linarith
+  have hT₄c' : |T₄.c| ≤ 64 * M := by linarith
+  have hT₄d' : |T₄.d| ≤ 64 * M := by linarith
+  have hfinal := su2TangentMul_coord_abs_le ((U₁ * U₂) * U₃) U₄
+    (su2TangentMul (U₁ * U₂) U₃ (su2TangentMul U₁ U₂ T₁ T₂) T₃) T₄
+    (64 * M) h123M h123a h123b h123c h123d hU₄a hU₄b hU₄c hU₄d
+    h123.1 h123.2.1 h123.2.2.1 h123.2.2.2
+    hT₄a' hT₄b' hT₄c' hT₄d'
+  constructor
+  · linarith [hfinal.1]
+  constructor
+  · linarith [hfinal.2.1]
+  constructor
+  · linarith [hfinal.2.2.1]
+  · linarith [hfinal.2.2.2]
+
 theorem hasDerivAt_su2FourFactorProduct_coords
     (f₁ f₂ f₃ f₄ : ℝ → SU2PlaquetteHolonomy)
     (T₁ T₂ T₃ T₄ : SU2Tangent)
@@ -514,15 +888,6 @@ theorem su2SelectedLinkRightBPath_add {L : ℕ}
       simp [su2SelectedLinkRightBPath, su2RightBPath_add]
     · simp [su2SelectedLinkRightBPath, hμ]
   · simp [su2SelectedLinkRightBPath, hx]
-
-def su2SelectedLinkTangent {L : ℕ}
-    (links : SU2TorusLinks L)
-    (x₀ : SU2TorusSite L) (μ₀ : Fin 4) (r : ℝ)
-    (x : SU2TorusSite L) (μ : Fin 4) : SU2Tangent :=
-  if x = x₀ ∧ μ = μ₀ then
-    su2RightBPathTangent (links x₀ μ₀) r
-  else
-    su2ZeroTangent
 
 theorem measurable_su2SelectedLinkTangent_a {L : ℕ}
     (x₀ : SU2TorusSite L) (μ₀ : Fin 4) (r : ℝ)
@@ -665,6 +1030,73 @@ def su2SelectedPlaquetteTangent {L : ℕ}
     (su2TangentInv (su2SelectedLinkTangent links x₀ μ₀ r
       (su2Shift p.1 p.2.2) p.2.1))
     (su2TangentInv (su2SelectedLinkTangent links x₀ μ₀ r p.1 p.2.2))
+
+theorem su2SelectedPlaquetteTangent_a_abs_le
+    {L : ℕ} (links : SU2TorusLinks L)
+    (x₀ : SU2TorusSite L) (μ₀ : Fin 4) (r : ℝ)
+    (p : SU2TorusSite L × Fin 4 × Fin 4) :
+    |(su2SelectedPlaquetteTangent links x₀ μ₀ r p).a| ≤ 512 * |r| := by
+  have hunit : ∀ (U : SU2PlaquetteHolonomy),
+      |U.a| ≤ 1 ∧ |U.b| ≤ 1 ∧ |U.c| ≤ 1 ∧ |U.d| ≤ 1 := by
+    intro U
+    have ha := literal_su2_coordinate_abs_le_one (0 : Fin 4) U
+    have hb := literal_su2_coordinate_abs_le_one (1 : Fin 4) U
+    have hc := literal_su2_coordinate_abs_le_one (2 : Fin 4) U
+    have hd := literal_su2_coordinate_abs_le_one (3 : Fin 4) U
+    simpa [su2QuaternionCoordinate] using ⟨ha, hb, hc, hd⟩
+  have hT1 := su2SelectedLinkTangent_coords_abs_le links x₀ μ₀ r
+    p.1 p.2.1
+  have hT2 := su2SelectedLinkTangent_coords_abs_le links x₀ μ₀ r
+    (su2Shift p.1 p.2.1) p.2.2
+  have hT3base := su2SelectedLinkTangent_coords_abs_le links x₀ μ₀ r
+    (su2Shift p.1 p.2.2) p.2.1
+  have hT4base := su2SelectedLinkTangent_coords_abs_le links x₀ μ₀ r
+    p.1 p.2.2
+  have hT3 :
+      |(su2TangentInv (su2SelectedLinkTangent links x₀ μ₀ r
+        (su2Shift p.1 p.2.2) p.2.1)).a| ≤ |r| ∧
+      |(su2TangentInv (su2SelectedLinkTangent links x₀ μ₀ r
+        (su2Shift p.1 p.2.2) p.2.1)).b| ≤ |r| ∧
+      |(su2TangentInv (su2SelectedLinkTangent links x₀ μ₀ r
+        (su2Shift p.1 p.2.2) p.2.1)).c| ≤ |r| ∧
+      |(su2TangentInv (su2SelectedLinkTangent links x₀ μ₀ r
+        (su2Shift p.1 p.2.2) p.2.1)).d| ≤ |r| := by
+    simpa [su2TangentInv] using hT3base
+  have hT4 :
+      |(su2TangentInv (su2SelectedLinkTangent links x₀ μ₀ r
+        p.1 p.2.2)).a| ≤ |r| ∧
+      |(su2TangentInv (su2SelectedLinkTangent links x₀ μ₀ r
+        p.1 p.2.2)).b| ≤ |r| ∧
+      |(su2TangentInv (su2SelectedLinkTangent links x₀ μ₀ r
+        p.1 p.2.2)).c| ≤ |r| ∧
+      |(su2TangentInv (su2SelectedLinkTangent links x₀ μ₀ r
+        p.1 p.2.2)).d| ≤ |r| := by
+    simpa [su2TangentInv] using hT4base
+  have hU1 := hunit (links p.1 p.2.1)
+  have hU2 := hunit (links (su2Shift p.1 p.2.1) p.2.2)
+  have hU3 := hunit ((links (su2Shift p.1 p.2.2) p.2.1)⁻¹)
+  have hU4 := hunit ((links p.1 p.2.2)⁻¹)
+  have h := su2FourFactorTangent_coord_abs_le
+    (links p.1 p.2.1)
+    (links (su2Shift p.1 p.2.1) p.2.2)
+    ((links (su2Shift p.1 p.2.2) p.2.1)⁻¹)
+    ((links p.1 p.2.2)⁻¹)
+    (su2SelectedLinkTangent links x₀ μ₀ r p.1 p.2.1)
+    (su2SelectedLinkTangent links x₀ μ₀ r
+      (su2Shift p.1 p.2.1) p.2.2)
+    (su2TangentInv (su2SelectedLinkTangent links x₀ μ₀ r
+      (su2Shift p.1 p.2.2) p.2.1))
+    (su2TangentInv (su2SelectedLinkTangent links x₀ μ₀ r p.1 p.2.2))
+    |r| (abs_nonneg r)
+    hU1.1 hU1.2.1 hU1.2.2.1 hU1.2.2.2
+    hU2.1 hU2.2.1 hU2.2.2.1 hU2.2.2.2
+    hU3.1 hU3.2.1 hU3.2.2.1 hU3.2.2.2
+    hU4.1 hU4.2.1 hU4.2.2.1 hU4.2.2.2
+    hT1.1 hT1.2.1 hT1.2.2.1 hT1.2.2.2
+    hT2.1 hT2.2.1 hT2.2.2.1 hT2.2.2.2
+    hT3.1 hT3.2.1 hT3.2.2.1 hT3.2.2.2
+    hT4.1 hT4.2.1 hT4.2.2.1 hT4.2.2.2
+  exact h.1
 
 theorem hasDerivAt_su2SelectedPlaquetteWilsonCost
     {L : ℕ} (links : SU2TorusLinks L)
@@ -1207,6 +1639,63 @@ noncomputable def literalSU2SelectedBoundaryWilsonDensityDerivativeAt
     (-su2FourDimensionalWilsonAction (2 * n)
       (su2AssembleReflectedPair n left
         (su2SelectedBoundaryTemporalRightBPath boundary p r t) right) β)
+
+theorem norm_literalSU2SelectedBoundaryWilsonDensityDerivativeAt_le
+    {n : ℕ} [NeZero n]
+    (β : ℝ) (hβ : 0 ≤ β)
+    (left : SU2PositiveInteriorLinks n)
+    (right : SU2PositiveInteriorLinks n)
+    (p : SU2BoundaryTemporalLinkIndex n) (r t : ℝ)
+    (boundary : SU2BoundaryTemporalLinks n) :
+    ‖literalSU2SelectedBoundaryWilsonDensityDerivativeAt β left right p r t boundary‖ ≤
+      β * (su2FourDimensionalPlaquettes (2 * n)).card * (512 * |r|) := by
+  let links := su2AssembleReflectedPair n left
+    (su2SelectedBoundaryTemporalRightBPath boundary p r t) right
+  let plaquettes := su2FourDimensionalPlaquettes (2 * n)
+  have hTang : ∀ q ∈ plaquettes,
+      |(su2SelectedPlaquetteTangent links p.1.1 p.1.2 r q).a| ≤ 512 * |r| := by
+    intro q hq
+    exact su2SelectedPlaquetteTangent_a_abs_le links p.1.1 p.1.2 r q
+  have hsum :
+      |∑ q ∈ plaquettes,
+        -(su2SelectedPlaquetteTangent links p.1.1 p.1.2 r q).a| ≤
+        plaquettes.card * (512 * |r|) := by
+    calc
+      |∑ q ∈ plaquettes,
+          -(su2SelectedPlaquetteTangent links p.1.1 p.1.2 r q).a| ≤
+          ∑ q ∈ plaquettes,
+            |-(su2SelectedPlaquetteTangent links p.1.1 p.1.2 r q).a| := by
+              exact Finset.abs_sum_le_sum_abs _ _
+      _ ≤ ∑ _q ∈ plaquettes, 512 * |r| := by
+            gcongr q hq
+            rw [abs_neg]
+            exact hTang q hq
+      _ = plaquettes.card * (512 * |r|) := by ring
+  have hA : 0 ≤ su2FourDimensionalWilsonAction (2 * n) links β := by
+    exact (su2_four_dimensional_wilson_action_bounds (2 * n) links β hβ).1
+  have hExp : 0 ≤ Real.exp
+      (-su2FourDimensionalWilsonAction (2 * n) links β) ∧
+      Real.exp (-su2FourDimensionalWilsonAction (2 * n) links β) ≤ 1 := by
+    constructor
+    · exact Real.exp_nonneg _
+    · rw [← Real.exp_zero]
+      exact Real.exp_le_exp.mpr (neg_nonpos.mpr hA)
+  change ‖-(β * ∑ q ∈ plaquettes,
+      -(su2SelectedPlaquetteTangent links p.1.1 p.1.2 r q).a) *
+      Real.exp (-su2FourDimensionalWilsonAction (2 * n) links β)‖ ≤ _
+  rw [norm_eq_abs, abs_mul, abs_neg, abs_of_nonneg hβ]
+  calc
+    β * |∑ q ∈ plaquettes,
+        -(su2SelectedPlaquetteTangent links p.1.1 p.1.2 r q).a| *
+        Real.exp (-su2FourDimensionalWilsonAction (2 * n) links β) ≤
+        β * (plaquettes.card * (512 * |r|)) *
+          Real.exp (-su2FourDimensionalWilsonAction (2 * n) links β) := by
+            gcongr
+            exact hsum
+    _ ≤ β * (plaquettes.card * (512 * |r|)) * 1 := by
+          gcongr
+          exact hExp.2
+    _ = β * plaquettes.card * (512 * |r|) := by ring
 
 theorem measurable_literalSU2SelectedBoundaryWilsonDensityDerivativeAt
     {n : ℕ} [NeZero n]

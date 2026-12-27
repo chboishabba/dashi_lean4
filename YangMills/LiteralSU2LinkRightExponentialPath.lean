@@ -68,6 +68,12 @@ theorem su2RightBPath_zero (U : SU2PlaquetteHolonomy) (x : ℝ) :
     su2RightBPath U x 0 = U := by
   simp [su2RightBPath, su2PureBPath_zero]
 
+theorem su2RightBPath_add (U : SU2PlaquetteHolonomy) (x t s : ℝ) :
+    su2RightBPath U x (t + s) =
+      su2RightBPath (su2RightBPath U x t) x s := by
+  apply su2_holonomy_ext <;>
+    simp [su2RightBPath, su2PureBPath, Real.cos_add, Real.sin_add] <;> ring
+
 theorem literalSU2LinkRightBPathDerivativeAtZero
     (U : SU2PlaquetteHolonomy) (x : ℝ) :
     HasDerivAt (fun t : ℝ => (su2RightBPath U x t).a) (-U.b * x) 0 ∧

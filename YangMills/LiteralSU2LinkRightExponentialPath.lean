@@ -524,6 +524,46 @@ def su2SelectedLinkTangent {L : ℕ}
   else
     su2ZeroTangent
 
+theorem measurable_su2SelectedLinkTangent_a {L : ℕ}
+    (x₀ : SU2TorusSite L) (μ₀ : Fin 4) (r : ℝ)
+    (x : SU2TorusSite L) (μ : Fin 4) :
+    Measurable (fun links : SU2TorusLinks L =>
+      (su2SelectedLinkTangent links x₀ μ₀ r x μ).a) := by
+  by_cases h : x = x₀ ∧ μ = μ₀
+  · simp [su2SelectedLinkTangent, h, su2RightBPathTangent]
+    fun_prop
+  · simp [su2SelectedLinkTangent, h, su2ZeroTangent]
+
+theorem measurable_su2SelectedLinkTangent_b {L : ℕ}
+    (x₀ : SU2TorusSite L) (μ₀ : Fin 4) (r : ℝ)
+    (x : SU2TorusSite L) (μ : Fin 4) :
+    Measurable (fun links : SU2TorusLinks L =>
+      (su2SelectedLinkTangent links x₀ μ₀ r x μ).b) := by
+  by_cases h : x = x₀ ∧ μ = μ₀
+  · simp [su2SelectedLinkTangent, h, su2RightBPathTangent]
+    fun_prop
+  · simp [su2SelectedLinkTangent, h, su2ZeroTangent]
+
+theorem measurable_su2SelectedLinkTangent_c {L : ℕ}
+    (x₀ : SU2TorusSite L) (μ₀ : Fin 4) (r : ℝ)
+    (x : SU2TorusSite L) (μ : Fin 4) :
+    Measurable (fun links : SU2TorusLinks L =>
+      (su2SelectedLinkTangent links x₀ μ₀ r x μ).c) := by
+  by_cases h : x = x₀ ∧ μ = μ₀
+  · simp [su2SelectedLinkTangent, h, su2RightBPathTangent]
+    fun_prop
+  · simp [su2SelectedLinkTangent, h, su2ZeroTangent]
+
+theorem measurable_su2SelectedLinkTangent_d {L : ℕ}
+    (x₀ : SU2TorusSite L) (μ₀ : Fin 4) (r : ℝ)
+    (x : SU2TorusSite L) (μ : Fin 4) :
+    Measurable (fun links : SU2TorusLinks L =>
+      (su2SelectedLinkTangent links x₀ μ₀ r x μ).d) := by
+  by_cases h : x = x₀ ∧ μ = μ₀
+  · simp [su2SelectedLinkTangent, h, su2RightBPathTangent]
+    fun_prop
+  · simp [su2SelectedLinkTangent, h, su2ZeroTangent]
+
 theorem hasDerivAt_su2SelectedLinkRightBPath_coords
     {L : ℕ} (links : SU2TorusLinks L)
     (x₀ : SU2TorusSite L) (μ₀ : Fin 4) (r : ℝ)

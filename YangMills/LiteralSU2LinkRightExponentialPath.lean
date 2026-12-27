@@ -1697,6 +1697,26 @@ theorem norm_literalSU2SelectedBoundaryWilsonDensityDerivativeAt_le
           exact hExp.2
     _ = β * plaquettes.card * (512 * |r|) := by ring
 
+theorem integrable_literalSU2SelectedBoundaryWilsonDensityDerivativeMajorant
+    {n : ℕ} [NeZero n]
+    (β : ℝ) (r : ℝ) :
+    Integrable
+      (fun _boundary : SU2BoundaryTemporalLinks n =>
+        β * (su2FourDimensionalPlaquettes (2 * n)).card * (512 * |r|))
+      (literalSU2BoundaryTemporalHaar n) := by
+  letI : Fintype (SU2BoundaryTemporalLinkIndex n) := Fintype.ofFinite _
+  let μ : Measure SU2PlaquetteHolonomy :=
+    ((literalSU2OneLinkHaar : ProbabilityMeasure SU2PlaquetteHolonomy) :
+      Measure SU2PlaquetteHolonomy)
+  letI : IsFiniteMeasure μ := by
+    dsimp [μ]
+    infer_instance
+  have hBoundary : literalSU2BoundaryTemporalHaar n =
+      Measure.pi (fun _ : SU2BoundaryTemporalLinkIndex n => μ) := by
+    rfl
+  rw [hBoundary]
+  exact integrable_const _
+
 theorem measurable_literalSU2SelectedBoundaryWilsonDensityDerivativeAt
     {n : ℕ} [NeZero n]
     (β : ℝ) (left : SU2PositiveInteriorLinks n)

@@ -499,6 +499,21 @@ noncomputable def su2SelectedLinkRightBPath {L : ℕ}
   Function.update links x₀
     (Function.update (links x₀) μ₀ (su2RightBPath (links x₀ μ₀) r t))
 
+theorem su2SelectedLinkRightBPath_add {L : ℕ}
+    (links : SU2TorusLinks L)
+    (x₀ : SU2TorusSite L) (μ₀ : Fin 4) (r t s : ℝ) :
+    su2SelectedLinkRightBPath links x₀ μ₀ r (t + s) =
+      su2SelectedLinkRightBPath
+        (su2SelectedLinkRightBPath links x₀ μ₀ r t) x₀ μ₀ r s := by
+  funext x μ
+  by_cases hx : x = x₀
+  · subst x
+    by_cases hμ : μ = μ₀
+    · subst μ
+      simp [su2SelectedLinkRightBPath, su2RightBPath_add]
+    · simp [su2SelectedLinkRightBPath, hμ]
+  · simp [su2SelectedLinkRightBPath, hx]
+
 def su2SelectedLinkTangent {L : ℕ}
     (links : SU2TorusLinks L)
     (x₀ : SU2TorusSite L) (μ₀ : Fin 4) (r : ℝ)
@@ -704,6 +719,43 @@ theorem literalSU2WilsonActionSelectedLinkRightBPathDerivativeAtZero
   intro p hp
   simpa [su2SelectedPlaquettePath] using
     hasDerivAt_su2SelectedPlaquetteWilsonCost links x₀ μ₀ r p
+
+theorem literalSU2WilsonActionSelectedLinkRightBPathDerivativeAtTime
+    {L : ℕ} [NeZero L]
+    (links : SU2TorusLinks L)
+    (x₀ : SU2TorusSite L) (μ₀ : Fin 4) (r β t : ℝ) :
+    HasDerivAt
+      (fun s => su2FourDimensionalWilsonAction L
+        (su2SelectedLinkRightBPath links x₀ μ₀ r s) β)
+      (β * ∑ p ∈ su2FourDimensionalPlaquettes L,
+        -(su2SelectedPlaquetteTangent
+          (su2SelectedLinkRightBPath links x₀ μ₀ r t)
+          x₀ μ₀ r p).a) t := by
+  let linksT := su2SelectedLinkRightBPath links x₀ μ₀ r t
+  have hzero := literalSU2WilsonActionSelectedLinkRightBPathDerivativeAtZero
+    linksT x₀ μ₀ r β
+  have hshift : HasDerivAt (fun s : ℝ => s - t) 1 t := by
+    simpa using (hasDerivAt_id t).sub_const t
+  have hzero' : HasDerivAt
+      (fun s => su2FourDimensionalWilsonAction L
+        (su2SelectedLinkRightBPath linksT x₀ μ₀ r s) β)
+      (β * ∑ p ∈ su2FourDimensionalPlaquettes L,
+        -(su2SelectedPlaquetteTangent linksT x₀ μ₀ r p).a) (t - t) := by
+    simpa using hzero
+  have hcomp := hzero'.comp_sub_const t t
+  have hfun :
+      (fun s => su2FourDimensionalWilsonAction L
+        (su2SelectedLinkRightBPath links x₀ μ₀ r s) β) =
+      (fun s => su2FourDimensionalWilsonAction L
+        (linksT |> su2SelectedLinkRightBPath x₀ μ₀ r (s - t)) β) := by
+    funext s
+    have hadd := su2SelectedLinkRightBPath_add links x₀ μ₀ r t (s - t)
+    have harg : t + (s - t) = s := by ring
+    have hact := congrArg
+      (fun field => su2FourDimensionalWilsonAction L field β) hadd
+    simpa [linksT, harg] using hact
+  rw [hfun]
+  simpa [linksT] using hcomp
 
 /-!
 The next bridge keeps the actual reflected-pair density and the actual

@@ -4298,6 +4298,119 @@ theorem nativeWilsonTwoSourcePartition_mixedLogDerivative_eq_covariance
   rw [hcov]
   field_simp [hZ]
 
+/-! The same finite calculus with the minimal local hypothesis actually used by
+the logarithm: nonvanishing of the source line in a neighborhood of zero.
+This avoids turning a local source-admissibility fact into a global positivity
+assumption. -/
+theorem nativeWilsonTwoSourcePartition_mixedLogDerivative_of_eventually_ne
+    {L : ℕ} [NeZero L] (β : ℝ) (hβ : 0 ≤ β)
+    (leftMark rightMark : BoundedContinuousFunction (NativeLinks L) ℝ)
+    (hLeft : Integrable
+      (fun links => nativeWilsonWeight L β links * leftMark links)
+      ((nativeProductLinkHaar L : ProbabilityMeasure (NativeLinks L)) :
+        Measure (NativeLinks L)))
+    (hRight : Integrable
+      (fun links => nativeWilsonWeight L β links * rightMark links)
+      ((nativeProductLinkHaar L : ProbabilityMeasure (NativeLinks L)) :
+        Measure (NativeLinks L)))
+    (hProduct : Integrable
+      (fun links => nativeWilsonWeight L β links *
+        (leftMark links * rightMark links))
+      ((nativeProductLinkHaar L : ProbabilityMeasure (NativeLinks L)) :
+        Measure (NativeLinks L)))
+    (hsourceNear : ∀ᶠ t in 𝓝 (0 : ℝ),
+      nativeWilsonTwoSourcePartition β leftMark rightMark 0 t ≠ 0) :
+    HasDerivAt
+      (fun t => deriv
+        (fun s => Real.log
+          (nativeWilsonTwoSourcePartition β leftMark rightMark s t)) 0)
+      (nativeWilsonProbabilityCovariance L β hβ
+        leftMark rightMark) 0 := by
+  let Z₀ : ℝ := nativeWilsonPartition L β
+  let A : ℝ := nativeWilsonNormalizedExpectation L β leftMark
+  let B : ℝ := nativeWilsonNormalizedExpectation L β rightMark
+  let C : ℝ := nativeWilsonNormalizedExpectation L β
+    (fun links => leftMark links * rightMark links)
+  let Zsrc : ℝ → ℝ → ℝ :=
+    nativeWilsonTwoSourcePartition β leftMark rightMark
+  let K : ℝ → ℝ := fun t => Z₀ * (A + t * C)
+  have hpoly : ∀ s t : ℝ,
+      Zsrc s t = Z₀ * (1 + s * A + t * B + (s * t) * C) := by
+    intro s t
+    simpa [Zsrc, Z₀, A, B, C] using
+      (nativeWilsonTwoSourcePartition_eq_scaled_polynomial
+        β s t hβ leftMark rightMark hLeft hRight hProduct)
+  have hleft : ∀ t : ℝ, HasDerivAt (fun s => Zsrc s t) (K t) 0 := by
+    intro t
+    have heq : (fun s => Zsrc s t) =
+        (fun s => Z₀ * (1 + s * A + t * B + (s * t) * C)) := by
+      funext s
+      exact hpoly s t
+    rw [heq]
+    have hlin : HasDerivAt
+        (fun s : ℝ => s * (Z₀ * (A + t * C)))
+        (Z₀ * (A + t * C)) 0 := by
+      simpa only [id_eq, one_mul] using
+        (hasDerivAt_id (0 : ℝ)).mul_const (Z₀ * (A + t * C))
+    have hconst : HasDerivAt
+        (fun _ : ℝ => Z₀ * (1 + t * B)) 0 0 :=
+      hasDerivAt_const 0 _
+    convert hlin.add hconst using 1
+    · funext s
+      simp only [Pi.add_apply]
+      ring
+    · simp [K]
+  have hK : HasDerivAt K (Z₀ * C) 0 := by
+    have hlin : HasDerivAt
+        (fun t : ℝ => t * (Z₀ * C)) (Z₀ * C) 0 := by
+      simpa only [id_eq, one_mul] using
+        (hasDerivAt_id (0 : ℝ)).mul_const (Z₀ * C)
+    have hconst : HasDerivAt (fun _ : ℝ => Z₀ * A) 0 0 :=
+      hasDerivAt_const 0 _
+    convert hlin.add hconst using 1
+    · funext t
+      simp [K]
+      ring
+    · ring
+  have hright : HasDerivAt (fun t => Zsrc 0 t) (Z₀ * B) 0 := by
+    have heq : (fun t => Zsrc 0 t) =
+        (fun t => Z₀ * (1 + t * B)) := by
+      funext t
+      rw [hpoly]
+      ring
+    rw [heq]
+    have hlin : HasDerivAt
+        (fun t : ℝ => t * (Z₀ * B)) (Z₀ * B) 0 := by
+      simpa only [id_eq, one_mul] using
+        (hasDerivAt_id (0 : ℝ)).mul_const (Z₀ * B)
+    have hconst : HasDerivAt (fun _ : ℝ => Z₀) 0 0 :=
+      hasDerivAt_const 0 _
+    convert hlin.add hconst using 1
+    · funext t
+      simp only [Pi.add_apply]
+      ring
+    · ring
+  have h00 : Zsrc 0 0 = Z₀ := by
+    rw [hpoly]
+    ring
+  have hmain := hasDerivAt_mixedLogSource_eq_quotient_of_eventually_ne
+    Zsrc K (Z₀ * A) (Z₀ * B) (Z₀ * C)
+    (by
+      rw [h00]
+      exact native_wilson_partition_pos L β hβ)
+    hsourceNear hleft hK hright (by simp [K])
+  rw [h00] at hmain
+  have hcov := native_wilson_probability_covariance_eq_normalized
+    L β hβ leftMark rightMark
+  have hZ : nativeWilsonPartition L β ≠ 0 :=
+    (native_wilson_partition_pos L β hβ).ne'
+  have hZ₀ : Z₀ ≠ 0 := by
+    simpa [Z₀] using hZ
+  convert hmain using 1
+  rw [hcov]
+  simp only [A, B, C]
+  field_simp [hZ₀]
+
 /-! A literal source specialization of the preceding calculus receipt.  The
 marks are the native CMP116 plaquette and time-translated plaquette
 observables, rather than arbitrary bounded continuous functions.  This is
@@ -4344,6 +4457,55 @@ theorem nativeWilsonCMP116TwoSourcePartition_mixedLogDerivative_eq_covariance
   simpa [μ, f, g] using
     (nativeWilsonTwoSourcePartition_mixedLogDerivative_eq_covariance
       (L := L) β hβ f g hLeft hRight hProduct hsourcePos)
+
+/-! Literal CMP116 marks with local source admissibility.  The premise is the
+explicit neighborhood bound used by `nativeWilsonTwoSourcePartition_sourceLine_pos_of_abs_lt`,
+not positivity on the entire source line. -/
+theorem nativeWilsonCMP116TwoSourcePartition_mixedLogDerivative_of_local_source
+    {L : ℕ} [NeZero L] (β : ℝ) (hβ : 0 ≤ β)
+    (left right : NativePlaquetteIndex L) (time : ℕ)
+    (hsmall : ∀ᶠ t in 𝓝 (0 : ℝ),
+      |t| *
+        |nativeWilsonNormalizedExpectation L β
+          (nativeWilsonCMP116TimeTranslate right time)| < 1) :
+    HasDerivAt
+      (fun t => deriv
+        (fun s => Real.log
+          (nativeWilsonTwoSourcePartition β
+            (nativeWilsonCMP116Observable left)
+            (nativeWilsonCMP116TimeTranslate right time) s t)) 0)
+      (nativeWilsonProbabilityCovariance L β hβ
+        (nativeWilsonCMP116Observable left)
+        (nativeWilsonCMP116TimeTranslate right time)) 0 := by
+  let μ : Measure (NativeLinks L) :=
+    ((nativeProductLinkHaar L : ProbabilityMeasure (NativeLinks L)) :
+      Measure (NativeLinks L))
+  let f : BoundedContinuousFunction (NativeLinks L) ℝ :=
+    nativeWilsonCMP116Observable left
+  let g : BoundedContinuousFunction (NativeLinks L) ℝ :=
+    nativeWilsonCMP116TimeTranslate right time
+  have hW : Integrable (nativeWilsonWeight L β) μ := by
+    exact native_wilson_weight_integrable L β hβ
+  have hLeft : Integrable
+      (fun links => nativeWilsonWeight L β links * f links) μ := by
+    exact hW.mul_bdd f.measurable.aestronglyMeasurable
+      (Filter.Eventually.of_forall f.norm_coe_le_norm)
+  have hRight : Integrable
+      (fun links => nativeWilsonWeight L β links * g links) μ := by
+    exact hW.mul_bdd g.measurable.aestronglyMeasurable
+      (Filter.Eventually.of_forall g.norm_coe_le_norm)
+  have hProduct : Integrable
+      (fun links => nativeWilsonWeight L β links * (f links * g links)) μ := by
+    exact hW.mul_bdd (f.measurable.mul g.measurable).aestronglyMeasurable
+      (Filter.Eventually.of_forall (fun links =>
+        (f * g).norm_coe_le_norm links))
+  have hnear : ∀ᶠ t in 𝓝 (0 : ℝ),
+      nativeWilsonTwoSourcePartition β f g 0 t ≠ 0 := by
+    exact nativeWilsonTwoSourcePartition_sourceLine_eventually_ne
+      β hβ f g hLeft hRight hProduct hsmall
+  simpa [μ, f, g] using
+    (nativeWilsonTwoSourcePartition_mixedLogDerivative_of_eventually_ne
+      (L := L) β hβ f g hLeft hRight hProduct hnear)
 
 /-! The component-cover estimate in the preceding theorem is often used
 through a geometric tail.  Expose its pointwise form on the same normalized

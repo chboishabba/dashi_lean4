@@ -4261,6 +4261,43 @@ theorem nativeWilsonTwoSourcePartition_mixedLogDerivative
     (Z₀ * C / Z₀ - (Z₀ * A) * (Z₀ * B) / Z₀^2) 0
   exact hmain
 
+/-! The preceding source theorem is now read back as the covariance of the
+literal bounded observables on the same native Haar/Gibbs carrier.  This is a
+finite same-object weld only: it does not identify the native observable with
+the Agda CMP116 differentiated source. -/
+theorem nativeWilsonTwoSourcePartition_mixedLogDerivative_eq_covariance
+    {L : ℕ} [NeZero L] (β : ℝ) (hβ : 0 ≤ β)
+    (leftMark rightMark : BoundedContinuousFunction (NativeLinks L) ℝ)
+    (hLeft : Integrable
+      (fun links => nativeWilsonWeight L β links * leftMark links)
+      ((nativeProductLinkHaar L : ProbabilityMeasure (NativeLinks L)) :
+        Measure (NativeLinks L)))
+    (hRight : Integrable
+      (fun links => nativeWilsonWeight L β links * rightMark links)
+      ((nativeProductLinkHaar L : ProbabilityMeasure (NativeLinks L)) :
+        Measure (NativeLinks L)))
+    (hProduct : Integrable
+      (fun links => nativeWilsonWeight L β links *
+        (leftMark links * rightMark links))
+      ((nativeProductLinkHaar L : ProbabilityMeasure (NativeLinks L)) :
+        Measure (NativeLinks L)))
+    (hsourcePos : ∀ t : ℝ,
+      0 < nativeWilsonTwoSourcePartition β leftMark rightMark 0 t) :
+    HasDerivAt
+      (fun t => deriv
+        (fun s => Real.log
+          (nativeWilsonTwoSourcePartition β leftMark rightMark s t)) 0)
+      (nativeWilsonProbabilityCovariance L β hβ leftMark rightMark) 0 := by
+  have hmain := nativeWilsonTwoSourcePartition_mixedLogDerivative
+    β hβ leftMark rightMark hLeft hRight hProduct hsourcePos
+  have hcov := native_wilson_probability_covariance_eq_normalized
+    L β hβ leftMark rightMark
+  have hZ : nativeWilsonPartition L β ≠ 0 :=
+    (native_wilson_partition_pos L β hβ).ne'
+  convert hmain using 1
+  rw [hcov]
+  field_simp [hZ]
+
 /-! The component-cover estimate in the preceding theorem is often used
 through a geometric tail.  Expose its pointwise form on the same normalized
 replica carrier, keeping the explicit `2 * Z^2` normalization. -/

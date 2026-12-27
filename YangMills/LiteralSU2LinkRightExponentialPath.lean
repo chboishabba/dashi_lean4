@@ -72,7 +72,8 @@ theorem su2RightBPath_add (U : SU2PlaquetteHolonomy) (x t s : ℝ) :
     su2RightBPath U x (t + s) =
       su2RightBPath (su2RightBPath U x t) x s := by
   apply su2_holonomy_ext <;>
-    simp [su2RightBPath, su2PureBPath, Real.cos_add, Real.sin_add] <;> ring
+    simp [su2RightBPath_a, su2RightBPath_b, su2RightBPath_c,
+      su2RightBPath_d, Real.cos_add, Real.sin_add] <;> ring
 
 theorem literalSU2LinkRightBPathDerivativeAtZero
     (U : SU2PlaquetteHolonomy) (x : ℝ) :
@@ -871,6 +872,31 @@ theorem hasDerivAt_literalSU2ReflectedPairWilsonDensity_of_action
       (su2AssembleReflectedPair n left (path 0) right) β)).comp 0
     (hAction.neg) using 1 <;> simp <;> ring
 
+theorem hasDerivAt_literalSU2ReflectedPairWilsonDensity_of_action_at
+    {n : ℕ} [NeZero n]
+    (β : ℝ) (left : SU2PositiveInteriorLinks n)
+    (right : SU2PositiveInteriorLinks n)
+    (path : ℝ → SU2BoundaryTemporalLinks n)
+    (dAction : ℝ → ℝ) (t : ℝ)
+    (hAction : HasDerivAt
+      (fun s => su2FourDimensionalWilsonAction (2 * n)
+        (su2AssembleReflectedPair n left (path s) right) β)
+      (dAction t) t) :
+    HasDerivAt
+      (fun s => literalSU2ReflectedPairWilsonDensity n β left (path s) right)
+      (-(dAction t) * Real.exp
+        (-su2FourDimensionalWilsonAction (2 * n)
+          (su2AssembleReflectedPair n left (path t) right) β)) t := by
+  rw [show (fun s => literalSU2ReflectedPairWilsonDensity n β left (path s) right) =
+      (fun s => Real.exp (-su2FourDimensionalWilsonAction (2 * n)
+        (su2AssembleReflectedPair n left (path s) right) β)) by
+        funext s
+        exact literalSU2ReflectedPairWilsonDensity_eq_exp_neg_action β left (path s) right]
+  convert (Real.hasDerivAt_exp
+    (-su2FourDimensionalWilsonAction (2 * n)
+      (su2AssembleReflectedPair n left (path t) right) β)).comp t
+    (hAction.neg) using 1 <;> simp <;> ring
+
 theorem hasDerivAt_literalSU2BoundaryGaugeProjectedWilsonKernel_of_dominated_derivative
     {n : ℕ} [NeZero n]
     (β : ℝ) (left : SU2PositiveInteriorLinks n)
@@ -1075,5 +1101,56 @@ theorem hasDerivAt_literalSU2ReflectedPairWilsonDensity_selectedBoundaryTemporal
     · simp [su2SelectedBoundaryTemporalRightBPath, Function.update, hq]
   rw [hzero] at hDensity
   convert hDensity using 1 <;> simp only [assembled, dAction]
+
+theorem hasDerivAt_literalSU2ReflectedPairWilsonDensity_selectedBoundaryTemporalRightBPath_at
+    {n : ℕ} [NeZero n]
+    (β : ℝ) (left : SU2PositiveInteriorLinks n)
+    (boundary : SU2BoundaryTemporalLinks n)
+    (right : SU2PositiveInteriorLinks n)
+    (p : SU2BoundaryTemporalLinkIndex n) (r t : ℝ) :
+    HasDerivAt
+      (fun s => literalSU2ReflectedPairWilsonDensity n β left
+        (su2SelectedBoundaryTemporalRightBPath boundary p r s) right)
+      (-(β * ∑ q ∈ su2FourDimensionalPlaquettes (2 * n),
+        -(su2SelectedPlaquetteTangent
+          (su2AssembleReflectedPair n left
+            (su2SelectedBoundaryTemporalRightBPath boundary p r t) right)
+          p.1.1 p.1.2 r q).a) * Real.exp
+        (-su2FourDimensionalWilsonAction (2 * n)
+          (su2AssembleReflectedPair n left
+            (su2SelectedBoundaryTemporalRightBPath boundary p r t) right) β)) t := by
+  let assembled := su2AssembleReflectedPair n left boundary right
+  let path := su2SelectedBoundaryTemporalRightBPath boundary p r
+  let dAction : ℝ → ℝ := fun s => β * ∑ q ∈ su2FourDimensionalPlaquettes (2 * n),
+    -(su2SelectedPlaquetteTangent
+      (su2AssembleReflectedPair n left (path s) right)
+      p.1.1 p.1.2 r q).a
+  have hpath :
+      (fun s => su2AssembleReflectedPair n left (path s) right) =
+      (fun s => su2SelectedLinkRightBPath assembled
+        p.1.1 p.1.2 r s) := by
+    funext s
+    simpa [assembled, path] using
+      su2AssembleReflectedPair_selectedBoundaryTemporalRightBPath
+        left boundary right p r s
+  have hAction₀ := literalSU2WilsonActionSelectedLinkRightBPathDerivativeAtTime
+    assembled p.1.1 p.1.2 r β t
+  have hAction : HasDerivAt
+      (fun s => su2FourDimensionalWilsonAction (2 * n)
+        (su2AssembleReflectedPair n left (path s) right) β)
+      (dAction t) t := by
+    have hActionFun :
+        (fun s => su2FourDimensionalWilsonAction (2 * n)
+          (su2AssembleReflectedPair n left (path s) right) β) =
+        (fun s => su2FourDimensionalWilsonAction (2 * n)
+          (su2SelectedLinkRightBPath assembled p.1.1 p.1.2 r s) β) := by
+      funext s
+      exact congrArg (fun links => su2FourDimensionalWilsonAction (2 * n) links β)
+        (congrFun hpath s)
+    rw [hActionFun]
+    simpa [dAction, path, assembled] using hAction₀
+  have hDensity := hasDerivAt_literalSU2ReflectedPairWilsonDensity_of_action_at
+    β left right path dAction t hAction
+  simpa [path, dAction] using hDensity
 
 end RequestProject.YangMills

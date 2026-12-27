@@ -1411,6 +1411,48 @@ theorem hasDerivAt_literalSU2BoundaryGaugeProjectedWilsonKernel_of_dominated_der
     hMeas hInt hDMeas hBound hBoundInt hDiff
   simpa [μ] using h.2
 
+theorem hasDerivAt_literalSU2BoundaryGaugeProjectedWilsonKernel_of_pointwise_dominated_derivative
+    {n : ℕ} [NeZero n]
+    (β : ℝ) (left : SU2PositiveInteriorLinks n)
+    (right : SU2PositiveInteriorLinks n)
+    (path : SU2BoundaryTemporalLinks n → ℝ → SU2BoundaryTemporalLinks n)
+    (D : ℝ → SU2BoundaryTemporalLinks n → ℝ)
+    (hMeas : ∀ᶠ t in 𝓝 (0 : ℝ),
+      AEStronglyMeasurable
+        (fun boundary => literalSU2ReflectedPairWilsonDensity n β left
+          (path boundary t) right) (literalSU2BoundaryTemporalHaar n))
+    (hInt : Integrable
+      (fun boundary => literalSU2ReflectedPairWilsonDensity n β left
+        (path boundary 0) right) (literalSU2BoundaryTemporalHaar n))
+    (hDMeas : AEStronglyMeasurable (D 0)
+      (literalSU2BoundaryTemporalHaar n))
+    (bound : SU2BoundaryTemporalLinks n → ℝ)
+    (hBound : ∀ᵐ boundary ∂(literalSU2BoundaryTemporalHaar n),
+      ∀ t ∈ Metric.ball (0 : ℝ) 1,
+        ‖D t boundary‖ ≤ bound boundary)
+    (hBoundInt : Integrable bound (literalSU2BoundaryTemporalHaar n))
+    (hDiff : ∀ᵐ boundary ∂(literalSU2BoundaryTemporalHaar n),
+      ∀ t ∈ Metric.ball (0 : ℝ) 1,
+        HasDerivAt
+          (fun s => literalSU2ReflectedPairWilsonDensity n β left
+            (path boundary s) right)
+          (D t boundary) t) :
+    HasDerivAt
+      (fun t => ∫ boundary : SU2BoundaryTemporalLinks n,
+        literalSU2ReflectedPairWilsonDensity n β left (path boundary t) right
+        ∂(literalSU2BoundaryTemporalHaar n))
+      (∫ boundary : SU2BoundaryTemporalLinks n, D 0 boundary
+        ∂(literalSU2BoundaryTemporalHaar n)) 0 := by
+  let μ : MeasureTheory.Measure (SU2BoundaryTemporalLinks n) :=
+    literalSU2BoundaryTemporalHaar n
+  have h := hasDerivAt_integral_of_dominated_loc_of_deriv_le
+    (μ := μ) (F := fun t boundary =>
+      literalSU2ReflectedPairWilsonDensity n β left (path boundary t) right)
+    (F' := D) (bound := bound)
+    (Metric.ball_mem_nhds (0 : ℝ) (by norm_num))
+    hMeas hInt hDMeas hBound hBoundInt hDiff
+  simpa [μ] using h.2
+
 /-! Exact finite reindexing needed for a physical boundary-coordinate path. -/
 
 theorem su2LiteralSectorAssemble_boundary_update_of_physical_ne

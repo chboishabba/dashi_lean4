@@ -105,6 +105,45 @@ theorem literalSU2LinkRightBPathDerivativeAtZero
     by
       simpa only [su2RightBPath_d] using hd⟩
 
+theorem literalSU2LinkRightBPathDerivativeAt
+    (U : SU2PlaquetteHolonomy) (x t : ℝ) :
+    HasDerivAt (fun s : ℝ => (su2RightBPath U x s).a)
+        (-U.a * Real.sin (t * x) * x - U.b * Real.cos (t * x) * x) t ∧
+    HasDerivAt (fun s : ℝ => (su2RightBPath U x s).b)
+        (U.a * Real.cos (t * x) * x - U.b * Real.sin (t * x) * x) t ∧
+    HasDerivAt (fun s : ℝ => (su2RightBPath U x s).c)
+        (-U.c * Real.sin (t * x) * x + U.d * Real.cos (t * x) * x) t ∧
+    HasDerivAt (fun s : ℝ => (su2RightBPath U x s).d)
+        (-U.c * Real.cos (t * x) * x - U.d * Real.sin (t * x) * x) t := by
+  have hlin : HasDerivAt (fun s : ℝ => s * x) x t := by
+    simpa using (hasDerivAt_id (x := t)).mul_const x
+  have hcos : HasDerivAt (fun s : ℝ => Real.cos (s * x))
+      (-Real.sin (t * x) * x) t := by
+    convert (Real.hasDerivAt_cos (t * x)).comp t hlin using 1 <;> simp
+  have hsin : HasDerivAt (fun s : ℝ => Real.sin (s * x))
+      (Real.cos (t * x) * x) t := by
+    convert (Real.hasDerivAt_sin (t * x)).comp t hlin using 1 <;> simp
+  have ha : HasDerivAt
+      (fun s => U.a * Real.cos (s * x) - U.b * Real.sin (s * x))
+      (-U.a * Real.sin (t * x) * x - U.b * Real.cos (t * x) * x) t := by
+    convert (hcos.const_mul U.a).sub (hsin.const_mul U.b) using 1 <;> ring
+  have hb : HasDerivAt
+      (fun s => U.a * Real.sin (s * x) + U.b * Real.cos (s * x))
+      (U.a * Real.cos (t * x) * x - U.b * Real.sin (t * x) * x) t := by
+    convert (hsin.const_mul U.a).add (hcos.const_mul U.b) using 1 <;> ring
+  have hc : HasDerivAt
+      (fun s => U.c * Real.cos (s * x) + U.d * Real.sin (s * x))
+      (-U.c * Real.sin (t * x) * x + U.d * Real.cos (t * x) * x) t := by
+    convert (hcos.const_mul U.c).add (hsin.const_mul U.d) using 1 <;> ring
+  have hd : HasDerivAt
+      (fun s => -U.c * Real.sin (s * x) + U.d * Real.cos (s * x))
+      (-U.c * Real.cos (t * x) * x - U.d * Real.sin (t * x) * x) t := by
+    convert (hsin.const_mul (-U.c)).add (hcos.const_mul U.d) using 1 <;> ring
+  exact ⟨by simpa only [su2RightBPath_a] using ha,
+    by simpa only [su2RightBPath_b] using hb,
+    by simpa only [su2RightBPath_c] using hc,
+    by simpa only [su2RightBPath_d] using hd⟩
+
 /-- The tangent carried by the right-exponential path, in the jet carrier. -/
 def su2RightBPathTangent (U : SU2PlaquetteHolonomy) (x : ℝ) : SU2Tangent :=
   { a := -U.b * x

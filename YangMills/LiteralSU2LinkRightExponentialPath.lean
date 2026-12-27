@@ -1153,4 +1153,29 @@ theorem hasDerivAt_literalSU2ReflectedPairWilsonDensity_selectedBoundaryTemporal
     β left right path dAction t hAction
   simpa [path, dAction] using hDensity
 
+noncomputable def literalSU2SelectedBoundaryWilsonDensityDerivativeAt
+    {n : ℕ} [NeZero n]
+    (β : ℝ) (left : SU2PositiveInteriorLinks n)
+    (right : SU2PositiveInteriorLinks n)
+    (p : SU2BoundaryTemporalLinkIndex n) (r t : ℝ)
+    (boundary : SU2BoundaryTemporalLinks n) : ℝ :=
+  -(β * ∑ q ∈ su2FourDimensionalPlaquettes (2 * n),
+    -(su2SelectedPlaquetteTangent
+      (su2AssembleReflectedPair n left
+        (su2SelectedBoundaryTemporalRightBPath boundary p r t) right)
+      p.1.1 p.1.2 r q).a) * Real.exp
+    (-su2FourDimensionalWilsonAction (2 * n)
+      (su2AssembleReflectedPair n left
+        (su2SelectedBoundaryTemporalRightBPath boundary p r t) right) β)
+
+theorem measurable_literalSU2SelectedBoundaryWilsonDensityDerivativeAt
+    {n : ℕ} [NeZero n]
+    (β : ℝ) (left : SU2PositiveInteriorLinks n)
+    (right : SU2PositiveInteriorLinks n)
+    (p : SU2BoundaryTemporalLinkIndex n) (r t : ℝ) :
+    Measurable (fun boundary : SU2BoundaryTemporalLinks n =>
+      literalSU2SelectedBoundaryWilsonDensityDerivativeAt β left right p r t boundary) := by
+  unfold literalSU2SelectedBoundaryWilsonDensityDerivativeAt
+  fun_prop
+
 end RequestProject.YangMills

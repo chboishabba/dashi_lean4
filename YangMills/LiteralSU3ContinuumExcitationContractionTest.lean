@@ -1,0 +1,16 @@
+import YangMills.LiteralSU3ContinuumExcitationContraction
+
+namespace RequestProject.YangMills
+
+#print axioms symmetric_clm_iterated_inner_pow
+#print axioms symmetric_clm_norm_le_of_orbit_bound
+#print axioms symmetric_clm_opNorm_le_of_dense_orbit_bound
+#print axioms symmetric_semigroup_opNorm_le_of_dense_orbit_bound
+#print axioms su3_continuum_even_excitation_opNorm_le
+#print axioms su3_continuum_even_excitation_norm_le
+#print axioms su3_continuum_even_excitation_inner_le
+#print axioms su3_continuum_even_excitation_opNorm_le_inv25_pow
+#print axioms su3_heterogeneous_continuum_even_excitation_opNorm_le
+#print axioms su3_heterogeneous_continuum_even_excitation_norm_le
+
+end RequestProject.YangMills

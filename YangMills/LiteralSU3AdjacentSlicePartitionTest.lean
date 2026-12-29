@@ -2,12 +2,16 @@ import YangMills.LiteralSU3AdjacentSlicePartition
 
 namespace RequestProject.YangMills
 
-#check AdjacentSliceIndexPartition
+#check adjacentSlabClassifierEquiv
+#check literalAdjacentSliceIndexPartition
 #check adjacentSliceFieldEquiv
+#check literalSU3HaarInversionMeasurePreserving
+#check literalSU3CoordinatewiseHaarInversionMeasurePreserving
 #check coordinatewiseInverse_involutive
-#check coordinatewiseInverse_measurePreserving
 
+#print axioms adjacentSlabClassifierEquiv
+#print axioms literalSU3HaarInversionMeasurePreserving
+#print axioms literalSU3CoordinatewiseHaarInversionMeasurePreserving
 #print axioms coordinatewiseInverse_involutive
-#print axioms coordinatewiseInverse_measurePreserving
 
 end RequestProject.YangMills

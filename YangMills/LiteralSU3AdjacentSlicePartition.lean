@@ -110,10 +110,14 @@ def adjacentSlabClassifierEquiv
         · simp [adjacentSlabClassifier, p.2.1, p.2.2]
         · have h0 : ¬ p.1 0 = 0 := by
             intro h
-            exact p.2.1 ⟨h, by exact fun ht => p.2.1 ⟨h, ht⟩⟩
+            by_cases ht : p.2 = su2TimeDirection
+            · exact p.2.2.2 ⟨h, ht⟩
+            · exact p.2.1 ⟨h, ht⟩
           have h1 : ¬ p.1 0 = 1 := by
             intro h
-            exact p.2.2.1 ⟨h, by exact fun ht => p.2.2.1 ⟨h, ht⟩⟩
+            by_cases ht : p.2 = su2TimeDirection
+            · exact p.2.2.1 ⟨h, ht⟩
+            · exact p.2.2.1 ⟨h, ht⟩
           simp [adjacentSlabClassifier, h0, h1, p.2]
   right_inv := by
     intro p
@@ -122,7 +126,9 @@ def adjacentSlabClassifierEquiv
       · simp [adjacentSlabClassifier, h0, ht]
       · simp [adjacentSlabClassifier, h0, ht]
     · by_cases h1 : p.1 0 = 1
-      · simp [adjacentSlabClassifier, h0, h1]
+      · by_cases ht : p.2 = su2TimeDirection
+        · simp [adjacentSlabClassifier, h0, h1, ht]
+        · simp [adjacentSlabClassifier, h0, h1, ht]
       · simp [adjacentSlabClassifier, h0, h1]
 
 /-- The carrier-level lift of an index partition to SU(3) link fields. -/

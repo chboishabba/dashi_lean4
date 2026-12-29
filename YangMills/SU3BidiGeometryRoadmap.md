@@ -76,3 +76,23 @@ the shared middle and its two physical consumers:
    N1 transport theorem.
 
 The terminal Clay flag remains false until these source fields are inhabited.
+
+## Finite-cube Taylor/BIDI intersection
+
+`LiteralSU3FiniteCubeTaylorChain.lean` is the finite local intersection used by
+the forward edge.  It now contains the explicit 136-coordinate fluctuation
+carrier, the real exponential Mayer bound, the Mathlib Taylor norm estimate,
+the factorial-strengthened Taylor boundary, and the ordered finite-product
+telescoping identity.  Its `LiteralSU3FiniteCubeInput` keeps the local
+curvature remainder and weighted activity mass on the same source object, and
+`SU3BidiSharedMiddle.fromFiniteCubeTaylorChain` feeds that object directly into
+the existing shared middle without a carrier conversion.
+
+The remaining source-facing inputs are therefore explicit and local:
+
+* the literal marked Wilson source and its equality to the selected
+  `sameFamily.source`;
+* the finite-cube curvature remainder bound;
+* the weighted activity-mass bound needed by `oneStepRGNormEstimate`.
+
+No new terminal Clay wrapper or promotion flag is introduced by this cut.

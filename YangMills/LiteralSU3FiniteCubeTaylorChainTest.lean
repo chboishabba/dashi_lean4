@@ -1,0 +1,18 @@
+import YangMills.LiteralSU3FiniteCubeTaylorChain
+
+namespace RequestProject.YangMills
+
+#check exp_neg_sub_one_abs_le
+#check real_exp_taylor_remainder_bound
+#check prod_range_sub_prod_range
+#check literalSU3WilsonMayerActivity_abs_le
+#check literalSU3WilsonWeightedMayerSum_le
+#check oneStepRGNormEstimate
+#check LiteralSU3FiniteCubeTaylorChain.forward_source_is_mixed
+#check SU3BidiSharedMiddle.fromFiniteCubeTaylorChain
+
+#print axioms real_exp_taylor_remainder_bound
+#print axioms prod_range_sub_prod_range
+#print axioms oneStepRGNormEstimate
+
+end RequestProject.YangMills

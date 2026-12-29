@@ -181,4 +181,27 @@ theorem coordinatewiseInverse_measurePreserving
   classical
   exact measurePreserving_pi (fun _ => μ) (fun _ => μ) (fun _ => hInv)
 
+theorem literalSU3HaarInversionMeasurePreserving :
+    MeasurePreserving (Inv.inv : SU3Matrix → SU3Matrix)
+      ((compactGroupNativeHaar SU3Matrix : ProbabilityMeasure SU3Matrix) :
+        Measure SU3Matrix)
+      ((compactGroupNativeHaar SU3Matrix : ProbabilityMeasure SU3Matrix) :
+        Measure SU3Matrix) :=
+  su3OneLinkHaar_inv_measurePreserving
+
+theorem literalSU3CoordinatewiseHaarInversionMeasurePreserving
+    {I : Type*} [Fintype I] [MeasurableSpace I] :
+    MeasurePreserving (coordinatewiseInverse (I := I))
+      (Measure.pi (fun _ : I =>
+        ((compactGroupNativeHaar SU3Matrix : ProbabilityMeasure SU3Matrix) :
+          Measure SU3Matrix)))
+      (Measure.pi (fun _ : I =>
+        ((compactGroupNativeHaar SU3Matrix : ProbabilityMeasure SU3Matrix) :
+          Measure SU3Matrix))) :=
+  coordinatewiseInverse_measurePreserving
+    (fun _ : I =>
+      ((compactGroupNativeHaar SU3Matrix : ProbabilityMeasure SU3Matrix) :
+        Measure SU3Matrix))
+    literalSU3HaarInversionMeasurePreserving
+
 end RequestProject.YangMills

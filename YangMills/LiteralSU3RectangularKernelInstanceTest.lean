@@ -3,12 +3,16 @@ import YangMills.LiteralSU3RectangularKernelInstance
 namespace RequestProject.YangMills
 
 #check literalRectangularSlabKernel
+#check literalRectangularKernel_measurable
+#check literalRectangularPartitionFunction_pos
 #check literalRectInteriorMeasurePreserving
 #check literalRectExteriorMeasurePreserving
 #check literalRectFiberMeasurePreserving
 #check literalRectReflectionFiberDecomposition
 
 #print axioms literalRectangularSlabKernel
+#print axioms literalRectangularKernel_measurable
+#print axioms literalRectangularPartitionFunction_pos
 #print axioms literalRectReflectionFiberDecomposition
 #print axioms literalRectActionSwap
 #print axioms literalRectActionIntegrable

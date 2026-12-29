@@ -220,6 +220,32 @@ noncomputable def literalRectangularPartitionFunction
     (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β) : ℝ :=
   rectangularPartitionFunction (literalRectangularData M β hβ)
 
+theorem literalRectangularKernel_measurable
+    (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β) :
+    Measurable (fun p : LiteralRectField0 M × LiteralRectField1 M =>
+      literalRectangularKernel M β hβ p.1 p.2) := by
+  let D := literalRectangularData M β hβ
+  let f : (LiteralRectField0 M × LiteralRectField1 M) ×
+      (LiteralRectFieldI M × LiteralRectFieldE M) → ℝ := fun p =>
+    Real.exp (-(D.action p.1.1 p.1.2 p.2.1 p.2.2))
+  have hf : Measurable f := by
+    apply (Real.measurable_exp.comp ?_)
+    apply Measurable.neg
+    simpa [f, D, literalRectangularData, literalRectangularSlabKernel] using
+      (D.actionMeasurable.comp
+        (MeasurableEquiv.prodAssoc :
+          ((LiteralRectField0 M × LiteralRectField1 M) ×
+            (LiteralRectFieldI M × LiteralRectFieldE M)) ≃ᵐ
+            LiteralRectField0 M × LiteralRectField1 M ×
+              (LiteralRectFieldI M × LiteralRectFieldE M)).measurable)
+  have hfs : StronglyMeasurable f := hf.stronglyMeasurable
+  have hkernel : StronglyMeasurable (fun p : LiteralRectField0 M × LiteralRectField1 M =>
+      ∫ q : LiteralRectFieldI M × LiteralRectFieldE M, f (p, q)
+        ∂(D.interiorMeasure.prod D.exteriorMeasure)) := by
+    apply hfs.integral_prod_right
+  simpa [literalRectangularKernel, RectangularHaarAdjacentSlabKernelData.kernel,
+    f, D] using hkernel.measurable
+
 noncomputable def literalRectangularRho0
     (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β)
     (u₀ : LiteralRectField0 M) : ℝ :=
@@ -233,9 +259,67 @@ noncomputable def literalRectangularTransition
   (1 / (Z * literalRectangularRho0 M β hβ u₀)) *
     ∫ u₁, D.kernel u₀ u₁ * g u₁ ∂D.slice1Measure
 
-axiom literalRectangularPartitionFunction_pos
+theorem literalRectangularPartitionFunction_pos
     (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β) :
-    0 < literalRectangularPartitionFunction M β hβ
+    0 < literalRectangularPartitionFunction M β hβ := by
+  let D := literalRectangularData M β hβ
+  let μ₀ : Measure (LiteralRectField0 M) := D.slice0Measure
+  let μ₁ : Measure (LiteralRectField1 M) := D.slice1Measure
+  let k : LiteralRectField0 M × LiteralRectField1 M → ℝ :=
+    fun p => D.kernel p.1 p.2
+  have hk : Measurable k := by
+    simpa [k, D] using literalRectangularKernel_measurable M β hβ
+  have hk_nonneg : ∀ p, 0 ≤ k p := by
+    intro p
+    exact D.kernel_nonnegative p.1 p.2
+  have hk_le_one : ∀ p, k p ≤ 1 := by
+    intro p
+    exact D.kernel_le_one p.1 p.2
+  have hk_integrable : Integrable k (μ₀.prod μ₁) := by
+    apply Integrable.of_bound hk.aestronglyMeasurable 1
+    exact Filter.Eventually.of_forall (fun p => by
+      rw [Real.norm_eq_abs, abs_of_nonneg (hk_nonneg p)]
+      exact hk_le_one p)
+  have hinner_meas : Measurable (fun u₀ : LiteralRectField0 M =>
+      ∫ u₁, k (u₀, u₁) ∂μ₁) := by
+    exact (hk.stronglyMeasurable.integral_prod_right).measurable
+  have hinner_integrable : ∀ u₀, Integrable (fun u₁ => k (u₀, u₁)) μ₁ := by
+    intro u₀
+    apply Integrable.of_bound
+      (hk.comp measurable_prodMk_right).aestronglyMeasurable 1
+    exact Filter.Eventually.of_forall (fun u₁ => by
+      rw [Real.norm_eq_abs, abs_of_nonneg (hk_nonneg (u₀, u₁))]
+      exact hk_le_one (u₀, u₁))
+  have hinner_pos : ∀ u₀, 0 < ∫ u₁, k (u₀, u₁) ∂μ₁ := by
+    intro u₀
+    apply (integral_pos_iff_support_of_nonneg
+      (fun u₁ => hk_nonneg (u₀, u₁)) (hinner_integrable u₀)).2
+    have hs : Function.support (fun u₁ => k (u₀, u₁)) = Set.univ := by
+      ext u₁
+      simp only [Function.mem_support, Set.mem_univ, iff_true]
+      exact ne_of_gt (D.kernel_strictly_positive u₀ u₁)
+    rw [hs]
+    simp [μ₁]
+  have houter_integrable : Integrable (fun u₀ : LiteralRectField0 M =>
+      ∫ u₁, k (u₀, u₁) ∂μ₁) μ₀ := by
+    apply Integrable.of_bound hinner_meas.aestronglyMeasurable 1
+    exact Filter.Eventually.of_forall (fun u₀ => by
+      apply le_trans (integral_mono_ae (hinner_integrable u₀)
+        (integrable_const (μ := μ₁)) ?_)
+      · simp [μ₁]
+      · filter_upwards with u₁
+        exact hk_le_one (u₀, u₁))
+  change 0 < ∫ u₀, ∫ u₁, k (u₀, u₁) ∂μ₁ ∂μ₀
+  apply (integral_pos_iff_support_of_nonneg
+    (fun u₀ => integral_nonneg (fun u₁ => hk_nonneg (u₀, u₁)))
+    houter_integrable).2
+  have hs : Function.support (fun u₀ : LiteralRectField0 M =>
+      ∫ u₁, k (u₀, u₁) ∂μ₁) = Set.univ := by
+    ext u₀
+    simp only [Function.mem_support, Set.mem_univ, iff_true]
+    exact ne_of_gt (hinner_pos u₀)
+  rw [hs]
+  simp [μ₀]
 
 axiom literalRectangularRho0_integral_eq_one
     (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β) :

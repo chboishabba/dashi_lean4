@@ -199,9 +199,8 @@ theorem literalSU3CoordinatewiseHaarInversionMeasurePreserving
         ((compactGroupNativeHaar SU3Matrix : ProbabilityMeasure SU3Matrix) :
           Measure SU3Matrix))) :=
   coordinatewiseInverse_measurePreserving
-    (fun _ : I =>
-      ((compactGroupNativeHaar SU3Matrix : ProbabilityMeasure SU3Matrix) :
-        Measure SU3Matrix))
+    ((compactGroupNativeHaar SU3Matrix : ProbabilityMeasure SU3Matrix) :
+      Measure SU3Matrix)
     literalSU3HaarInversionMeasurePreserving
 
 end RequestProject.YangMills

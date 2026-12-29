@@ -93,7 +93,7 @@ theorem literalSU3SectorReflectionSwap_involutive
     literalSU3SectorReflectionSwap (n := n)
         (literalSU3SectorReflectionSwap (n := n) s) = s := by
   unfold literalSU3SectorReflectionSwap
-  rw [MeasurableEquiv.symm_apply_apply]
+  rw [MeasurableEquiv.apply_symm_apply]
   have hR :
       fourDimensionalFlatEvenTimeReflectLinks
         (fourDimensionalFlatEvenTimeReflectLinks

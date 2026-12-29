@@ -1,6 +1,7 @@
 import Mathlib
 import YangMills.LiteralSU3TwoSliceDisintegration
 import YangMills.LiteralSU3SiteHyperplaneOSGram
+import YangMills.LiteralSU3AdjacentReflectionTransport
 
 namespace RequestProject.YangMills
 
@@ -24,40 +25,49 @@ noncomputable def literalRectPiHaar {I : Type*} [MeasurableSpace I]
     (μ : Measure SU3Matrix) : Measure (I → SU3Matrix) :=
   Measure.pi (fun _ : I => μ)
 
-axiom literalRectSliceEquiv (M : ℕ) [NeZero M]
-    [Fact (1 < 2 * M)] : LiteralRectField0 M ≃ LiteralRectField1 M
+noncomputable def literalRectSliceEquiv (M : ℕ) [NeZero M]
+    [Fact (1 < 2 * M)] : LiteralRectField0 M ≃ LiteralRectField1 M :=
+  MeasurableEquiv.piCongrLeft (fun _ => SU3Matrix)
+    (adjacentSlice0ReflectEquiv M)
 
-axiom literalRectSliceEquivMeasurePreserving (M : ℕ) [NeZero M]
+theorem literalRectSliceEquivMeasurePreserving (M : ℕ) [NeZero M]
     [Fact (1 < 2 * M)] :
     MeasurePreserving (literalRectSliceEquiv M)
       (literalRectPiHaar literalRectHaar)
-      (literalRectPiHaar literalRectHaar)
+      (literalRectPiHaar literalRectHaar) := by
+  exact adjacentSlice0ReflectField_measurePreserving M
 
-axiom literalRectSwap0 (M : ℕ) [NeZero M]
-    [Fact (1 < 2 * M)] : LiteralRectField0 M → LiteralRectField1 M
+noncomputable def literalRectSwap0 (M : ℕ) [NeZero M]
+    [Fact (1 < 2 * M)] : LiteralRectField0 M → LiteralRectField1 M :=
+  adjacentSlice0ReflectField M
 
-axiom literalRectSwap1 (M : ℕ) [NeZero M]
-    [Fact (1 < 2 * M)] : LiteralRectField1 M → LiteralRectField0 M
+noncomputable def literalRectSwap1 (M : ℕ) [NeZero M]
+    [Fact (1 < 2 * M)] : LiteralRectField1 M → LiteralRectField0 M :=
+  adjacentSlice1ReflectField M
 
-axiom literalRectSwapInterior (M : ℕ) [NeZero M]
-    [Fact (1 < 2 * M)] : LiteralRectFieldI M → LiteralRectFieldI M
+noncomputable def literalRectSwapInterior (M : ℕ) [NeZero M]
+    [Fact (1 < 2 * M)] : LiteralRectFieldI M → LiteralRectFieldI M :=
+  adjacentInteriorReflectField M
 
-axiom literalRectSwapExterior (M : ℕ) [NeZero M]
-    [Fact (1 < 2 * M)] : LiteralRectFieldE M → LiteralRectFieldE M
+noncomputable def literalRectSwapExterior (M : ℕ) [NeZero M]
+    [Fact (1 < 2 * M)] : LiteralRectFieldE M → LiteralRectFieldE M :=
+  adjacentExteriorReflectField M
 
-axiom literalRectInteriorMeasurePreserving (M : ℕ) [NeZero M]
+theorem literalRectInteriorMeasurePreserving (M : ℕ) [NeZero M]
     [Fact (1 < 2 * M)] :
     MeasurePreserving (literalRectSwapInterior M)
       (literalRectPiHaar literalRectHaar)
-      (literalRectPiHaar literalRectHaar)
+      (literalRectPiHaar literalRectHaar) := by
+  exact adjacentInteriorReflectField_measurePreserving M
 
-axiom literalRectExteriorMeasurePreserving (M : ℕ) [NeZero M]
+theorem literalRectExteriorMeasurePreserving (M : ℕ) [NeZero M]
     [Fact (1 < 2 * M)] :
     MeasurePreserving (literalRectSwapExterior M)
       (literalRectPiHaar literalRectHaar)
-      (literalRectPiHaar literalRectHaar)
+      (literalRectPiHaar literalRectHaar) := by
+  exact adjacentExteriorReflectField_measurePreserving M
 
-axiom literalRectFiberMeasurePreserving (M : ℕ) [NeZero M]
+theorem literalRectFiberMeasurePreserving (M : ℕ) [NeZero M]
     [Fact (1 < 2 * M)] :
     MeasurePreserving
       (fun p : LiteralRectFieldI M × LiteralRectFieldE M =>
@@ -65,7 +75,10 @@ axiom literalRectFiberMeasurePreserving (M : ℕ) [NeZero M]
       ((literalRectPiHaar literalRectHaar).prod
         (literalRectPiHaar literalRectHaar))
       ((literalRectPiHaar literalRectHaar).prod
-        (literalRectPiHaar literalRectHaar))
+        (literalRectPiHaar literalRectHaar)) := by
+  exact MeasurePreserving.prod
+    (adjacentInteriorReflectField_measurePreserving M)
+    (adjacentExteriorReflectField_measurePreserving M)
 
 axiom literalRectReflectionFiberDecomposition
     (M : ℕ) [NeZero M] [Fact (1 < 2 * M)]

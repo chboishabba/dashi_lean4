@@ -104,8 +104,8 @@ theorem kernel_slice_swap (u₀ u₁ : Slice) :
     rw [D.sliceSwapAction]
   rw [h]
   symm
-  exact (D.interiorSwapMeasurePreserving.integral_comp_emb
-    (D.slabActionIntegrable u₁ u₀).aestronglyMeasurable).symm
+  exact D.interiorSwapMeasurePreserving.integral_comp'
+    (fun v => Real.exp (-(D.slabAction u₁ v u₀)))
 
 end HaarAdjacentSlabKernelData
 

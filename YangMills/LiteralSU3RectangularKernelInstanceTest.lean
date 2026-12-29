@@ -1,0 +1,12 @@
+import YangMills.LiteralSU3RectangularKernelInstance
+
+namespace RequestProject.YangMills
+
+#check literalRectangularSlabKernel
+#check literalRectInteriorMeasurePreserving
+#check literalRectExteriorMeasurePreserving
+#check literalRectFiberMeasurePreserving
+
+#print axioms literalRectangularSlabKernel
+
+end RequestProject.YangMills

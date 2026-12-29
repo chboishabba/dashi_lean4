@@ -7,8 +7,10 @@ namespace RequestProject.YangMills
 #check su3CollarInternalConditionalExpectation
 #check su3_collar_conditional_expectation_cancel_exterior
 #check su3_collar_internal_partition_pos
+#check su3_collar_full_conditional_denominator_pos
 
 #print axioms su3_collar_conditional_expectation_cancel_exterior
 #print axioms su3_collar_internal_partition_pos
+#print axioms su3_collar_full_conditional_denominator_pos
 
 end RequestProject.YangMills

@@ -167,6 +167,32 @@ theorem su3_collar_internal_partition_pos
   rw [integral_pos_iff_support_of_nonneg hw_nonneg hw_int, hsupport]
   simp
 
+theorem su3_collar_full_conditional_denominator_pos
+    (L : ℕ) [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (β : ℝ) (hβ : 0 ≤ β)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix) :
+    0 < ∫ u_in,
+      Real.exp (-(fourDimensionalClassAction L su3ClassCost
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) β))
+      ∂(su3CollarInternalHaar L x₀ R) := by
+  let c : ℝ := Real.exp (-(su3CollarRestAction L x₀ R
+    (su3CollarInsertOnes x₀ R (fun _ => 1) u_col u_ext) β))
+  have hc_pos : 0 < c := Real.exp_pos _
+  have hden :
+      (fun u_in => Real.exp (-(fourDimensionalClassAction L su3ClassCost
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) β))) =
+      (fun u_in => Real.exp (-(su3CollarInAction L x₀ R
+        (su3CollarInsertOnes x₀ R u_in u_col (fun _ => 1)) β)) * c) := by
+    funext u_in
+    rw [su3_collar_action_split L x₀ R, neg_add, Real.exp_add,
+      su3_collar_inAction_indep_ext L x₀ R u_in u_col u_ext (fun _ => 1) β,
+      su3_collar_restAction_indep_in L x₀ R u_in (fun _ => 1) u_col u_ext β]
+  rw [hden, integral_mul_const]
+  have hpart := su3_collar_internal_partition_pos L x₀ R β hβ u_col
+  dsimp [su3CollarInternalPartition] at hpart
+  exact mul_pos hpart hc_pos
+
 theorem su3_collar_conditional_expectation_cancel_exterior
     (L : ℕ) [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ) (β : ℝ)
     (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)

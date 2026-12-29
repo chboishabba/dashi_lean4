@@ -195,6 +195,78 @@ theorem literalSU3WilsonWeightedMayerSum_le
   exact literalSU3WilsonMayerActivity_abs_le hβ links p
 
 /-!
+## Same-object specialization
+
+The generic input above is useful for the algebraic compiler, but it must not
+be mistaken for the Wilson source.  This constructor fixes the plaquette type,
+finite support, action, and Mayer activity to the actual four-dimensional
+`SU(3)` carrier.  The only supplied quantitative field is the local weighted
+mass estimate.  Thus the estimate cannot be discharged by changing the
+carrier, replacing Haar measure, or selecting a surrogate action.
+-/
+
+noncomputable def literalSU3WilsonFiniteCubeInput
+    {L : ℕ} [NeZero L] (β : ℝ) (hβ : 0 ≤ β)
+    (links : FourDimensionalGroupLinks SU3Matrix L)
+    (remainder : BlockFluctuation136 → ℝ)
+    (hR : ∀ A, |remainder A| ≤ blockFluctuationNorm A ^ 3)
+    (weightedMass : ℝ) (hMass :
+      (∑ p in fourDimensionalPlaquetteSet L,
+        |literalSU3WilsonMayerActivity β links p|) ≤ weightedMass) :
+    LiteralSU3FiniteCubeInput where
+  Plaquette := FourDimensionalTorusSite L × Fin 4 × Fin 4
+  plaquettes := fourDimensionalPlaquetteSet L
+  plaquetteAction := literalSU3WilsonPlaquetteAction β links
+  plaquetteActionNonnegative := by
+    intro p hp
+    unfold literalSU3WilsonPlaquetteAction
+    exact mul_nonneg hβ (su3_class_cost_bounds _).1
+  mayerActivity := literalSU3WilsonMayerActivity β links
+  mayerActivityDef := by
+    intro p
+    rfl
+  localTaylorRemainder := remainder
+  localTaylorRemainderBound := hR
+  weightedMass := weightedMass
+  weightedMassNonnegative := by
+    have hnonneg : 0 ≤
+        ∑ p in fourDimensionalPlaquetteSet L,
+          |literalSU3WilsonMayerActivity β links p| := by
+      exact Finset.sum_nonneg (fun p hp => abs_nonneg _)
+    linarith
+  weightedMassBound := hMass
+
+theorem literalSU3WilsonFiniteCubeInput_oneStepRGNormEstimate
+    {L : ℕ} [NeZero L] (β : ℝ) (hβ : 0 ≤ β)
+    (links : FourDimensionalGroupLinks SU3Matrix L)
+    (remainder : BlockFluctuation136 → ℝ)
+    (hR : ∀ A, |remainder A| ≤ blockFluctuationNorm A ^ 3)
+    (weightedMass : ℝ) (hMass :
+      (∑ p in fourDimensionalPlaquetteSet L,
+        |literalSU3WilsonMayerActivity β links p|) ≤ weightedMass) :
+    literalSU3WeightedActivityNorm
+        (literalSU3WilsonFiniteCubeInput β hβ links remainder hR weightedMass hMass) ≤
+      weightedMass := by
+  exact hMass
+
+theorem literalSU3WilsonFiniteCubeInput_oneStepRGNormEstimate_from_action
+    {L : ℕ} [NeZero L] {β : ℝ} (hβ : 0 ≤ β)
+    (links : FourDimensionalGroupLinks SU3Matrix L)
+    (remainder : BlockFluctuation136 → ℝ)
+    (hR : ∀ A, |remainder A| ≤ blockFluctuationNorm A ^ 3)
+    (weightedMass : ℝ)
+    (hMass :
+      (∑ p in fourDimensionalPlaquetteSet L,
+        literalSU3WilsonPlaquetteAction β links p) ≤ weightedMass) :
+    literalSU3WeightedActivityNorm
+        (literalSU3WilsonFiniteCubeInput β hβ links remainder hR weightedMass
+          (le_trans (literalSU3WilsonWeightedMayerSum_le hβ links) hMass)) ≤
+      weightedMass := by
+  exact literalSU3WilsonFiniteCubeInput_oneStepRGNormEstimate
+    β hβ links remainder hR weightedMass
+    (le_trans (literalSU3WilsonWeightedMayerSum_le hβ links) hMass)
+
+/-!
 The estimate is a genuine consumer of the finite local calculation.  The
 remaining multiscale constant is represented by the source field
 `weightedMassBound`, rather than by a terminal theorem about Yang--Mills.

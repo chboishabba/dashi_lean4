@@ -95,4 +95,36 @@ The remaining source-facing inputs are therefore explicit and local:
 * the finite-cube curvature remainder bound;
 * the weighted activity-mass bound needed by `oneStepRGNormEstimate`.
 
+### BIDI reverse-solve of the finite cube
+
+The forward and backward requirements now meet at the following typed
+intersection rather than at a second terminal wrapper:
+
+| forward requirement | shared-middle field | backward consumer |
+|---|---|---|
+| literal plaquette carrier | `literalSU3WilsonFiniteCubeInput` | `oneStepRGNormEstimate` |
+| local tree-gauge Taylor remainder | `localTaylorRemainderBound` | finite-block curvature budget |
+| Mayer mass on the same Wilson plaquettes | `weightedMassBound` | contour/activity norm |
+| marked source response | `markedSource` plus `hSameSource` | `SU3BidiSharedMiddle.fromFiniteCubeTaylorChain` |
+
+`literalSU3WilsonFiniteCubeInput` is the geometry-forward constructor.  It
+fixes `Plaquette` to
+`FourDimensionalTorusSite L × Fin 4 × Fin 4`, fixes the support to
+`fourDimensionalPlaquetteSet L`, and fixes both action and Mayer activity to
+the literal `SU3Matrix` Wilson definitions.  It therefore cannot be inhabited
+by a surrogate finite index set.  The two remaining quantitative arguments
+are the actual same-object curvature and weighted-mass inequalities.
+
+The reverse solve is consequently:
+
+1. derive the local Taylor remainder from the cube-tree gauge localization;
+2. derive the weighted Mayer mass from the literal contour source;
+3. use `literalSU3WilsonFiniteCubeInput_oneStepRGNormEstimate_from_action`;
+4. pass the resulting finite source and the exact source identity into
+   `SU3BidiSharedMiddle.fromFiniteCubeTaylorChain`.
+
+No new continuum law, Hilbert carrier, or transfer operator is introduced at
+this intersection.  The E1/D2/N1 consumers remain attached to the same
+`sameFamily` object already fixed by the weld.
+
 No new terminal Clay wrapper or promotion flag is introduced by this cut.

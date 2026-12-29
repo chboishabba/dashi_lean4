@@ -1,3 +1,5 @@
+[main d4a0e749] Generalize four-sector Wilson action bound
+ 1 file changed, 3 insertions(+), 1 deletion(-)
 import Mathlib
 import YangMills.LiteralSU3AdjacentSlicePartition
 import YangMills.LiteralSU3SlabSameObjectWeld
@@ -30,7 +32,9 @@ structure FourSectorSlabSource
     Measurable (fun p : Slice0 × Slice1 × Interior × Exterior =>
       action p.1 p.2.1 p.2.2.1 p.2.2.2)
   actionNonnegative : ∀ u₀ u₁ i e, 0 ≤ action u₀ u₁ i e
-  actionUpperBound : ∀ u₀ u₁ i e, action u₀ u₁ i e ≤ 1
+  actionBound : ℝ
+  actionBoundNonnegative : 0 ≤ actionBound
+  actionUpperBound : ∀ u₀ u₁ i e, action u₀ u₁ i e ≤ actionBound
   swap0 : Slice0 → Slice1
   swap1 : Slice1 → Slice0
   swapInterior : Interior → Interior

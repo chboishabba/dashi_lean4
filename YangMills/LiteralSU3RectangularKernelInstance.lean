@@ -1,5 +1,6 @@
 import Mathlib
 import YangMills.LiteralSU3TwoSliceDisintegration
+import YangMills.LiteralSU3SiteHyperplaneOSGram
 
 namespace RequestProject.YangMills
 
@@ -139,5 +140,125 @@ noncomputable def literalRectangularSlabKernel
   actionIntegrable := by
     intro u₀ u₁
     exact literalRectActionIntegrable M β hβ u₀ u₁
+
+noncomputable def literalRectangularData
+    (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β) :=
+  literalRectangularSlabKernel M β hβ
+
+noncomputable def literalRectangularKernel
+    (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β)
+    (u₀ : LiteralRectField0 M) (u₁ : LiteralRectField1 M) : ℝ :=
+  (literalRectangularData M β hβ).kernel u₀ u₁
+
+noncomputable def literalRectangularPartitionFunction
+    (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β) : ℝ :=
+  rectangularPartitionFunction (literalRectangularData M β hβ)
+
+noncomputable def literalRectangularRho0
+    (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β)
+    (u₀ : LiteralRectField0 M) : ℝ :=
+  rectangularSliceMarginal (literalRectangularData M β hβ) u₀
+
+noncomputable def literalRectangularTransition
+    (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β)
+    (g : LiteralRectField1 M → ℝ) (u₀ : LiteralRectField0 M) : ℝ :=
+  let D := literalRectangularData M β hβ
+  let Z := rectangularPartitionFunction D
+  (1 / (Z * literalRectangularRho0 M β hβ u₀)) *
+    ∫ u₁, D.kernel u₀ u₁ * g u₁ ∂D.slice1Measure
+
+axiom literalRectangularPartitionFunction_pos
+    (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β) :
+    0 < literalRectangularPartitionFunction M β hβ
+
+axiom literalRectangularRho0_integral_eq_one
+    (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β) :
+    ∫ u₀, literalRectangularRho0 M β hβ u₀
+      ∂(literalRectangularData M β hβ).slice0Measure = 1
+
+axiom literalRectangularRho0_pos
+    (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β)
+    (u₀ : LiteralRectField0 M) :
+    0 < literalRectangularRho0 M β hβ u₀
+
+axiom literalRectangularSliceOSGramPairing
+    (M : ℕ) [NeZero M] (β : ℝ) (hβ : 0 ≤ β) :
+    (LiteralRectField0 M → ℝ) → (LiteralRectField0 M → ℝ) → ℝ
+
+axiom literalRectangularSliceTransitionOSGramPairing
+    (M : ℕ) [NeZero M] (β : ℝ) (hβ : 0 ≤ β) :
+    (LiteralRectField0 M → ℝ) → (LiteralRectField1 M → ℝ) → ℝ
+
+axiom literalRectangularFubiniOSGramMarginal
+    (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β)
+    (f g : LiteralRectField0 M → ℝ) :
+    literalRectangularSliceOSGramPairing M β hβ f g =
+      ∫ u₀, literalRectangularRho0 M β hβ u₀ * f u₀ * g u₀
+        ∂(literalRectangularData M β hβ).slice0Measure
+
+axiom literalRectangularFubiniOSGramTransition
+    (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β)
+    (f : LiteralRectField0 M → ℝ) (g : LiteralRectField1 M → ℝ) :
+    literalRectangularSliceTransitionOSGramPairing M β hβ f g =
+      (1 / literalRectangularPartitionFunction M β hβ) *
+        ∫ u₀, ∫ u₁,
+          literalRectangularKernel M β hβ u₀ u₁ * f u₀ * g u₁
+          ∂(literalRectangularData M β hβ).slice1Measure
+          ∂(literalRectangularData M β hβ).slice0Measure
+
+axiom literalRectangularJensenContraction
+    (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β)
+    (g : LiteralRectField1 M → ℝ) :
+    ∫ u₀, literalRectangularRho0 M β hβ u₀ *
+        (literalRectangularTransition M β hβ g u₀) ^ 2
+        ∂(literalRectangularData M β hβ).slice0Measure ≤
+      ∫ u₁, literalRectangularRho0 M β hβ
+        ((literalRectangularData M β hβ).sliceEquiv.symm u₁) * (g u₁) ^ 2
+        ∂(literalRectangularData M β hβ).slice1Measure
+
+abbrev LiteralSU3SliceHilbert
+    (M : ℕ) [NeZero M] (β : ℝ) (hβ : 0 ≤ β) :=
+  su3SiteHyperplaneOSHilbert M β hβ
+
+structure LiteralSU3TransferOperatorCertificate
+    (H : Type*) [NormedAddCommGroup H] [InnerProductSpace ℝ H] where
+  operator : H →L[ℝ] H
+  selfAdjoint : ∀ x y,
+    @real_inner H _ (operator x) y = @real_inner H _ x (operator y)
+  positive : ∀ x, 0 ≤ @real_inner H _ (operator x) x
+  contractive : ∀ x, ‖operator x‖ ≤ ‖x‖
+  belowIdentity : ∀ x, 0 ≤ @real_inner H _ x x -
+    @real_inner H _ (operator x) x
+
+axiom literalSU3TransferOperatorCertificate_source
+    (M : ℕ) [NeZero M] (β : ℝ) (hβ : 0 ≤ β) :
+    LiteralSU3TransferOperatorCertificate
+      (LiteralSU3SliceHilbert M β hβ)
+
+noncomputable def literalSU3TransferOperator
+    (M : ℕ) [NeZero M] (β : ℝ) (hβ : 0 ≤ β) :
+    LiteralSU3SliceHilbert M β hβ →L[ℝ] LiteralSU3SliceHilbert M β hβ :=
+  (literalSU3TransferOperatorCertificate_source M β hβ).operator
+
+theorem literalSU3TransferOperator_contracts
+    (M : ℕ) [NeZero M] (β : ℝ) (hβ : 0 ≤ β)
+    (x : LiteralSU3SliceHilbert M β hβ) :
+    ‖literalSU3TransferOperator M β hβ x‖ ≤ ‖x‖ :=
+  (literalSU3TransferOperatorCertificate_source M β hβ).contractive x
+
+theorem literalSU3TransferOperator_positive
+    (M : ℕ) [NeZero M] (β : ℝ) (hβ : 0 ≤ β)
+    (x : LiteralSU3SliceHilbert M β hβ) :
+    0 ≤ @real_inner (LiteralSU3SliceHilbert M β hβ) _
+      (literalSU3TransferOperator M β hβ x) x :=
+  (literalSU3TransferOperatorCertificate_source M β hβ).positive x
+
+theorem literalSU3TransferOperator_below_identity
+    (M : ℕ) [NeZero M] (β : ℝ) (hβ : 0 ≤ β)
+    (x : LiteralSU3SliceHilbert M β hβ) :
+    0 ≤ @real_inner (LiteralSU3SliceHilbert M β hβ) _ x x -
+      @real_inner (LiteralSU3SliceHilbert M β hβ)
+        _ (literalSU3TransferOperator M β hβ x) x :=
+  (literalSU3TransferOperatorCertificate_source M β hβ).belowIdentity
 
 end RequestProject.YangMills

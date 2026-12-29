@@ -38,6 +38,16 @@ import YangMills.LiteralSU3WilsonSmallBetaClustering
        and for arbitrary `0 < r` above `su3CubeTaylorBeta R r δ`).
     5. Unnormalized finite-cube `su3WilsonModel.plaquetteActivity` product comparison against
        `Real.exp (-(su3CubeQuadAction L x₀ R links β))`.
+    6. Explicit `r ^ (-130)` scaling lower bound on `su3CubeTaylorBeta R r δ` (recording the
+       mismatch with Gaussian-scale `r ~ β ^ (-1/2) * sqrt(log β)`).
+    7. Unconditional maximal-tree gauge measure factorization for `su3CubeTreeGaugeLinks x₀ R`
+       under `fourDimensionalNativeLinkHaar SU3Matrix L` and `su3WilsonPartition L β` onto the
+       non-tree link product Haar measure, consuming `su3_cube_tree_gauge_transform_measurable`
+       and `su3_cube_tree_gauge_at_root` from `LiteralSU3CubeTreeExpChartLocalization.lean`.
+    8. Left-trivialized `SU(3)` exponential-chart differential `su3LeftTrivializedDExp` and
+       Jacobian determinant (`su3ExpChartJacobian 0 = 1`), `su3_expChart_continuous`, plus the
+       minimal typed `SU3ExpChartHaarChangeOfVariables` interface and chart-integral consumer
+       (with the Haar-to-Lebesgue Radon-Nikodym density on `su3ClassCostBall` remaining open).
   - **What is NOT claimed:** Gaussian normalization, Haar-to-Lebesgue Jacobian, running coupling,
     Bałaban RG steps, odd-`L` bounds, continuum limits, physical-time `C₀`/generator, continuum mass
     gap, `D1`/`E1`/`D2`/`N1`, or Clay promotion.
@@ -1250,5 +1260,589 @@ theorem su3_even_L_cube_activity_prod_sub_quad_prob
   exact hact.trans (measureReal_mono hsub (measure_ne_top μ _))
 
 end UnnormalizedActivityComparison
+
+section LocalizationScalingMismatch
+
+/-- **Explicit `r ^ (-130)` scaling mismatch of `su3CubeTaylorBeta`:**
+for every `0 < r ≤ 1`, `R : ℕ`, and `δ : ℝ`, `su3CubeTaylorBeta R r δ` is bounded below by
+`C(R) / r ^ 130` (coming from `su3PeierlsCrossoverBeta ε ~ ε ^ (-65)` at `ε ≤ r ^ 2 / (140 * (R + 1) ^ 2)`).
+Consequently, the current Peierls localization threshold cannot establish Gaussian-scale
+`r ~ β ^ (-1/2) * sqrt(log β)` at large `β`. -/
+theorem su3_cube_taylor_beta_r_pow_neg_130_le
+    (R : ℕ) {r δ : ℝ} (hr0 : 0 < r) (hr1 : r ≤ 1) :
+    ((Nat.factorial 65 : ℝ) * 24 ^ 65 *
+        (2 * (257 : ℝ) ^ 2 * (1 / su3HaarBallLowerCoeff) ^ 16 * Real.exp 64 * 6 ^ 64) *
+        (140 * (R + 1 : ℝ) ^ 2) ^ 65) / r ^ 130 ≤
+      su3CubeTaylorBeta R r δ := by
+  let ε : ℝ := min (1 / (60 * (R + 1 : ℝ) ^ 2)) (r ^ 2 / (140 * (R + 1 : ℝ) ^ 2))
+  have hε_pos : 0 < ε := by dsimp [ε]; positivity
+  have hε_le : ε ≤ r ^ 2 / (140 * (R + 1 : ℝ) ^ 2) := min_le_right _ _
+  have hε_pow : ε ^ 65 ≤ (r ^ 2 / (140 * (R + 1 : ℝ) ^ 2)) ^ 65 :=
+    pow_le_pow_left₀ hε_pos.le hε_le 65
+  have hA_nn : 0 ≤ (Nat.factorial 65 : ℝ) * 24 ^ 65 *
+      (2 * (257 : ℝ) ^ 2 * (1 / su3HaarBallLowerCoeff) ^ 16 * Real.exp 64 * 6 ^ 64) := by
+    have := su3_haar_ball_lower_coeff_pos
+    positivity
+  have hcross :
+      (Nat.factorial 65 : ℝ) * 24 ^ 65 *
+          (2 * (257 : ℝ) ^ 2 * (1 / su3HaarBallLowerCoeff) ^ 16 * Real.exp 64 * 6 ^ 64) /
+          (r ^ 2 / (140 * (R + 1 : ℝ) ^ 2)) ^ 65 ≤
+        su3PeierlsCrossoverBeta ε := by
+    refine le_trans (div_le_div_of_nonneg_left hA_nn (pow_pos hε_pos 65) hε_pow) ?_
+    exact le_max_right 1 _
+  have h_eq :
+      ((Nat.factorial 65 : ℝ) * 24 ^ 65 *
+          (2 * (257 : ℝ) ^ 2 * (1 / su3HaarBallLowerCoeff) ^ 16 * Real.exp 64 * 6 ^ 64) *
+          (140 * (R + 1 : ℝ) ^ 2) ^ 65) / r ^ 130 =
+        (Nat.factorial 65 : ℝ) * 24 ^ 65 *
+          (2 * (257 : ℝ) ^ 2 * (1 / su3HaarBallLowerCoeff) ^ 16 * Real.exp 64 * 6 ^ 64) /
+          (r ^ 2 / (140 * (R + 1 : ℝ) ^ 2)) ^ 65 := by
+    have hR1 : (140 * (R + 1 : ℝ) ^ 2) ≠ 0 := by positivity
+    have hr_ne : r ≠ 0 := hr0.ne'
+    field_simp
+  have _ := hr1
+  rw [h_eq]
+  exact hcross.trans (su3_cube_taylor_beta_ge_crossover R r δ)
+
+end LocalizationScalingMismatch
+
+section MaximalTreeGaugeFactorization
+
+/-- Non-tree link indices for the canonical spanning tree of `[0..R]^4` at `x₀`. -/
+def SU3CubeNonTreeIndex (L : ℕ) (x₀ : FourDimensionalTorusSite L) (R : ℕ) : Type :=
+  {e : FourDimensionalLinkIndex L // ¬ IsCubeTreeEdge x₀ R e.1 e.2}
+
+/-- Tree link indices for the canonical spanning tree of `[0..R]^4` at `x₀`. -/
+def SU3CubeTreeIndex (L : ℕ) (x₀ : FourDimensionalTorusSite L) (R : ℕ) : Type :=
+  {e : FourDimensionalLinkIndex L // IsCubeTreeEdge x₀ R e.1 e.2}
+
+noncomputable instance instFintypeSU3CubeNonTreeIndex
+    (L : ℕ) [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ) :
+    Fintype (SU3CubeNonTreeIndex L x₀ R) := by
+  classical
+  exact Subtype.fintype _
+
+noncomputable instance instFintypeSU3CubeTreeIndex
+    (L : ℕ) [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ) :
+    Fintype (SU3CubeTreeIndex L x₀ R) := by
+  classical
+  exact Subtype.fintype _
+
+/-- Product normalized Haar measure on the non-tree link variables. -/
+noncomputable def su3CubeNonTreeHaar
+    (L : ℕ) [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ) :
+    Measure (SU3CubeNonTreeIndex L x₀ R → SU3Matrix) :=
+  Measure.pi fun _ => (compactGroupNativeHaar SU3Matrix : Measure SU3Matrix)
+
+/-- Embed a non-tree link configuration into `FourDimensionalGroupLinks SU3Matrix L` by setting
+all tree edges `IsCubeTreeEdge x₀ R` to `1`. -/
+noncomputable def su3CubeTreeGaugeInsertOnes
+    {L : ℕ} (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (u : SU3CubeNonTreeIndex L x₀ R → SU3Matrix) :
+    FourDimensionalGroupLinks SU3Matrix L :=
+  fun x μ => by
+    classical
+    exact if h : IsCubeTreeEdge x₀ R x μ then 1 else u ⟨(x, μ), h⟩
+
+private lemma chain_shift_cube4
+    {L : ℕ} (x₀ : FourDimensionalTorusSite L) (i₀ i₁ i₂ i₃ : ℕ) (μ : Fin 4) :
+    fourDimensionalShift (su3CubeSite x₀ (cube4 i₀ i₁ i₂ i₃)) μ =
+      su3CubeSite x₀ (Function.update (cube4 i₀ i₁ i₂ i₃) μ (cube4 i₀ i₁ i₂ i₃ μ + 1)) := by
+  ext α
+  by_cases hα : α = μ
+  · subst hα
+    simp [fourDimensionalShift, su3CubeSite, Nat.cast_add, add_assoc]
+  · simp [fourDimensionalShift, su3CubeSite, hα]
+
+private lemma su3_cube_tree_gauge_step_eq
+    {L R : ℕ} (hRL : R + 1 ≤ L) (x₀ : FourDimensionalTorusSite L)
+    (links : FourDimensionalGroupLinks SU3Matrix L)
+    {x : FourDimensionalTorusSite L} {μ : Fin 4} (hm : IsCubeTreeEdge x₀ R x μ) :
+    su3CubeTreeGauge x₀ R links (fourDimensionalShift x μ) =
+      su3CubeTreeGauge x₀ R links x * links x μ := by
+  have hf := su3_cube_tree_gauge_fixes_tree hRL x₀ links hm
+  have h1 : su3CubeTreeGauge x₀ R links x * links x μ *
+      (su3CubeTreeGauge x₀ R links (fourDimensionalShift x μ))⁻¹ = 1 := hf
+  calc su3CubeTreeGauge x₀ R links (fourDimensionalShift x μ)
+      = 1 * su3CubeTreeGauge x₀ R links (fourDimensionalShift x μ) := (one_mul _).symm
+    _ = (su3CubeTreeGauge x₀ R links x * links x μ *
+          (su3CubeTreeGauge x₀ R links (fourDimensionalShift x μ))⁻¹) *
+          su3CubeTreeGauge x₀ R links (fourDimensionalShift x μ) := by rw [h1]
+    _ = su3CubeTreeGauge x₀ R links x * links x μ := by group
+
+private lemma su3_cube_tree_gauge_insertOnes_measurable
+    (L : ℕ) (x₀ : FourDimensionalTorusSite L) (R : ℕ) :
+    Measurable (su3CubeTreeGaugeInsertOnes (L := L) x₀ R) := by
+  classical
+  refine measurable_pi_lambda _ fun x => measurable_pi_lambda _ fun μ => ?_
+  by_cases h : IsCubeTreeEdge x₀ R x μ
+  · simp [su3CubeTreeGaugeInsertOnes, h]
+  · simp only [su3CubeTreeGaugeInsertOnes, dif_neg h]
+    exact measurable_pi_apply (⟨(x, μ), h⟩ : SU3CubeNonTreeIndex L x₀ R)
+
+private lemma su3_cube_tree_gauge_depends_only_on_tree
+    {L R : ℕ} (hRL : R + 1 ≤ L) (x₀ : FourDimensionalTorusSite L)
+    {links links' : FourDimensionalGroupLinks SU3Matrix L}
+    (htree : ∀ x μ, IsCubeTreeEdge x₀ R x μ → links x μ = links' x μ) :
+    su3CubeTreeGauge x₀ R links = su3CubeTreeGauge x₀ R links' := by
+  classical
+  have hroot : su3CubeTreeGauge x₀ R links x₀ = su3CubeTreeGauge x₀ R links' x₀ := by
+    rw [su3_cube_tree_gauge_at_root hRL x₀ links, su3_cube_tree_gauge_at_root hRL x₀ links']
+  have hstep : ∀ (x : FourDimensionalTorusSite L) (μ : Fin 4),
+      IsCubeTreeEdge x₀ R x μ →
+      su3CubeTreeGauge x₀ R links x = su3CubeTreeGauge x₀ R links' x →
+      su3CubeTreeGauge x₀ R links (fourDimensionalShift x μ) =
+        su3CubeTreeGauge x₀ R links' (fourDimensionalShift x μ) := by
+    intro x μ hm hgx
+    rw [su3_cube_tree_gauge_step_eq hRL x₀ links hm,
+      su3_cube_tree_gauge_step_eq hRL x₀ links' hm, hgx, htree x μ hm]
+  have hcube4 : ∀ i₀ i₁ i₂ i₃ : ℕ, i₀ ≤ R → i₁ ≤ R → i₂ ≤ R → i₃ ≤ R →
+      su3CubeTreeGauge x₀ R links (su3CubeSite x₀ (cube4 i₀ i₁ i₂ i₃)) =
+        su3CubeTreeGauge x₀ R links' (su3CubeSite x₀ (cube4 i₀ i₁ i₂ i₃)) := by
+    intro i₀ i₁ i₂ i₃ h0 h1 h2 h3
+    have hi0 : su3CubeTreeGauge x₀ R links (su3CubeSite x₀ (cube4 i₀ 0 0 0)) =
+        su3CubeTreeGauge x₀ R links' (su3CubeSite x₀ (cube4 i₀ 0 0 0)) := by
+      induction i₀ with
+      | zero =>
+        have hz : su3CubeSite x₀ (cube4 0 0 0 0) = x₀ := by
+          ext α; fin_cases α <;> simp [su3CubeSite, cube4]
+        rw [hz]
+        exact hroot
+      | succ k ih =>
+        have hsh : fourDimensionalShift (su3CubeSite x₀ (cube4 k 0 0 0)) 0 =
+            su3CubeSite x₀ (cube4 (k + 1) 0 0 0) := by
+          rw [chain_shift_cube4]; congr 1; ext α; fin_cases α <;> rfl
+        rw [← hsh]
+        exact hstep _ 0 ⟨k, 0, 0, 0, by omega, Nat.zero_le R, Nat.zero_le R, Nat.zero_le R,
+          Or.inl ⟨rfl, by omega, rfl, rfl, rfl⟩, rfl⟩ (ih (by omega))
+    have hi1 : su3CubeTreeGauge x₀ R links (su3CubeSite x₀ (cube4 i₀ i₁ 0 0)) =
+        su3CubeTreeGauge x₀ R links' (su3CubeSite x₀ (cube4 i₀ i₁ 0 0)) := by
+      induction i₁ with
+      | zero => exact hi0
+      | succ k ih =>
+        have hsh : fourDimensionalShift (su3CubeSite x₀ (cube4 i₀ k 0 0)) 1 =
+            su3CubeSite x₀ (cube4 i₀ (k + 1) 0 0) := by
+          rw [chain_shift_cube4]; congr 1; ext α; fin_cases α <;> rfl
+        rw [← hsh]
+        exact hstep _ 1 ⟨i₀, k, 0, 0, h0, by omega, Nat.zero_le R, Nat.zero_le R,
+          Or.inr (Or.inl ⟨rfl, by omega, rfl, rfl⟩), rfl⟩ (ih (by omega))
+    have hi2 : su3CubeTreeGauge x₀ R links (su3CubeSite x₀ (cube4 i₀ i₁ i₂ 0)) =
+        su3CubeTreeGauge x₀ R links' (su3CubeSite x₀ (cube4 i₀ i₁ i₂ 0)) := by
+      induction i₂ with
+      | zero => exact hi1
+      | succ k ih =>
+        have hsh : fourDimensionalShift (su3CubeSite x₀ (cube4 i₀ i₁ k 0)) 2 =
+            su3CubeSite x₀ (cube4 i₀ i₁ (k + 1) 0) := by
+          rw [chain_shift_cube4]; congr 1; ext α; fin_cases α <;> rfl
+        rw [← hsh]
+        exact hstep _ 2 ⟨i₀, i₁, k, 0, h0, h1, by omega, Nat.zero_le R,
+          Or.inr (Or.inr (Or.inl ⟨rfl, by omega, rfl⟩)), rfl⟩ (ih (by omega))
+    induction i₃ with
+    | zero => exact hi2
+    | succ k ih =>
+      have hsh : fourDimensionalShift (su3CubeSite x₀ (cube4 i₀ i₁ i₂ k)) 3 =
+          su3CubeSite x₀ (cube4 i₀ i₁ i₂ (k + 1)) := by
+        rw [chain_shift_cube4]; congr 1; ext α; fin_cases α <;> rfl
+      rw [← hsh]
+      exact hstep _ 3 ⟨i₀, i₁, i₂, k, h0, h1, h2, by omega,
+        Or.inr (Or.inr (Or.inr ⟨rfl, by omega⟩)), rfl⟩ (ih (by omega))
+  funext y
+  by_cases hy : ∃ c : Fin 4 → Fin (R + 1), su3CubeSite x₀ (fun α => (c α).val) = y
+  · rcases hy with ⟨c, rfl⟩
+    have hsite : su3CubeSite x₀ (fun α => (c α).val) =
+        su3CubeSite x₀ (cube4 (c 0).val (c 1).val (c 2).val (c 3).val) := by
+      ext α; fin_cases α <;> rfl
+    rw [hsite]
+    exact hcube4 (c 0).val (c 1).val (c 2).val (c 3).val
+      (Nat.lt_succ_iff.mp (c 0).isLt) (Nat.lt_succ_iff.mp (c 1).isLt)
+      (Nat.lt_succ_iff.mp (c 2).isLt) (Nat.lt_succ_iff.mp (c 3).isLt)
+  · simp [su3CubeTreeGauge, hy]
+
+private lemma su3_native_haar_isMulRightInvariant :
+    Measure.IsMulRightInvariant (compactGroupNativeHaar SU3Matrix : Measure SU3Matrix) := by
+  let μ : Measure SU3Matrix := (compactGroupNativeHaar SU3Matrix : Measure SU3Matrix)
+  haveI : IsProbabilityMeasure μ := by dsimp [μ]; infer_instance
+  haveI : Measure.IsMulLeftInvariant μ := ⟨fun g => compact_group_native_haar_left_invariant SU3Matrix g⟩
+  refine ⟨fun b => ?_⟩
+  let ν : Measure SU3Matrix := Measure.map (fun x => x * b) μ
+  haveI : IsProbabilityMeasure ν := Measure.isProbabilityMeasure_map (continuous_mul_right b).measurable.aemeasurable
+  haveI : Measure.IsMulLeftInvariant ν := by
+    refine ⟨fun a => ?_⟩
+    dsimp [ν]
+    rw [Measure.map_map (continuous_mul_left a).measurable (continuous_mul_right b).measurable]
+    have hcomp : (fun x => a * x) ∘ (fun x => x * b) = (fun x => x * b) ∘ (fun x => a * x) := by
+      funext x; simp [mul_assoc]
+    rw [hcomp, ← Measure.map_map (continuous_mul_right b).measurable (continuous_mul_left a).measurable,
+      MeasureTheory.map_mul_left_eq_self μ a]
+  exact compact_group_left_invariant_probability_unique ν μ
+
+/-- **Unconditional maximal-tree gauge Haar measure factorization on `[0..R]^4`:**
+for any `[NeZero L]`, `R + 1 ≤ L`, and anchor `x₀`, the pushforward of
+`fourDimensionalNativeLinkHaar SU3Matrix L` under `su3CubeTreeGaugeLinks x₀ R` equals the
+pushforward of the non-tree product Haar measure `su3CubeNonTreeHaar L x₀ R` under
+`su3CubeTreeGaugeInsertOnes x₀ R` (setting all tree edges to `1`). -/
+theorem su3_cube_tree_gauge_links_haar_factorization
+    (L : ℕ) [NeZero L] {R : ℕ} (hRL : R + 1 ≤ L) (x₀ : FourDimensionalTorusSite L) :
+    Measure.map (su3CubeTreeGaugeLinks x₀ R)
+        ((fourDimensionalNativeLinkHaar SU3Matrix L :
+          ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+          Measure (FourDimensionalGroupLinks SU3Matrix L)) =
+      Measure.map (su3CubeTreeGaugeInsertOnes x₀ R) (su3CubeNonTreeHaar L x₀ R) := by
+  classical
+  have hg_meas : Measurable (su3CubeTreeGaugeLinks (L := L) x₀ R) :=
+    su3_cube_tree_gauge_transform_measurable L x₀ R
+  let h1 : Measure SU3Matrix := (compactGroupNativeHaar SU3Matrix : Measure SU3Matrix)
+  haveI : IsProbabilityMeasure h1 := by dsimp [h1]; infer_instance
+  haveI : Measure.IsMulLeftInvariant h1 := ⟨fun g => compact_group_native_haar_left_invariant SU3Matrix g⟩
+  haveI : Measure.IsMulRightInvariant h1 := su3_native_haar_isMulRightInvariant
+  let P : FourDimensionalLinkIndex L → Prop := fun e => IsCubeTreeEdge x₀ R e.1 e.2
+  let eqv := MeasurableEquiv.piEquivPiSubtypeProd (fun _ : FourDimensionalLinkIndex L => SU3Matrix) P
+  have hSplit :
+      MeasurePreserving eqv
+        (Measure.pi (fun _ : FourDimensionalLinkIndex L => h1))
+        ((Measure.pi (fun _ : SU3CubeTreeIndex L x₀ R => h1)).prod
+          (su3CubeNonTreeHaar L x₀ R)) :=
+    measurePreserving_piEquivPiSubtypeProd (fun _ : FourDimensionalLinkIndex L => h1) P
+  have hunflatten_meas : Measurable (@fourDimensionalUnflattenLinks SU3Matrix _ L) :=
+    measurable_pi_lambda _ fun x => measurable_pi_lambda _ fun μ => measurable_pi_apply (x, μ)
+  let unsplit : (SU3CubeTreeIndex L x₀ R → SU3Matrix) × (SU3CubeNonTreeIndex L x₀ R → SU3Matrix) →
+      FourDimensionalGroupLinks SU3Matrix L :=
+    fun p => fourDimensionalUnflattenLinks (eqv.symm p)
+  have hunsplit_meas : Measurable unsplit :=
+    hunflatten_meas.comp eqv.symm.measurable
+  have hProd_eq :
+      Measure.map unsplit
+          ((Measure.pi (fun _ : SU3CubeTreeIndex L x₀ R => h1)).prod
+            (su3CubeNonTreeHaar L x₀ R)) =
+        ((fourDimensionalNativeLinkHaar SU3Matrix L :
+          ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+          Measure (FourDimensionalGroupLinks SU3Matrix L)) := by
+    have h1_map :
+        Measure.map eqv.symm
+            ((Measure.pi (fun _ : SU3CubeTreeIndex L x₀ R => h1)).prod
+              (su3CubeNonTreeHaar L x₀ R)) =
+          Measure.pi (fun _ : FourDimensionalLinkIndex L => h1) :=
+      hSplit.symm.map_eq
+    have h2_map :
+        Measure.map fourDimensionalUnflattenLinks
+            (Measure.pi (fun _ : FourDimensionalLinkIndex L => h1)) =
+          ((fourDimensionalNativeLinkHaar SU3Matrix L :
+            ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+            Measure (FourDimensionalGroupLinks SU3Matrix L)) := by
+      rw [four_dimensional_native_haar_eq_product_haar_closed SU3Matrix L]
+      have h := Measure.infinitePi_map_curry
+        (fun (_ : FourDimensionalTorusSite L) (_ : Fin 4) => h1)
+      simpa [fourDimensionalProductLinkHaar, fourDimensionalUnflattenLinks,
+        Measure.infinitePi_eq_pi, h1] using h
+    change Measure.map (fourDimensionalUnflattenLinks ∘ eqv.symm) _ = _
+    rw [← Measure.map_map hunflatten_meas eqv.symm.measurable, h1_map, h2_map]
+  rw [← hProd_eq, Measure.map_map hg_meas hunsplit_meas]
+  ext s hs
+  rw [Measure.map_apply (hg_meas.comp hunsplit_meas) hs,
+    Measure.map_apply (su3_cube_tree_gauge_insertOnes_measurable L x₀ R) hs]
+  have hpre_meas :
+      MeasurableSet ((su3CubeTreeGaugeLinks x₀ R ∘ unsplit) ⁻¹' s) :=
+    hs.preimage (hg_meas.comp hunsplit_meas)
+  haveI : IsProbabilityMeasure (su3CubeNonTreeHaar L x₀ R) := by
+    dsimp [su3CubeNonTreeHaar]; infer_instance
+  rw [Measure.prod_apply hpre_meas]
+  have hinner : ∀ u_tree : SU3CubeTreeIndex L x₀ R → SU3Matrix,
+      su3CubeNonTreeHaar L x₀ R
+          (Prod.mk u_tree ⁻¹' ((su3CubeTreeGaugeLinks x₀ R ∘ unsplit) ⁻¹' s)) =
+        su3CubeNonTreeHaar L x₀ R (su3CubeTreeGaugeInsertOnes x₀ R ⁻¹' s) := by
+    intro u_tree
+    let links_ref : FourDimensionalGroupLinks SU3Matrix L :=
+      unsplit (u_tree, fun _ => 1)
+    let g := su3CubeTreeGauge x₀ R links_ref
+    let fT : SU3CubeNonTreeIndex L x₀ R → SU3Matrix → SU3Matrix :=
+      fun e x => g e.1.1 * x * (g (fourDimensionalShift e.1.1 e.1.2))⁻¹
+    let T : (SU3CubeNonTreeIndex L x₀ R → SU3Matrix) → (SU3CubeNonTreeIndex L x₀ R → SU3Matrix) :=
+      fun u_nt e => fT e (u_nt e)
+    have hT_mp : MeasurePreserving T (su3CubeNonTreeHaar L x₀ R) (su3CubeNonTreeHaar L x₀ R) :=
+      MeasureTheory.measurePreserving_pi (fun _ => h1) (fun _ => h1) fun e => by
+        have hL : MeasurePreserving (fun x : SU3Matrix => g e.1.1 * x) h1 h1 :=
+          ⟨(continuous_mul_left _).measurable, MeasureTheory.map_mul_left_eq_self h1 _⟩
+        have hR : MeasurePreserving (fun x : SU3Matrix => x * (g (fourDimensionalShift e.1.1 e.1.2))⁻¹) h1 h1 :=
+          ⟨(continuous_mul_right _).measurable, MeasureTheory.map_mul_right_eq_self h1 _⟩
+        exact hR.comp hL
+    have hcomp_eq : ∀ u_nt,
+        su3CubeTreeGaugeLinks x₀ R (unsplit (u_tree, u_nt)) =
+          su3CubeTreeGaugeInsertOnes x₀ R (T u_nt) := by
+      intro u_nt
+      have hg_eq : su3CubeTreeGauge x₀ R (unsplit (u_tree, u_nt)) = g := by
+        refine su3_cube_tree_gauge_depends_only_on_tree hRL x₀ fun x μ hm => ?_
+        dsimp [unsplit, links_ref, fourDimensionalUnflattenLinks, eqv]
+        simp [P, hm]
+      funext x μ
+      by_cases hm : IsCubeTreeEdge x₀ R x μ
+      · unfold su3CubeTreeGaugeLinks
+        rw [su3_cube_tree_gauge_fixes_tree hRL x₀ _ hm]
+        simp [su3CubeTreeGaugeInsertOnes, hm]
+      · unfold su3CubeTreeGaugeLinks fourDimensionalGaugeTransform
+        rw [hg_eq]
+        have hu : unsplit (u_tree, u_nt) x μ = u_nt ⟨(x, μ), hm⟩ := by
+          dsimp [unsplit, fourDimensionalUnflattenLinks, eqv]
+          simp [P, hm]
+        rw [hu]
+        simp [su3CubeTreeGaugeInsertOnes, hm, T, fT]
+    have hpre_eq :
+        Prod.mk u_tree ⁻¹' ((su3CubeTreeGaugeLinks x₀ R ∘ unsplit) ⁻¹' s) =
+          T ⁻¹' (su3CubeTreeGaugeInsertOnes x₀ R ⁻¹' s) := by
+      ext u_nt
+      simp [hcomp_eq u_nt]
+    rw [hpre_eq]
+    exact hT_mp.measure_preimage (hs.preimage (su3_cube_tree_gauge_insertOnes_measurable L x₀ R)).nullMeasurableSet
+  simp_rw [hinner]
+  rw [lintegral_const, measure_univ, mul_one]
+
+/-- **Unconditional maximal-tree gauge Wilson partition factorization:**
+`su3WilsonPartition L β` equals the non-tree product Haar integral with all tree edges fixed to `1`. -/
+theorem su3_wilson_partition_eq_nonTree_integral
+    (L : ℕ) [NeZero L] {R : ℕ} (hRL : R + 1 ≤ L) (x₀ : FourDimensionalTorusSite L) (β : ℝ) :
+    su3WilsonPartition L β =
+      ∫ u, Real.exp (-(fourDimensionalClassAction L su3ClassCost
+          (su3CubeTreeGaugeInsertOnes x₀ R u) β)) ∂(su3CubeNonTreeHaar L x₀ R) := by
+  have hg_meas : Measurable (su3CubeTreeGaugeLinks (L := L) x₀ R) :=
+    su3_cube_tree_gauge_transform_measurable L x₀ R
+  have hact_inv :
+      (fun links : FourDimensionalGroupLinks SU3Matrix L =>
+        Real.exp (-(fourDimensionalClassAction L su3ClassCost links β))) =
+      (fun links : FourDimensionalGroupLinks SU3Matrix L =>
+        Real.exp (-(fourDimensionalClassAction L su3ClassCost (su3CubeTreeGaugeLinks x₀ R links) β))) := by
+    funext links
+    unfold su3CubeTreeGaugeLinks
+    rw [four_dimensional_class_action_gauge_invariant L su3ClassCost su3_class_cost_conj_invariant]
+  change ∫ links, Real.exp (-(fourDimensionalClassAction L su3ClassCost links β))
+      ∂((fourDimensionalNativeLinkHaar SU3Matrix L :
+          ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+          Measure (FourDimensionalGroupLinks SU3Matrix L)) = _
+  rw [hact_inv]
+  have hmeas_exp : Measurable (fun links : FourDimensionalGroupLinks SU3Matrix L =>
+      Real.exp (-(fourDimensionalClassAction L su3ClassCost links β))) :=
+    su3_four_dimensional_class_action_measurable L β
+  rw [← integral_map hg_meas.aemeasurable hmeas_exp.aestronglyMeasurable,
+    su3_cube_tree_gauge_links_haar_factorization L hRL x₀,
+    integral_map (su3_cube_tree_gauge_insertOnes_measurable L x₀ R).aemeasurable
+    hmeas_exp.aestronglyMeasurable]
+
+end MaximalTreeGaugeFactorization
+
+section ExpChartJacobianAndChangeOfVariables
+
+private lemma chain_op_norm_herm_le (v : Fin 8 → ℝ) {B : ℝ} (hB : ∀ k : Fin 8, |v k| ≤ B) :
+    ‖su3ToOp (su3HermMatrix v)‖ ≤ 5 * B := by
+  have hB0 : 0 ≤ B := (abs_nonneg (v 0)).trans (hB 0)
+  have hfrob : su3FrobeniusSq (su3HermMatrix v) ≤ 18 * B ^ 2 :=
+    su3_herm_matrix_frobenius_sq_le v hB
+  have hop : ‖su3ToOp (su3HermMatrix v)‖ ^ 2 ≤ 18 * B ^ 2 :=
+    (su3_op_norm_sq_le_frobenius_sq (su3HermMatrix v)).trans hfrob
+  have h25 : ‖su3ToOp (su3HermMatrix v)‖ ^ 2 ≤ (5 * B) ^ 2 := by
+    calc ‖su3ToOp (su3HermMatrix v)‖ ^ 2 ≤ 18 * B ^ 2 := hop
+      _ ≤ 25 * B ^ 2 := by nlinarith [sq_nonneg B]
+      _ = (5 * B) ^ 2 := by ring
+  exact le_of_sq_le_sq h25 (by positivity)
+
+/-- `su3ExpChart` is continuous (from `su3_expChart_op_norm_sub_le`). -/
+theorem su3_expChart_continuous :
+    Continuous su3ExpChart := by
+  refine Continuous.subtype_mk ?_ _
+  rw [continuous_pi_iff]
+  intro i
+  rw [continuous_pi_iff]
+  intro j
+  rw [Metric.continuous_iff]
+  intro v ε hε
+  refine ⟨ε / 5, by positivity, fun w hw => ?_⟩
+  have hB : ∀ k : Fin 8, |(w - v) k| ≤ dist w v := fun k => by
+    change |w k - v k| ≤ dist w v
+    rw [← Real.dist_eq]
+    exact dist_le_pi_dist w v k
+  have hop : ‖su3ToOp ((su3ExpChart w).1 - (su3ExpChart v).1)‖ ≤ 5 * dist w v :=
+    (su3_expChart_op_norm_sub_le w v).trans (chain_op_norm_herm_le (w - v) hB)
+  have hentry : ‖((su3ExpChart w).1 - (su3ExpChart v).1) i j‖ ≤
+      ‖su3ToOp ((su3ExpChart w).1 - (su3ExpChart v).1)‖ :=
+    chain_entry_norm_le_op_norm _ i j
+  rw [dist_eq_norm]
+  calc ‖(su3ExpChart w).1 i j - (su3ExpChart v).1 i j‖
+      ≤ 5 * dist w v := hentry.trans hop
+    _ < 5 * (ε / 5) := by linarith
+    _ = ε := by ring
+
+/-- Left-trivialized Lie-algebra differential `v ↦ (-I • (su3ExpChart v)⁻¹ * d(su3ExpChart)_v)`
+expressed in `Fin 8 → ℝ` coordinates. -/
+noncomputable def su3LeftTrivializedDExp (v : Fin 8 → ℝ) : (Fin 8 → ℝ) →ₗ[ℝ] (Fin 8 → ℝ) where
+  toFun w := su3CoordsOfMatrix ((-Complex.I) • ((su3ExpChart v)⁻¹.1 *
+    Matrix.of (fderiv ℝ (fun u : Fin 8 → ℝ => fun i j => (su3ExpChart u).1 i j) v w)))
+  map_add' w₁ w₂ := by
+    rw [map_add]
+    change su3CoordsOfMatrix ((-Complex.I) • ((su3ExpChart v)⁻¹.1 *
+      (Matrix.of (fderiv ℝ (fun u : Fin 8 → ℝ => fun i j => (su3ExpChart u).1 i j) v w₁) +
+       Matrix.of (fderiv ℝ (fun u : Fin 8 → ℝ => fun i j => (su3ExpChart u).1 i j) v w₂)))) = _
+    rw [mul_add, smul_add]
+    ext k; fin_cases k <;> simp [su3CoordsOfMatrix]
+  map_smul' c w := by
+    rw [map_smul]
+    change su3CoordsOfMatrix ((-Complex.I) • ((su3ExpChart v)⁻¹.1 *
+      (c • Matrix.of (fderiv ℝ (fun u : Fin 8 → ℝ => fun i j => (su3ExpChart u).1 i j) v w)))) = _
+    rw [mul_smul_comm, smul_comm (-Complex.I) c]
+    ext k; fin_cases k <;> simp [su3CoordsOfMatrix]
+
+/-- Absolute Jacobian determinant `|det (su3LeftTrivializedDExp v)|` of `su3ExpChart` at `v`. -/
+noncomputable def su3ExpChartJacobian (v : Fin 8 → ℝ) : ℝ :=
+  |LinearMap.det (su3LeftTrivializedDExp v)|
+
+/-- At `v = 0`, the left-trivialized differential of `su3ExpChart` is the identity on `Fin 8 → ℝ`. -/
+theorem su3_leftTrivializedDExp_zero :
+    su3LeftTrivializedDExp 0 = LinearMap.id := by
+  let Llin : (Fin 8 → ℝ) →ₗ[ℝ] (Fin 3 → Fin 3 → ℂ) :=
+    { toFun := fun w i j => (Complex.I • su3HermMatrix w) i j
+      map_add' := fun w₁ w₂ => by ext i j; simp [map_add]; ring
+      map_smul' := fun c w => by ext i j; simp [map_smul]; ring }
+  let Lmap : (Fin 8 → ℝ) →L[ℝ] (Fin 3 → Fin 3 → ℂ) :=
+    LinearMap.toContinuousLinearMap Llin
+  have hzero : su3ExpChart 0 = 1 := by
+    let +nondep : NormedAlgebra ℚ SU3Op := .restrictScalars ℚ ℂ SU3Op
+    apply Subtype.ext
+    apply su3ToOp.injective
+    change su3ToOp (su3ExpChart 0).1 = su3ToOp (1 : Matrix (Fin 3) (Fin 3) ℂ)
+    have h0 : Complex.I • su3ToOp (su3HermMatrix (0 : Fin 8 → ℝ)) = 0 := by
+      rw [map_zero, map_zero]
+      ext x
+      simp
+    rw [chain_expChart_op_eq 0, h0, NormedSpace.exp_zero, map_one]
+  have hquad_bound : ∀ v : Fin 8 → ℝ, ‖v‖ ≤ 1 / 5 →
+      ‖(fun i j => (su3ExpChart v).1 i j) - (fun i j => (su3ExpChart 0).1 i j) - Lmap v‖ ≤
+        (25 * (Real.exp 1 / 6 + 1 / 2)) * ‖v‖ ^ 2 := by
+    intro v hv
+    have hB : ∀ k : Fin 8, |v k| ≤ ‖v‖ := fun k => norm_le_pi_norm v k
+    have hop_v : ‖su3ToOp (su3HermMatrix v)‖ ≤ 5 * ‖v‖ := chain_op_norm_herm_le v hB
+    let X : SU3Op := Complex.I • su3ToOp (su3HermMatrix v)
+    have hX_norm : ‖X‖ = ‖su3ToOp (su3HermMatrix v)‖ := by
+      dsimp [X]; rw [norm_smul, Complex.norm_I, one_mul]
+    have hX_le1 : ‖X‖ ≤ 1 := by rw [hX_norm]; linarith
+    have hrem := su3_op_norm_exp_sub_quad_le X hX_le1
+    have hquad_sq : ‖(1 / 2 : ℂ) • X ^ 2‖ ≤ (1 / 2 : ℝ) * ‖X‖ ^ 2 := by
+      rw [norm_smul]
+      have hhalf : ‖(1 / 2 : ℂ)‖ = (1 / 2 : ℝ) := by norm_num
+      have hpow : ‖X ^ 2‖ ≤ ‖X‖ ^ 2 := norm_pow_le' X (by decide : 0 < 2)
+      rw [hhalf]
+      exact mul_le_mul_of_nonneg_left hpow (by norm_num)
+    have hX3_le : ‖X‖ ^ 3 ≤ ‖X‖ ^ 2 := by
+      calc ‖X‖ ^ 3 = ‖X‖ * ‖X‖ ^ 2 := by ring
+        _ ≤ 1 * ‖X‖ ^ 2 := mul_le_mul_of_nonneg_right hX_le1 (sq_nonneg _)
+        _ = ‖X‖ ^ 2 := one_mul _
+    have hlin_op : ‖NormedSpace.exp X - (1 + X)‖ ≤ (Real.exp 1 / 6 + 1 / 2) * ‖X‖ ^ 2 := by
+      have hsplit : NormedSpace.exp X - (1 + X) =
+          (NormedSpace.exp X - (1 + X + (1 / 2 : ℂ) • X ^ 2)) + (1 / 2 : ℂ) • X ^ 2 := by
+        abel
+      rw [hsplit]
+      calc ‖(NormedSpace.exp X - (1 + X + (1 / 2 : ℂ) • X ^ 2)) + (1 / 2 : ℂ) • X ^ 2‖
+          ≤ ‖NormedSpace.exp X - (1 + X + (1 / 2 : ℂ) • X ^ 2)‖ + ‖(1 / 2 : ℂ) • X ^ 2‖ :=
+            norm_add_le _ _
+        _ ≤ (Real.exp 1 / 6) * ‖X‖ ^ 3 + (1 / 2 : ℝ) * ‖X‖ ^ 2 := add_le_add hrem hquad_sq
+        _ ≤ (Real.exp 1 / 6) * ‖X‖ ^ 2 + (1 / 2 : ℝ) * ‖X‖ ^ 2 := by
+            gcongr
+        _ = (Real.exp 1 / 6 + 1 / 2) * ‖X‖ ^ 2 := by ring
+    have hdiff_op :
+        su3ToOp ((su3ExpChart v).1 - (su3ExpChart 0).1 - Complex.I • su3HermMatrix v) =
+          NormedSpace.exp X - (1 + X) := by
+      rw [hzero, show (1 : SU3Matrix).1 = 1 from rfl, map_sub, map_sub,
+        chain_expChart_op_eq v, map_one, map_smul]
+      change NormedSpace.exp X - 1 - X = NormedSpace.exp X - (1 + X)
+      abel
+    have hop_mat : ‖su3ToOp ((su3ExpChart v).1 - (su3ExpChart 0).1 - Complex.I • su3HermMatrix v)‖ ≤
+        (25 * (Real.exp 1 / 6 + 1 / 2)) * ‖v‖ ^ 2 := by
+      rw [hdiff_op]
+      calc ‖NormedSpace.exp X - (1 + X)‖
+          ≤ (Real.exp 1 / 6 + 1 / 2) * ‖X‖ ^ 2 := hlin_op
+        _ ≤ (Real.exp 1 / 6 + 1 / 2) * (5 * ‖v‖) ^ 2 := by
+            have hc : 0 ≤ Real.exp 1 / 6 + 1 / 2 := by positivity
+            have hX5 : ‖X‖ ≤ 5 * ‖v‖ := hX_norm.symm ▸ hop_v
+            exact mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (norm_nonneg _) hX5 2) hc
+        _ = (25 * (Real.exp 1 / 6 + 1 / 2)) * ‖v‖ ^ 2 := by ring
+    rw [pi_norm_le_iff_of_nonneg (by positivity)]
+    intro i
+    rw [pi_norm_le_iff_of_nonneg (by positivity)]
+    intro j
+    exact (chain_entry_norm_le_op_norm ((su3ExpChart v).1 - (su3ExpChart 0).1 -
+      Complex.I • su3HermMatrix v) i j).trans hop_mat
+  have hhas : HasFDerivAt (fun v : Fin 8 → ℝ => fun i j => (su3ExpChart v).1 i j) Lmap 0 := by
+    rw [hasFDerivAt_iff_isLittleO_nhds_zero]
+    rw [Asymptotics.isLittleO_iff]
+    intro c hc
+    let C : ℝ := 25 * (Real.exp 1 / 6 + 1 / 2)
+    have hC : 0 < C := by dsimp [C]; positivity
+    refine Filter.eventually_of_mem (Metric.ball_mem_nhds (0 : Fin 8 → ℝ)
+      (show 0 < min (1 / 5 : ℝ) (c / C) by positivity)) fun v hv => ?_
+    rw [Metric.mem_ball, dist_zero_right] at hv
+    have hv1 : ‖v‖ ≤ 1 / 5 := (hv.trans_le (min_le_left _ _)).le
+    have hv2 : ‖v‖ ≤ c / C := (hv.trans_le (min_le_right _ _)).le
+    have h1 := hquad_bound v hv1
+    calc ‖(fun i j => (su3ExpChart (0 + v)).1 i j) - (fun i j => (su3ExpChart 0).1 i j) - Lmap v‖
+        = ‖(fun i j => (su3ExpChart v).1 i j) - (fun i j => (su3ExpChart 0).1 i j) - Lmap v‖ := by simp
+      _ ≤ C * ‖v‖ ^ 2 := h1
+      _ = (C * ‖v‖) * ‖v‖ := by ring
+      _ ≤ (C * (c / C)) * ‖v‖ := by
+          gcongr
+      _ = c * ‖v‖ := by
+          have hC_ne : C ≠ 0 := hC.ne'
+          field_simp
+  have hfderiv0 : fderiv ℝ (fun v : Fin 8 → ℝ => fun i j => (su3ExpChart v).1 i j) 0 = Lmap :=
+    hhas.fderiv
+  ext w k
+  dsimp [su3LeftTrivializedDExp]
+  rw [hfderiv0, hzero, inv_one]
+  have hL : Matrix.of (Lmap (Pi.single w 1)) = Complex.I • su3HermMatrix (Pi.single w 1) := by
+    ext i j; rfl
+  rw [hL, show (1 : SU3Matrix).1 = 1 from rfl, Matrix.one_mul, smul_smul,
+    show (-Complex.I) * Complex.I = 1 by ring_nf; simp [Complex.I_sq], one_smul]
+  rw [su3_coords_of_su3_herm_matrix]
+
+/-- At `v = 0`, `su3ExpChartJacobian 0 = 1`. -/
+theorem su3_expChartJacobian_zero :
+    su3ExpChartJacobian 0 = 1 := by
+  unfold su3ExpChartJacobian
+  rw [su3_leftTrivializedDExp_zero, LinearMap.det_id, abs_one]
+
+/-- **Minimal typed Haar-to-Lebesgue change-of-variables interface on `su3ClassCostBall r`:**
+records the exact missing Radon-Nikodym / chart-density identification between
+`compactGroupNativeHaar SU3Matrix` restricted to `su3ClassCostBall r` and the pushforward
+under `su3ExpChart` of `volume` on `su3LogCoords '' su3ClassCostBall r` with density `density`. -/
+structure SU3ExpChartHaarChangeOfVariables (r : ℝ) where
+  hr_pos : 0 < r
+  hr_le : r ≤ 1 / 6
+  density : (Fin 8 → ℝ) → ℝ
+  density_measurable : Measurable density
+  density_nonneg : ∀ v ∈ su3LogCoords '' su3ClassCostBall r, 0 ≤ density v
+  haar_restrict_eq_map :
+    ((compactGroupNativeHaar SU3Matrix : ProbabilityMeasure SU3Matrix) : Measure SU3Matrix).restrict
+        (su3ClassCostBall r) =
+      Measure.map su3ExpChart
+        ((MeasureTheory.volume.restrict (su3LogCoords '' su3ClassCostBall r)).withDensity
+          (fun v => ENNReal.ofReal (density v)))
+
+private lemma su3_expChart_measurable :
+    Measurable su3ExpChart :=
+  su3_expChart_continuous.measurable
+
+/-- **Live consumer of `SU3ExpChartHaarChangeOfVariables`:**
+any `lintegral` of a measurable function `f : SU3Matrix → ℝ≥0∞` over `su3ClassCostBall r`
+against `compactGroupNativeHaar SU3Matrix` reduces to the 8D Lebesgue `lintegral` over
+`su3LogCoords '' su3ClassCostBall r` weighted by `ENNReal.ofReal (cov.density v)`. -/
+theorem su3_one_link_haar_chart_lintegral_of_changeOfVariables
+    {r : ℝ} (cov : SU3ExpChartHaarChangeOfVariables r)
+    {f : SU3Matrix → ENNReal} (hf : Measurable f) :
+    ∫⁻ U in su3ClassCostBall r, f U
+        ∂((compactGroupNativeHaar SU3Matrix : ProbabilityMeasure SU3Matrix) : Measure SU3Matrix) =
+      ∫⁻ v in su3LogCoords '' su3ClassCostBall r,
+        ENNReal.ofReal (cov.density v) * f (su3ExpChart v) ∂MeasureTheory.volume := by
+  rw [cov.haar_restrict_eq_map,
+    lintegral_map hf su3_expChart_measurable]
+  simpa [Function.comp] using
+    (MeasureTheory.lintegral_withDensity_eq_lintegral_mul₀
+      (cov.density_measurable.ennreal_ofReal).aemeasurable
+      (hf.comp su3_expChart_measurable).aemeasurable)
+
+end ExpChartJacobianAndChangeOfVariables
 
 end RequestProject.YangMills

@@ -230,6 +230,14 @@ private lemma su3CubeTreeGauge_link_measurable
     ((measurable_pi_apply μ).comp (measurable_pi_apply x))).mul
     (su3CubeTreeGauge_eval_measurable L x₀ R (fourDimensionalShift x μ)).inv
 
+/-- Public measurability of the canonical maximal-tree gauge-transformed link configuration map. -/
+theorem su3_cube_tree_gauge_transform_measurable
+    (L : ℕ) (x₀ : FourDimensionalTorusSite L) (R : ℕ) :
+    Measurable (fun links : FourDimensionalGroupLinks SU3Matrix L =>
+      fourDimensionalGaugeTransform (su3CubeTreeGauge x₀ R links) links) :=
+  measurable_pi_lambda _ fun x => measurable_pi_lambda _ fun μ =>
+    su3CubeTreeGauge_link_measurable L x₀ R x μ
+
 private lemma su3CubeTreeGauge_at_cube4
     {L R : ℕ} (hRL : R + 1 ≤ L) (x₀ : FourDimensionalTorusSite L)
     (links : FourDimensionalGroupLinks SU3Matrix L)
@@ -247,6 +255,20 @@ private lemma su3CubeTreeGauge_at_cube4
   have hcho : Classical.choose hex = c := su3CubeSite_inj hRL x₀ ((Classical.choose_spec hex).trans hc.symm)
   simp only [su3CubeTreeGauge, dif_pos hex, hcho]
   rfl
+
+/-- Public root normalization of the canonical maximal-tree gauge: at the anchor `x₀`,
+`su3CubeTreeGauge x₀ R links x₀ = 1`. -/
+theorem su3_cube_tree_gauge_at_root
+    {L R : ℕ} (hRL : R + 1 ≤ L) (x₀ : FourDimensionalTorusSite L)
+    (links : FourDimensionalGroupLinks SU3Matrix L) :
+    su3CubeTreeGauge x₀ R links x₀ = 1 := by
+  have hsite : su3CubeSite x₀ (cube4 0 0 0 0) = x₀ := by
+    ext α; fin_cases α <;> simp [su3CubeSite, cube4]
+  have h := su3CubeTreeGauge_at_cube4 hRL x₀ links (Nat.zero_le R)
+    (Nat.zero_le R) (Nat.zero_le R) (Nat.zero_le R)
+  rw [hsite] at h
+  rw [h]
+  simp [su3TreeHolonomy, su3TreeSeg]
 
 private lemma su3TreeHolonomy_step0
     {L : ℕ} (x₀ : FourDimensionalTorusSite L)

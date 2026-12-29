@@ -326,10 +326,30 @@ axiom literalRectangularRho0_integral_eq_one
     ∫ u₀, literalRectangularRho0 M β hβ u₀
       ∂(literalRectangularData M β hβ).slice0Measure = 1
 
-axiom literalRectangularRho0_pos
+theorem literalRectangularRho0_pos
     (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β)
     (u₀ : LiteralRectField0 M) :
-    0 < literalRectangularRho0 M β hβ u₀
+    0 < literalRectangularRho0 M β hβ u₀ := by
+  let D := literalRectangularData M β hβ
+  have hnum : 0 < ∫ u₁, D.kernel u₀ u₁ ∂D.slice1Measure := by
+    apply (integral_pos_iff_support_of_nonneg
+      (fun u₁ => D.kernel_nonnegative u₀ u₁)
+      (by
+        apply Integrable.of_bound
+          ((literalRectangularKernel_measurable M β hβ).comp
+            measurable_prodMk_right).aestronglyMeasurable 1
+        filter_upwards with u₁
+        rw [Real.norm_eq_abs, abs_of_nonneg (D.kernel_nonnegative u₀ u₁)]
+        exact D.kernel_le_one u₀ u₁)).2
+    have hs : Function.support (fun u₁ => D.kernel u₀ u₁) = Set.univ := by
+      ext u₁
+      simp only [Function.mem_support, Set.mem_univ, iff_true]
+      exact ne_of_gt (D.kernel_strictly_positive u₀ u₁)
+    rw [hs]
+    simp [D.slice1Measure]
+  change 0 < (∫ u₁, D.kernel u₀ u₁ ∂D.slice1Measure) /
+    rectangularPartitionFunction D
+  exact div_pos hnum (literalRectangularPartitionFunction_pos M β hβ)
 
 axiom literalRectangularSliceOSGramPairing
     (M : ℕ) [NeZero M] (β : ℝ) (hβ : 0 ≤ β) :

@@ -11,6 +11,7 @@ namespace RequestProject.YangMills
 #print axioms literalRectangularSlabKernel
 #print axioms literalRectReflectionFiberDecomposition
 #print axioms literalRectActionSwap
+#print axioms literalRectActionIntegrable
 #print axioms literalRectangularRho0_integral_eq_one
 #print axioms literalRectangularFubiniOSGramMarginal
 #print axioms literalRectangularFubiniOSGramTransition

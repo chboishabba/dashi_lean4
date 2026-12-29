@@ -136,7 +136,7 @@ theorem literalRectActionSwap
   exact (literalSU3TwoSliceWilsonAction_reflection M β
     (u₀, (u₁, (i, e)))).symm
 
-axiom literalRectActionIntegrable
+theorem literalRectActionIntegrable
     (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ)
     (hβ : 0 ≤ β) (u₀ : LiteralRectField0 M) (u₁ : LiteralRectField1 M) :
     Integrable
@@ -144,7 +144,24 @@ axiom literalRectActionIntegrable
         Real.exp (-(literalSU3TwoSliceWilsonAction (L := 2 * M) β
           (u₀, (u₁, (p.1, p.2))))))
       ((literalRectPiHaar literalRectHaar).prod
-        (literalRectPiHaar literalRectHaar))
+        (literalRectPiHaar literalRectHaar)) := by
+  let μ : Measure (LiteralRectFieldI M × LiteralRectFieldE M) :=
+    (literalRectPiHaar literalRectHaar).prod
+      (literalRectPiHaar literalRectHaar)
+  let f : LiteralRectFieldI M × LiteralRectFieldE M → ℝ := fun p =>
+    Real.exp (-(literalSU3TwoSliceWilsonAction (L := 2 * M) β
+      (u₀, (u₁, (p.1, p.2)))))
+  have hf : Measurable f := by
+    apply (Real.measurable_exp.comp ?_)
+    apply (literalSU3TwoSliceWilsonAction_measurable (L := 2 * M) β).comp
+    fun_prop
+  have hf_bound : ∀ᵐ p ∂μ, ‖f p‖ ≤ (1 : ℝ) := by
+    exact Filter.Eventually.of_forall fun p => by
+      rw [Real.norm_eq_abs, abs_of_nonneg (Real.exp_pos _).le]
+      exact Real.exp_le_one_iff.mpr
+        (literalSU3TwoSliceWilsonAction_bounds (L := 2 * M) β hβ
+          (u₀, (u₁, (p.1, p.2)))).1
+  exact Integrable.of_bound hf.aestronglyMeasurable 1 hf_bound
 
 noncomputable def literalRectangularSlabKernel
     (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ) (hβ : 0 ≤ β) :

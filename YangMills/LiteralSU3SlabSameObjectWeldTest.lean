@@ -13,3 +13,14 @@ namespace RequestProject.YangMills
 #print axioms literalSU3KernelData
 
 end RequestProject.YangMills
+
+
+#check literalSU3SectorReflectionSwap
+#check literalSU3SectorReflectionSwap_involutive
+#check literalSU3SectorReflectionSwap_assembles
+#check literalSU3SectorReflectionSwap_measurePreserving
+#check literalSU3SectorReflectionSwap_action
+
+#print axioms literalSU3SectorReflectionSwap_involutive
+#print axioms literalSU3SectorReflectionSwap_measurePreserving
+#print axioms literalSU3SectorReflectionSwap_action

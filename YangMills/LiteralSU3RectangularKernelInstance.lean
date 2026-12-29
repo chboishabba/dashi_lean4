@@ -122,7 +122,7 @@ theorem literalRectReflectionFiberDecomposition
         fourDimensionalFlatTemporalInvert, fourDimensionalFlatReflectReindex,
         h0, hm]
 
-axiom literalRectActionSwap
+theorem literalRectActionSwap
     (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ)
     (u₀ : LiteralRectField0 M) (u₁ : LiteralRectField1 M)
     (i : LiteralRectFieldI M) (e : LiteralRectFieldE M) :
@@ -131,7 +131,10 @@ axiom literalRectActionSwap
     literalSU3TwoSliceWilsonAction (L := 2 * M) β
       (literalRectSwap1 M u₁,
         (literalRectSwap0 M u₀,
-          (literalRectSwapInterior M i, literalRectSwapExterior M e)))
+          (literalRectSwapInterior M i, literalRectSwapExterior M e))) := by
+  rw [← literalRectReflectionFiberDecomposition M u₀ u₁ i e]
+  exact (literalSU3TwoSliceWilsonAction_reflection M β
+    (u₀, (u₁, (i, e)))).symm
 
 axiom literalRectActionIntegrable
     (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ)

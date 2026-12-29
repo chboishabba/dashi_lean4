@@ -1,0 +1,13 @@
+import YangMills.LiteralSU3AdjacentSlicePartition
+
+namespace RequestProject.YangMills
+
+#check AdjacentSliceIndexPartition
+#check adjacentSliceFieldEquiv
+#check coordinatewiseInverse_involutive
+#check coordinatewiseInverse_measurePreserving
+
+#print axioms coordinatewiseInverse_involutive
+#print axioms coordinatewiseInverse_measurePreserving
+
+end RequestProject.YangMills

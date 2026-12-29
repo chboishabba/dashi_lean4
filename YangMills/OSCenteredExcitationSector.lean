@@ -3,6 +3,7 @@ import YangMills.OSGramRawDenseSameFamilyWeld
 import YangMills.PreGapOSSemigroup
 
 open Filter MeasureTheory
+open scoped InnerProductSpace
 
 /-!
 # Centered OS excitation sector
@@ -24,13 +25,13 @@ the physical vacuum and the raw OS carrier are the same objects.
 namespace RequestProject.YangMills
 
 /-- The vacuum-orthogonal excitation sector. -/
-def vacuumOrthogonalSubmodule
+noncomputable def vacuumOrthogonalSubmodule
     {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
     (Ω : H) : Submodule ℝ H :=
   (innerSL ℝ Ω).ker
 
 /-- Center any Hilbert vector and regard it as a vector in `Ω⊥`. -/
-def centerToVacuumOrthogonal
+noncomputable def centerToVacuumOrthogonal
     {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
     (Ω : H) (hNormalized : ⟪Ω, Ω⟫_ℝ = 1) :
     H → vacuumOrthogonalSubmodule Ω :=
@@ -45,10 +46,8 @@ theorem continuous_centerToVacuumOrthogonal
     (Ω : H) (hNormalized : ⟪Ω, Ω⟫_ℝ = 1) :
     Continuous (centerToVacuumOrthogonal Ω hNormalized) := by
   apply Continuous.subtype_mk
-  · simp only [centerToVacuumOrthogonal, osCenteredWilsonVector]
-    fun_prop
-  · intro x
-    exact (centerToVacuumOrthogonal Ω hNormalized x).property
+  dsimp only [centerToVacuumOrthogonal, osCenteredWilsonVector]
+  exact continuous_id.sub ((continuous_const.inner continuous_id).smul continuous_const)
 
 /-- Every excitation-sector vector is fixed by centering, hence centering is onto `Ω⊥`. -/
 theorem surjective_centerToVacuumOrthogonal
@@ -122,7 +121,7 @@ theorem os_centered_mixed_semigroup_correlation
   have hVacRight : ⟪Ω, T right⟫_ℝ = ⟪Ω, right⟫_ℝ := by
     rw [hSymmetric Ω right, hVacuumFixed]
   have hLeftVac : ⟪left, Ω⟫_ℝ = ⟪Ω, left⟫_ℝ :=
-    real_inner_comm left Ω
+    real_inner_comm Ω left
   have hT :
       T (osCenteredWilsonVector Ω right) =
         T right - (⟪Ω, right⟫_ℝ) • Ω := by

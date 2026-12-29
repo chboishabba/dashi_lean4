@@ -1,0 +1,26 @@
+import YangMills.LiteralSU3HeterogeneousContinuumExcitation
+import YangMills.LiteralSU3WilsonSmallBetaClustering
+
+/-!
+# Axiom Audit Tests for Literal SU(3) Excitation Sector and Small-β Clustering
+-/
+
+namespace RequestProject.YangMills
+
+#print axioms su3ContinuumVacuum_normalized
+#print axioms su3ContinuumHilbertSemigroup_vacuumFixed
+#print axioms su3ContinuumEvenExcitationSemigroup
+#print axioms su3ContinuumEvenExcitationSemigroup_norm_le
+#print axioms su3ContinuumEvenExcitationSemigroup_symm
+#print axioms su3ContinuumEvenExcitationSemigroup_nonneg
+#print axioms su3ContinuumExcitation_dense_span
+#print axioms su3_continuum_centered_even_correlation
+
+#print axioms su3_small_beta_regime_nonempty
+#print axioms su3WilsonModel_gibbs_eq_su3FiniteWilsonProbability
+#print axioms su3_wilson_small_beta_mixed_periodic_clustering
+#print axioms su3_wilson_small_beta_periodic_clustering
+#print axioms su3_wilson_small_beta_periodic_susceptibility_bound
+#print axioms su3_wilson_small_beta_mixed_infinite_clustering
+
+end RequestProject.YangMills

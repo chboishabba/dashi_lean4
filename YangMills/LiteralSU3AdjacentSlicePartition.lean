@@ -42,6 +42,80 @@ structure AdjacentSliceIndexPartition (L : ℕ) where
       AdjacentInteriorIndex L ⊕
       AdjacentExteriorIndex L ≃ FourDimensionalLinkIndex L
 
+theorem zmod_zero_ne_one_of_one_lt (L : ℕ) [Fact (1 < L)] :
+    (0 : ZMod L) ≠ 1 := by
+  letI : NeZero L := ⟨by omega⟩
+  exact zero_ne_one
+
+def adjacentSlabClassifier
+    {L : ℕ} [Fact (1 < L)] :
+    FourDimensionalLinkIndex L →
+      AdjacentSlice0Index L ⊕
+        (AdjacentSlice1Index L ⊕
+          (AdjacentInteriorIndex L ⊕ AdjacentExteriorIndex L)) :=
+  fun p =>
+    if h0 : p.1 0 = 0 then
+      if ht : p.2 = su2TimeDirection then
+        Sum.inr (Sum.inr (Sum.inl ⟨p, h0, ht⟩))
+      else
+        Sum.inl ⟨p, h0, ht⟩
+    else if h1 : p.1 0 = 1 then
+      Sum.inr (Sum.inl ⟨p, h1, by
+        intro ht
+        exact h0 (by simpa [ht, su2TimeDirection] using h1)⟩)
+    else
+      Sum.inr (Sum.inr (Sum.inr ⟨p, by
+        constructor
+        · intro h
+          exact h0 h.1
+        constructor
+        · intro h
+          exact h1 h.1
+        · intro h
+          exact h0 h.1⟩))
+
+def adjacentSlabClassifierEquiv
+    {L : ℕ} [Fact (1 < L)] :
+    AdjacentSlice0Index L ⊕
+      (AdjacentSlice1Index L ⊕
+        (AdjacentInteriorIndex L ⊕ AdjacentExteriorIndex L)) ≃
+      FourDimensionalLinkIndex L where
+  toFun := fun s =>
+    match s with
+    | Sum.inl p => p.1
+    | Sum.inr (Sum.inl p) => p.1
+    | Sum.inr (Sum.inr (Sum.inl p)) => p.1
+    | Sum.inr (Sum.inr (Sum.inr p)) => p.1
+  invFun := adjacentSlabClassifier
+  left_inv := by
+    intro s
+    rcases s with p | s
+    · simp [adjacentSlabClassifier, p.2.1, p.2.2]
+    · rcases s with p | s
+      · have h0 : ¬ p.1 0 = 0 := by
+          intro h
+          have h01 : (0 : ZMod L) = 1 := h.trans p.2.1.symm
+          exact zmod_zero_ne_one_of_one_lt L h01
+        simp [adjacentSlabClassifier, h0, p.2.1, p.2.2]
+      · rcases s with p | p
+        · simp [adjacentSlabClassifier, p.2.1, p.2.2]
+        · have h0 : ¬ p.1 0 = 0 := by
+            intro h
+            exact p.2.1 ⟨h, by exact fun ht => p.2.1 ⟨h, ht⟩⟩
+          have h1 : ¬ p.1 0 = 1 := by
+            intro h
+            exact p.2.2.1 ⟨h, by exact fun ht => p.2.2.1 ⟨h, ht⟩⟩
+          simp [adjacentSlabClassifier, h0, h1, p.2]
+  right_inv := by
+    intro p
+    by_cases h0 : p.1 0 = 0
+    · by_cases ht : p.2 = su2TimeDirection
+      · simp [adjacentSlabClassifier, h0, ht]
+      · simp [adjacentSlabClassifier, h0, ht]
+    · by_cases h1 : p.1 0 = 1
+      · simp [adjacentSlabClassifier, h0, h1]
+      · simp [adjacentSlabClassifier, h0, h1]
+
 /-- The carrier-level lift of an index partition to SU(3) link fields. -/
 noncomputable def adjacentSliceFieldEquiv
     {L : ℕ} (P : AdjacentSliceIndexPartition L) :

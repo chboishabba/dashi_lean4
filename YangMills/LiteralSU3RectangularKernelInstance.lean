@@ -80,14 +80,47 @@ theorem literalRectFiberMeasurePreserving (M : ℕ) [NeZero M]
     (adjacentInteriorReflectField_measurePreserving M)
     (adjacentExteriorReflectField_measurePreserving M)
 
-axiom literalRectReflectionFiberDecomposition
+theorem literalRectReflectionFiberDecomposition
     (M : ℕ) [NeZero M] [Fact (1 < 2 * M)]
     (u₀ : LiteralRectField0 M) (u₁ : LiteralRectField1 M)
     (i : LiteralRectFieldI M) (e : LiteralRectFieldE M) :
     literalSU3TwoSliceReflection M (u₀, (u₁, (i, e))) =
       (literalRectSwap1 M u₁,
         (literalRectSwap0 M u₀,
-          (literalRectSwapInterior M i, literalRectSwapExterior M e)))
+          (literalRectSwapInterior M i, literalRectSwapExterior M e))) := by
+  apply (literalAdjacentSliceFieldEquiv (2 * M)).injective
+  unfold literalSU3TwoSliceReflection
+  rw [MeasurableEquiv.apply_symm_apply]
+  funext p
+  by_cases h0 : p.1 0 = 0
+  · by_cases ht : p.2 = su2TimeDirection
+    · simp [literalAdjacentSliceFieldEquiv, adjacentSliceFieldEquiv,
+        adjacentSlabClassifierEquiv, adjacentSlabClassifier,
+        fourDimensionalFlatEvenTimeReflectLinks,
+        fourDimensionalFlatTemporalInvert, fourDimensionalFlatReflectReindex,
+        h0, ht]
+    · simp [literalAdjacentSliceFieldEquiv, adjacentSliceFieldEquiv,
+        adjacentSlabClassifierEquiv, adjacentSlabClassifier,
+        fourDimensionalFlatEvenTimeReflectLinks,
+        fourDimensionalFlatTemporalInvert, fourDimensionalFlatReflectReindex,
+        h0, ht]
+  · by_cases hm : p.1 0 = -1
+    · by_cases ht : p.2 = su2TimeDirection
+      · simp [literalAdjacentSliceFieldEquiv, adjacentSliceFieldEquiv,
+          adjacentSlabClassifierEquiv, adjacentSlabClassifier,
+          fourDimensionalFlatEvenTimeReflectLinks,
+          fourDimensionalFlatTemporalInvert, fourDimensionalFlatReflectReindex,
+          h0, hm, ht]
+      · simp [literalAdjacentSliceFieldEquiv, adjacentSliceFieldEquiv,
+          adjacentSlabClassifierEquiv, adjacentSlabClassifier,
+          fourDimensionalFlatEvenTimeReflectLinks,
+          fourDimensionalFlatTemporalInvert, fourDimensionalFlatReflectReindex,
+          h0, hm, ht]
+    · simp [literalAdjacentSliceFieldEquiv, adjacentSliceFieldEquiv,
+        adjacentSlabClassifierEquiv, adjacentSlabClassifier,
+        fourDimensionalFlatEvenTimeReflectLinks,
+        fourDimensionalFlatTemporalInvert, fourDimensionalFlatReflectReindex,
+        h0, hm]
 
 axiom literalRectActionSwap
     (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ)

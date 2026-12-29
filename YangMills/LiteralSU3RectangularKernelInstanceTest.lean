@@ -6,8 +6,10 @@ namespace RequestProject.YangMills
 #check literalRectInteriorMeasurePreserving
 #check literalRectExteriorMeasurePreserving
 #check literalRectFiberMeasurePreserving
+#check literalRectReflectionFiberDecomposition
 
 #print axioms literalRectangularSlabKernel
+#print axioms literalRectReflectionFiberDecomposition
 #print axioms literalRectangularRho0_integral_eq_one
 #print axioms literalRectangularFubiniOSGramMarginal
 #print axioms literalRectangularFubiniOSGramTransition

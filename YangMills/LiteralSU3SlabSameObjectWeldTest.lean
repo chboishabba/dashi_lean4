@@ -1,0 +1,13 @@
+import YangMills.LiteralSU3SlabSameObjectWeld
+
+namespace RequestProject.YangMills
+
+#check literalSU3SlabHaar_maps_to_flat_product
+#check literalSU3WilsonSlabAction_bounds
+#check literalSU3KernelData
+
+#print axioms literalSU3SlabHaar_maps_to_flat_product
+#print axioms literalSU3WilsonSlabAction_bounds
+#print axioms literalSU3KernelData
+
+end RequestProject.YangMills

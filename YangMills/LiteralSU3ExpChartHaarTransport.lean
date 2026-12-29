@@ -186,5 +186,52 @@ theorem literalSU3BlockExpChartHaarTransport_positive_at_zero :
   rw [su3BlockChartJacobian_at_zero]
   positivity
 
+/-!
+## Euclidean Jacobian consumer
+
+The Euclidean Jacobian theorem applies to the eight-dimensional coordinate
+model.  It does not by itself identify Euclidean volume with Haar measure on
+the `SU3Matrix` manifold.  This lemma records the exact Mathlib consumer, and
+the source record below carries only that remaining Haar-coordinate identity.
+-/
+
+theorem su3_euclidean_chart_image_change_of_variables
+    {r : ℝ} {φ : SU3ChartCoordinates → SU3ChartCoordinates}
+    {φ' : SU3ChartCoordinates →
+      SU3ChartCoordinates →L[ℝ] SU3ChartCoordinates}
+    (hr : 0 < r)
+    (hφ' : ∀ x ∈ su3ChartBall r,
+      HasFDerivWithinAt φ (φ' x) (su3ChartBall r) x)
+    (hφinj : Set.InjOn φ (su3ChartBall r))
+    (g : SU3ChartCoordinates → ℝ) :
+    ∫ y in φ '' su3ChartBall r, g y ∂volume =
+      ∫ x in su3ChartBall r, |(φ' x).det| * g (φ x) ∂volume := by
+  have hs : MeasurableSet (su3ChartBall r) := measurableSet_ball
+  have h := MeasureTheory.integral_image_eq_integral_abs_det_fderiv_smul
+    (volume : Measure SU3ChartCoordinates) hs hφ' hφinj g
+  simpa [smul_eq_mul] using h
+
+structure LiteralSU3HaarCoordinateDensitySource where
+  radius : ℝ
+  radius_pos : 0 < radius
+  radius_within_chart : radius ≤ Real.pi / (3 * Real.sqrt 2)
+  density : SU3ChartCoordinates → ℝ
+  density_pos : ∀ x, x ∈ su3ChartBall radius → 0 < density x
+  density_at_zero_pos : 0 < density 0
+  density_lipschitz_constant : ℝ
+  density_lipschitz_constant_nonneg : 0 ≤ density_lipschitz_constant
+  density_lipschitz :
+    ∀ x, x ∈ su3ChartBall radius →
+      |density x - density 0| ≤ density_lipschitz_constant * ‖x‖
+  haar_integral_formula :
+    ∀ f : SU3Matrix → ℝ, Continuous f,
+      ∫ U in su3ChartImage radius,
+          f U ∂su3NormalizedHaarMeasure =
+        ∫ x in su3ChartBall radius,
+          f (su3ExpChart x) * density x ∂volume
+
+axiom literalSU3HaarCoordinateDensitySource :
+  LiteralSU3HaarCoordinateDensitySource
+
 end YangMills
 end RequestProject

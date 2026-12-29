@@ -5,6 +5,7 @@ namespace RequestProject.YangMills
 #check literalSU3SlabHaar_maps_to_flat_product
 #check literalSU3WilsonSlabAction_bounds
 #check literalSU3KernelData
+#check literalSU3SlabAssembleCurried
 #check literalSU3WilsonSlabAction_eq_of_reflection
 
 #print axioms literalSU3SlabHaar_maps_to_flat_product

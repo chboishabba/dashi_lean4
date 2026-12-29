@@ -160,6 +160,15 @@ noncomputable def adjacentSliceFieldEquiv
       (fun _ : FourDimensionalLinkIndex L => SU3Matrix)
       P.indexEquiv)
 
+noncomputable def literalAdjacentSliceFieldEquiv
+    (L : ℕ) [Fact (1 < L)] :
+    ((AdjacentSlice0Index L → SU3Matrix) ×
+      ((AdjacentSlice1Index L → SU3Matrix) ×
+        ((AdjacentInteriorIndex L → SU3Matrix) ×
+          (AdjacentExteriorIndex L → SU3Matrix))) ≃ᵐ
+      (FourDimensionalLinkIndex L → SU3Matrix) :=
+  adjacentSliceFieldEquiv (literalAdjacentSliceIndexPartition L)
+
 def coordinatewiseInverse
     {I : Type*} (f : I → SU3Matrix) : I → SU3Matrix :=
   fun i => (f i)⁻¹

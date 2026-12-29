@@ -1,0 +1,78 @@
+# 4D SU(3) Yang--Mills bidi geometry roadmap
+
+## Controlling shared middle
+
+The controlling intermediate object is
+`SU3BidiSharedMiddle State Obs`.  Its `sameFamily` is the existing centered
+same-family weld.  It fixes, in one dependent object:
+
+| component | source of truth |
+|---|---|
+| E1 cutoff law | `sameFamily.source.cutoffLaw` |
+| E1 candidate law | `sameFamily.source.continuumLaw` |
+| OS Hilbert carrier | `sameFamily.data.Hilbert` |
+| discrete transfer | `sameFamily.transfer` |
+| vacuum-orthogonal sector | `vacuumOrthogonalSubmodule sameFamily.vacuum` |
+| Wilson generators | `sameFamily.centeredExcitationVector` |
+| dense span | `sameFamily.dense_centered_span` |
+| decay | `sameFamily.centered_excitation_pair_half_rate` |
+| physical time | `physicalTime` |
+
+No forward proof may select a different continuum law or transfer family after
+this object is chosen.
+
+## Bidi weld
+
+The forward edge is already constructive:
+
+`LiteralWilsonMarkedExpansionLocalizationSource`
+→ `toPointwiseLocalizationSource`
+→ `toMixedHalfRateSource`
+→ the `sameFamily.source` field.
+
+The backward edge is already constructive on the same carrier:
+
+`sameFamily`
+→ centered Wilson vectors
+→ dense excitation span
+→ `SpectralWindowLowerBound`
+→ `no_sameH_subgap_transfer_window`.
+
+`SU3BidiSharedMiddleWeld.lean` is the weld.  Its theorem
+`shared_middle_accepts_forward_and_backward_edges` proves that the two edges
+meet without a carrier conversion.
+
+## Exact remaining source obligations
+
+These are not new architecture.  They are the source fields needed to inhabit
+the shared middle and its two physical consumers:
+
+1. **D1 source identity:** inhabit
+   `literalWilsonForwardSource marked = sameFamily.source` for the literal
+   SU(3) marked Wilson expansion.  The finite contour crossover and entropy
+   work supplies the finite side; the remaining identity is the original
+   Wilson response/localization equality at every cutoff.
+2. **E1 source convergence:** provide the actual gauge-field topology, uniform
+   coercive moment bound, compact sublevels, and all bounded-continuous scalar
+   limits consumed by `ContinuumProkhorov`.  That theorem then creates the
+   unique `sameFamily.source.continuumLaw`; no second E1 law is permitted.
+3. **D2 source identification:** provide the continuous-time OS extension and
+   the same-H spectral-window lower-bound producer.  The dense half-rate
+   theorem already kills every strict subgap window once that producer is
+   attached to `sameFamily.excitationTransfer`.
+4. **N1 source transport:** provide a renormalized finite four-point source
+   with a uniform positive lower bound and convergence.  The theorem
+   `same_E1_four_point_lower_bound` transports it to the same E1 limit, and
+   `same_E1_four_point_nonzero` excludes Gaussian collapse.
+
+## Order of execution
+
+1. Construct the literal marked source and pay the source-identity equality.
+2. Feed its actual laws into `ContinuumProkhorov`; retain the resulting law in
+   the shared middle.
+3. Attach the OS continuous semigroup and spectral-window producer to the
+   existing transfer, then use the backward theorem.
+4. Attach the renormalized four-point sequence to that same E1 law and use the
+   N1 transport theorem.
+
+The terminal Clay flag remains false until these source fields are inhabited.

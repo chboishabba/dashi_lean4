@@ -1306,6 +1306,399 @@ theorem su3_cube_taylor_beta_r_pow_neg_130_le
 
 end LocalizationScalingMismatch
 
+section GaussianScaleCubeLocalization
+
+/-- Gaussian-scale single-plaquette threshold `ε_G(β) = 264 * Real.log β / β`, chosen so that
+`su3WeakCouplingEntropyCoeff β * Real.exp (-(β * ε_G(β) / 4)) = ((1 / su3HaarBallLowerCoeff) ^ 16 * exp 64 * 6^64) / β^2`. -/
+noncomputable def su3GaussianScaleEpsilon (β : ℝ) : ℝ :=
+  264 * Real.log β / β
+
+/-- Matching Gaussian-scale operator-norm radius `r_G(R, β) = (R + 1) * sqrt (36960 * Real.log β / β)`
+so that `su3GaussianScaleEpsilon β = r_G(R, β) ^ 2 / (140 * (R + 1) ^ 2)`. -/
+noncomputable def su3GaussianScaleRadius (R : ℕ) (β : ℝ) : ℝ :=
+  (R + 1 : ℝ) * Real.sqrt (36960 * Real.log β / β)
+
+/-- Uniform constant multiplying `(R + 1) ^ 4 / β ^ 2` in the single-plaquette chessboard union bound
+on the `[0..R]^4` cube. -/
+noncomputable def su3GaussianEntropyConst : ℝ :=
+  6 * ((1 / su3HaarBallLowerCoeff) ^ 16 * Real.exp 64 * (6 : ℝ) ^ 64)
+
+/-- Polynomial-in-`(R + 1, δ⁻¹/²)` coupling threshold for Gaussian-scale finite-cube localization via
+`su3_wilson_even_L_single_plaquette_exponential_suppression` (bypassing the degree-65 `r ^ (-130)`
+Peierls Taylor truncation in `su3CubeTaylorBeta`). -/
+noncomputable def su3GaussianCubeBeta (R : ℕ) (δ : ℝ) : ℝ :=
+  max 2 (max ((73920 * (R + 1 : ℝ) ^ 2) ^ 2)
+    (Real.sqrt (su3GaussianEntropyConst * (R + 1 : ℝ) ^ 4 / δ)))
+
+lemma su3_gaussian_cube_beta_ge_two (R : ℕ) (δ : ℝ) :
+    2 ≤ su3GaussianCubeBeta R δ :=
+  le_max_left _ _
+
+lemma su3_gaussian_cube_beta_ge_one (R : ℕ) (δ : ℝ) :
+    1 ≤ su3GaussianCubeBeta R δ :=
+  le_trans (by norm_num) (su3_gaussian_cube_beta_ge_two R δ)
+
+lemma su3_gaussian_scale_epsilon_pos {β : ℝ} (hβ2 : 2 ≤ β) :
+    0 < su3GaussianScaleEpsilon β := by
+  have hlog : 0 < Real.log β := Real.log_pos (by linarith)
+  have hβ0 : 0 < β := by linarith
+  dsimp [su3GaussianScaleEpsilon]
+  positivity
+
+lemma su3_gaussian_scale_radius_pos (R : ℕ) {β : ℝ} (hβ2 : 2 ≤ β) :
+    0 < su3GaussianScaleRadius R β := by
+  have hlog : 0 < Real.log β := Real.log_pos (by linarith)
+  have hβ0 : 0 < β := by linarith
+  dsimp [su3GaussianScaleRadius]
+  positivity
+
+lemma su3_log_div_self_le_two_div_sqrt {β : ℝ} (hβ : 0 < β) :
+    Real.log β / β ≤ 2 / Real.sqrt β := by
+  let s : ℝ := Real.sqrt β
+  have hs0 : 0 < s := Real.sqrt_pos.mpr hβ
+  have hs2 : s ^ 2 = β := Real.sq_sqrt hβ.le
+  have hlog : Real.log s ≤ s := (Real.log_le_sub_one_of_pos hs0).trans (by linarith)
+  calc
+    Real.log β / β = Real.log (s ^ 2) / s ^ 2 := by rw [hs2]
+    _ = (2 * Real.log s) / (s * s) := by rw [Real.log_pow]; push_cast; ring
+    _ ≤ (2 * s) / (s * s) := div_le_div_of_nonneg_right (by linarith) (by positivity)
+    _ = 2 / s := by field_simp
+
+private lemma su3_gaussian_arg_le_inv_sq {R : ℕ} {δ β : ℝ}
+    (hβ : su3GaussianCubeBeta R δ ≤ β) :
+    36960 * Real.log β / β ≤ 1 / (R + 1 : ℝ) ^ 2 := by
+  have hβ2 : 2 ≤ β := (su3_gaussian_cube_beta_ge_two R δ).trans hβ
+  have hβ0 : 0 < β := by linarith
+  have hsq_le : (73920 * (R + 1 : ℝ) ^ 2) ^ 2 ≤ β :=
+    le_trans (le_trans (le_max_left _ _) (le_max_right _ _)) hβ
+  have hs_ge : 73920 * (R + 1 : ℝ) ^ 2 ≤ Real.sqrt β :=
+    Real.le_sqrt_of_sq_le hsq_le
+  have hlog_div : Real.log β / β ≤ 2 / Real.sqrt β := su3_log_div_self_le_two_div_sqrt hβ0
+  have hR1 : (0 : ℝ) < (R + 1 : ℝ) ^ 2 := by positivity
+  have hs0 : 0 < Real.sqrt β := Real.sqrt_pos.mpr hβ0
+  calc
+    36960 * Real.log β / β = 36960 * (Real.log β / β) := by ring
+    _ ≤ 36960 * (2 / Real.sqrt β) := mul_le_mul_of_nonneg_left hlog_div (by norm_num)
+    _ = 73920 / Real.sqrt β := by ring
+    _ ≤ 73920 / (73920 * (R + 1 : ℝ) ^ 2) :=
+        div_le_div_of_nonneg_left (by norm_num) (by positivity) hs_ge
+    _ = 1 / (R + 1 : ℝ) ^ 2 := by field_simp
+
+lemma su3_gaussian_scale_radius_le_one {R : ℕ} {δ β : ℝ}
+    (hβ : su3GaussianCubeBeta R δ ≤ β) :
+    su3GaussianScaleRadius R β ≤ 1 := by
+  have harg := su3_gaussian_arg_le_inv_sq hβ
+  have hR1 : (0 : ℝ) ≤ R + 1 := by positivity
+  have hsqrt : Real.sqrt (36960 * Real.log β / β) ≤ 1 / (R + 1 : ℝ) := by
+    calc
+      Real.sqrt (36960 * Real.log β / β)
+          ≤ Real.sqrt (1 / (R + 1 : ℝ) ^ 2) := Real.sqrt_le_sqrt harg
+      _ = 1 / (R + 1 : ℝ) := by
+          rw [Real.sqrt_div (by norm_num), Real.sqrt_one, Real.sqrt_sq hR1]
+  calc
+    su3GaussianScaleRadius R β = (R + 1 : ℝ) * Real.sqrt (36960 * Real.log β / β) := rfl
+    _ ≤ (R + 1 : ℝ) * (1 / (R + 1 : ℝ)) := mul_le_mul_of_nonneg_left hsqrt hR1
+    _ = 1 := by field_simp
+
+lemma su3_gaussian_scale_epsilon_le_sq_div {R : ℕ} {δ β : ℝ}
+    (hβ : su3GaussianCubeBeta R δ ≤ β) :
+    su3GaussianScaleEpsilon β ≤ 1 / (60 * (R + 1 : ℝ) ^ 2) := by
+  have harg := su3_gaussian_arg_le_inv_sq hβ
+  have hR1 : (0 : ℝ) < (R + 1 : ℝ) ^ 2 := by positivity
+  calc
+    su3GaussianScaleEpsilon β = (36960 * Real.log β / β) / 140 := by
+        dsimp [su3GaussianScaleEpsilon]; ring
+    _ ≤ (1 / (R + 1 : ℝ) ^ 2) / 140 := div_le_div_of_nonneg_right harg (by norm_num)
+    _ = 1 / (140 * (R + 1 : ℝ) ^ 2) := by field_simp
+    _ ≤ 1 / (60 * (R + 1 : ℝ) ^ 2) :=
+        div_le_div_of_nonneg_left (by norm_num) (by positivity) (by nlinarith)
+
+lemma su3_gaussian_scale_epsilon_eq_radius_sq (R : ℕ) {β : ℝ} (hβ2 : 2 ≤ β) :
+    su3GaussianScaleEpsilon β =
+      su3GaussianScaleRadius R β ^ 2 / (140 * (R + 1 : ℝ) ^ 2) := by
+  have hlog : 0 ≤ Real.log β := (Real.log_pos (by linarith)).le
+  have hβ0 : 0 ≤ β := by linarith
+  have harg_nn : 0 ≤ 36960 * Real.log β / β := by positivity
+  have hR1 : (R + 1 : ℝ) ≠ 0 := by positivity
+  dsimp [su3GaussianScaleEpsilon, su3GaussianScaleRadius]
+  rw [mul_pow, Real.sq_sqrt harg_nn]
+  field_simp
+  ring
+
+private lemma su3_gaussian_weak_coupling_tail_eq {β : ℝ} (hβ2 : 2 ≤ β) :
+    su3WeakCouplingEntropyCoeff β * Real.exp (-(β * su3GaussianScaleEpsilon β / 4)) =
+      ((1 / su3HaarBallLowerCoeff) ^ 16 * Real.exp 64 * (6 : ℝ) ^ 64) / β ^ 2 := by
+  have hβ0 : 0 < β := by linarith
+  have hβne : β ≠ 0 := hβ0.ne'
+  have harg : -(β * su3GaussianScaleEpsilon β / 4) = (-Real.log β) * ((66 : ℕ) : ℝ) := by
+    dsimp [su3GaussianScaleEpsilon]
+    field_simp
+    ring
+  have hexp_eq : Real.exp (-(β * su3GaussianScaleEpsilon β / 4)) = (β⁻¹) ^ 66 := by
+    rw [harg, Real.exp_mul, Real.exp_neg, Real.exp_log hβ0, Real.rpow_natCast]
+  rw [hexp_eq, su3WeakCouplingEntropyCoeff]
+  rw [mul_pow]
+  field_simp
+
+/-- **Gaussian-scale `[0..R]^4` cube small-field dominance from chessboard single-plaquette suppression:**
+directly consumes `su3_wilson_even_L_single_plaquette_exponential_suppression` at `ε_G(β) = 264 * log β / β`
+under the polynomial threshold `su3GaussianCubeBeta R δ ≤ β`, without any `r ^ (-130)` Peierls truncation. -/
+theorem su3_even_L_cube_small_field_gaussian_prob
+    (L : ℕ) [NeZero L] (hEven : Even L) (R : ℕ)
+    (x₀ : FourDimensionalTorusSite L) {δ β : ℝ} (hδ : 0 < δ)
+    (hβ : su3GaussianCubeBeta R δ ≤ β) :
+    1 - δ ≤
+      ((((su3FiniteWilsonProbability L β
+          (by linarith [su3_gaussian_cube_beta_ge_one R δ]) :
+          ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+        Measure (FourDimensionalGroupLinks SU3Matrix L)).real
+          (su3LocalSmallFieldEvent L (su3GaussianScaleEpsilon β) (su3CubePlaquetteSet L x₀ R)))) := by
+  have hβ2 : 2 ≤ β := (su3_gaussian_cube_beta_ge_two R δ).trans hβ
+  have hβ1 : 1 ≤ β := by linarith
+  have hβ0 : 0 < β := by linarith
+  let ε : ℝ := su3GaussianScaleEpsilon β
+  have hε : 0 < ε := su3_gaussian_scale_epsilon_pos hβ2
+  let μ : Measure (FourDimensionalGroupLinks SU3Matrix L) :=
+    (su3FiniteWilsonProbability L β hβ0.le :
+      ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L))
+  have hcompl_le :
+      μ.real (su3LocalSmallFieldEvent L ε (su3CubePlaquetteSet L x₀ R))ᶜ ≤
+        ∑ p ∈ su3CubePlaquetteSet L x₀ R, μ.real (su3PlaquetteDefectEvent L ε p) := by
+    rw [su3LocalSmallFieldEvent_compl_eq_biUnion]
+    exact measureReal_biUnion_finset_le (su3CubePlaquetteSet L x₀ R) (su3PlaquetteDefectEvent L ε)
+  have hterm : ∀ p ∈ su3CubePlaquetteSet L x₀ R,
+      μ.real (su3PlaquetteDefectEvent L ε p) ≤
+        ((1 / su3HaarBallLowerCoeff) ^ 16 * Real.exp 64 * (6 : ℝ) ^ 64) / β ^ 2 := by
+    intro p hp
+    have hp4 := su3CubePlaquetteSet_subset L x₀ R hp
+    have hsup := su3_wilson_even_L_single_plaquette_exponential_suppression L hEven β hβ1 hε hp4
+    exact hsup.trans_eq (su3_gaussian_weak_coupling_tail_eq hβ2)
+  have htail_nn : 0 ≤ ((1 / su3HaarBallLowerCoeff) ^ 16 * Real.exp 64 * (6 : ℝ) ^ 64) / β ^ 2 := by
+    have := su3_haar_ball_lower_coeff_pos
+    positivity
+  have hbad_le :
+      μ.real (su3LocalSmallFieldEvent L ε (su3CubePlaquetteSet L x₀ R))ᶜ ≤
+        su3GaussianEntropyConst * (R + 1 : ℝ) ^ 4 / β ^ 2 := by
+    calc
+      μ.real (su3LocalSmallFieldEvent L ε (su3CubePlaquetteSet L x₀ R))ᶜ
+          ≤ ∑ _p ∈ su3CubePlaquetteSet L x₀ R,
+              (((1 / su3HaarBallLowerCoeff) ^ 16 * Real.exp 64 * (6 : ℝ) ^ 64) / β ^ 2) :=
+            hcompl_le.trans (Finset.sum_le_sum hterm)
+      _ = ((su3CubePlaquetteSet L x₀ R).card : ℝ) *
+            (((1 / su3HaarBallLowerCoeff) ^ 16 * Real.exp 64 * (6 : ℝ) ^ 64) / β ^ 2) := by
+          rw [Finset.sum_const, nsmul_eq_mul]
+      _ ≤ (6 * (R + 1 : ℝ) ^ 4) *
+            (((1 / su3HaarBallLowerCoeff) ^ 16 * Real.exp 64 * (6 : ℝ) ^ 64) / β ^ 2) :=
+          mul_le_mul_of_nonneg_right
+            (by exact_mod_cast su3CubePlaquetteSet_card_le L x₀ R) htail_nn
+      _ = su3GaussianEntropyConst * (R + 1 : ℝ) ^ 4 / β ^ 2 := by
+          dsimp [su3GaussianEntropyConst]; ring
+  have hsqrt_le : Real.sqrt (su3GaussianEntropyConst * (R + 1 : ℝ) ^ 4 / δ) ≤ β :=
+    le_trans (le_trans (le_max_right _ _) (le_max_right _ _)) hβ
+  have hEnt_nn : 0 ≤ su3GaussianEntropyConst := by
+    have := su3_haar_ball_lower_coeff_pos
+    dsimp [su3GaussianEntropyConst]
+    positivity
+  have hdiv_le_sq : su3GaussianEntropyConst * (R + 1 : ℝ) ^ 4 / δ ≤ β ^ 2 := by
+    calc
+      su3GaussianEntropyConst * (R + 1 : ℝ) ^ 4 / δ
+          = (Real.sqrt (su3GaussianEntropyConst * (R + 1 : ℝ) ^ 4 / δ)) ^ 2 :=
+            (Real.sq_sqrt (by positivity)).symm
+      _ ≤ β ^ 2 := pow_le_pow_left₀ (Real.sqrt_nonneg _) hsqrt_le 2
+  have hdelta_le : su3GaussianEntropyConst * (R + 1 : ℝ) ^ 4 / β ^ 2 ≤ δ := by
+    rw [div_le_iff₀ (by positivity)]
+    have h1 := mul_le_mul_of_nonneg_right hdiv_le_sq hδ.le
+    rw [div_mul_cancel₀ _ hδ.ne'] at h1
+    linarith [h1]
+  have huniv : μ.real (Set.univ : Set (FourDimensionalGroupLinks SU3Matrix L)) = 1 := by
+    simp [Measure.real_def]
+  have hle_univ : μ.real (Set.univ : Set (FourDimensionalGroupLinks SU3Matrix L)) ≤
+      μ.real (su3LocalSmallFieldEvent L ε (su3CubePlaquetteSet L x₀ R)) +
+        μ.real (su3LocalSmallFieldEvent L ε (su3CubePlaquetteSet L x₀ R))ᶜ := by
+    rw [← Set.union_compl_self (su3LocalSmallFieldEvent L ε (su3CubePlaquetteSet L x₀ R))]
+    exact measureReal_union_le _ _
+  linarith
+
+lemma su3_fourFactorProdConst_mono {r₁ r₂ : ℝ} (hr₁ : 0 ≤ r₁) (h : r₁ ≤ r₂) :
+    su3FourFactorProdConst r₁ ≤ su3FourFactorProdConst r₂ := by
+  have hr₂ : 0 ≤ r₂ := hr₁.trans h
+  unfold su3FourFactorProdConst
+  have hexp : 2 * Real.exp r₁ ^ 4 / 3 ≤ 2 * Real.exp r₂ ^ 4 / 3 := by
+    have : Real.exp r₁ ^ 4 ≤ Real.exp r₂ ^ 4 :=
+      pow_le_pow_left₀ (Real.exp_pos r₁).le (Real.exp_le_exp.mpr h) 4
+    linarith
+  have ht2 : (1 + r₁ / 4) * (1 + r₁ + r₁ ^ 2 / 2) ^ 2 ≤
+      (1 + r₂ / 4) * (1 + r₂ + r₂ ^ 2 / 2) ^ 2 := by
+    refine mul_le_mul (by linarith) ?_ (by positivity) (by positivity)
+    exact pow_le_pow_left₀ (by positivity)
+      (by nlinarith [pow_le_pow_left₀ hr₁ h 2]) 2
+  have ht3 : (1 + 2 * r₁ + 2 * r₁ ^ 2) * (1 + r₁ / 4) ≤
+      (1 + 2 * r₂ + 2 * r₂ ^ 2) * (1 + r₂ / 4) := by
+    exact mul_le_mul (by nlinarith [pow_le_pow_left₀ hr₁ h 2]) (by linarith)
+      (by positivity) (by positivity)
+  linarith
+
+/-- **Gaussian-scale unnormalized finite-cube `plaquetteActivity` comparison (`1 - δ` probability):**
+at the physical Gaussian scale `r_G(R, β) = (R + 1) * sqrt (36960 * Real.log β / β)` under the
+polynomial-in-`(R + 1, δ⁻¹/²)` threshold `su3GaussianCubeBeta R δ ≤ β`, simultaneously gives
+(a) `U x μ ∈ su3ClassCostBall (1 / 6)` and `‖su3ToOp (su3HermMatrix (su3LogCoords (U x μ)))‖ ≤ r_G(R, β)`
+for all internal cube links in maximal-tree gauge, and
+(b) `|(∏ p, plaquetteActivity) - exp(-su3CubeQuadAction)| ≤ 6 * (R + 1)^4 * β * C_prod(r_G) * r_G^3`. -/
+theorem su3_even_L_cube_activity_prod_sub_quad_prob_gaussian_scale
+    (L : ℕ) [NeZero L] (hEven : Even L) {R : ℕ} (hRL : R + 1 ≤ L)
+    (x₀ : FourDimensionalTorusSite L) {δ β : ℝ} (hδ : 0 < δ)
+    (hβ : su3GaussianCubeBeta R δ ≤ β) :
+    1 - δ ≤
+      ((((su3FiniteWilsonProbability L β
+          (by linarith [su3_gaussian_cube_beta_ge_one R δ]) :
+          ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+        Measure (FourDimensionalGroupLinks SU3Matrix L)).real
+          {links |
+            (∀ x μ, IsCubeLink x₀ R x μ →
+              su3CubeTreeGaugeLinks x₀ R links x μ ∈ su3ClassCostBall ((1 : ℝ) / 6) ∧
+              ‖su3ToOp (su3HermMatrix (su3LogCoords (su3CubeTreeGaugeLinks x₀ R links x μ)))‖ ≤
+                su3GaussianScaleRadius R β) ∧
+            |(∏ p ∈ su3CubePlaquetteSet L x₀ R, su3WilsonModel.plaquetteActivity L β p links) -
+                Real.exp (-(su3CubeQuadAction L x₀ R links β))| ≤
+              6 * (R + 1 : ℝ) ^ 4 * β *
+                (su3FourFactorProdConst (su3GaussianScaleRadius R β) *
+                  (su3GaussianScaleRadius R β) ^ 3)})) := by
+  have hβ2 : 2 ≤ β := (su3_gaussian_cube_beta_ge_two R δ).trans hβ
+  have hβ1 : 1 ≤ β := by linarith
+  have hβ0 : 0 ≤ β := by linarith
+  let ε : ℝ := su3GaussianScaleEpsilon β
+  let r : ℝ := su3GaussianScaleRadius R β
+  have hr : 0 < r := su3_gaussian_scale_radius_pos R hβ2
+  have hε_pos : 0 < ε := su3_gaussian_scale_epsilon_pos hβ2
+  have hε₁ : ε ≤ 1 / (60 * (R + 1 : ℝ) ^ 2) := su3_gaussian_scale_epsilon_le_sq_div hβ
+  have hε₂ : ε = r ^ 2 / (140 * (R + 1 : ℝ) ^ 2) := su3_gaussian_scale_epsilon_eq_radius_sq R hβ2
+  have hdom := su3_even_L_cube_small_field_gaussian_prob L hEven R x₀ hδ hβ
+  let μ : Measure (FourDimensionalGroupLinks SU3Matrix L) :=
+    (su3FiniteWilsonProbability L β hβ0 :
+      ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L))
+  have hsub :
+      su3LocalSmallFieldEvent L ε (su3CubePlaquetteSet L x₀ R) ⊆
+        {links |
+          (∀ x μ, IsCubeLink x₀ R x μ →
+            su3CubeTreeGaugeLinks x₀ R links x μ ∈ su3ClassCostBall ((1 : ℝ) / 6) ∧
+            ‖su3ToOp (su3HermMatrix (su3LogCoords (su3CubeTreeGaugeLinks x₀ R links x μ)))‖ ≤ r) ∧
+          |(∏ p ∈ su3CubePlaquetteSet L x₀ R, su3WilsonModel.plaquetteActivity L β p links) -
+              Real.exp (-(su3CubeQuadAction L x₀ R links β))| ≤
+            6 * (R + 1 : ℝ) ^ 4 * β * (su3FourFactorProdConst r * r ^ 3)} := by
+    intro links hlinks
+    have hlinks_bnd : ∀ x μ, IsCubeLink x₀ R x μ →
+        su3CubeTreeGaugeLinks x₀ R links x μ ∈ su3ClassCostBall ((1 : ℝ) / 6) ∧
+        ‖su3ToOp (su3HermMatrix (su3LogCoords (su3CubeTreeGaugeLinks x₀ R links x μ)))‖ ≤ r := by
+      intro x μ hlink
+      have hcost := su3_cube_tree_gauge_link_cost_le hRL x₀ links hε_pos.le hlinks hlink
+      have hR0 : (0 : ℝ) ≤ R := Nat.cast_nonneg R
+      have hR1_pos : (0 : ℝ) < (R + 1 : ℝ) ^ 2 := by positivity
+      have hball : su3CubeTreeGaugeLinks x₀ R links x μ ∈ su3ClassCostBall ((1 : ℝ) / 6) := by
+        have hRsq : (R : ℝ) ^ 2 < (R + 1 : ℝ) ^ 2 := by nlinarith
+        calc
+          su3ClassCost (su3CubeTreeGaugeLinks x₀ R links x μ)
+              ≤ 9 * (R : ℝ) ^ 2 * ε := hcost
+          _ ≤ 9 * (R : ℝ) ^ 2 * (1 / (60 * (R + 1 : ℝ) ^ 2)) :=
+              mul_le_mul_of_nonneg_left hε₁ (by positivity)
+          _ < 9 * (R + 1 : ℝ) ^ 2 * (1 / (60 * (R + 1 : ℝ) ^ 2)) := by
+              have hinv : (0 : ℝ) < 1 / (60 * (R + 1 : ℝ) ^ 2) := by positivity
+              nlinarith
+          _ = 9 / 60 := by field_simp
+          _ < 1 / 6 := by norm_num
+      have hlog := (su3_logCoords_op_norm_bounds_of_ball hball).2
+      have hcost_r : 6 * su3ClassCost (su3CubeTreeGaugeLinks x₀ R links x μ) ≤ 54 * (r ^ 2 / 140) := by
+        have hRsq : (R : ℝ) ^ 2 ≤ (R + 1 : ℝ) ^ 2 := by nlinarith
+        calc
+          6 * su3ClassCost (su3CubeTreeGaugeLinks x₀ R links x μ)
+              ≤ 6 * (9 * (R : ℝ) ^ 2 * ε) := mul_le_mul_of_nonneg_left hcost (by norm_num)
+          _ = 6 * (9 * (R : ℝ) ^ 2 * (r ^ 2 / (140 * (R + 1 : ℝ) ^ 2))) := by rw [hε₂]
+          _ ≤ 6 * (9 * (R + 1 : ℝ) ^ 2 * (r ^ 2 / (140 * (R + 1 : ℝ) ^ 2))) := by gcongr
+          _ = 54 * (r ^ 2 / 140) := by field_simp; ring
+      have hpi_bound : (Real.pi / 2) ^ 2 * (54 / 140 : ℝ) ≤ 1 := by
+        have hpi := Real.pi_lt_d2
+        have hpi0 := Real.pi_pos
+        nlinarith
+      have hsq_r : ((Real.pi / 2) * Real.sqrt (6 * su3ClassCost (su3CubeTreeGaugeLinks x₀ R links x μ))) ^ 2 ≤ r ^ 2 := by
+        have hcost_nn : 0 ≤ 6 * su3ClassCost (su3CubeTreeGaugeLinks x₀ R links x μ) := by
+          linarith only [(su3_class_cost_bounds (su3CubeTreeGaugeLinks x₀ R links x μ)).1]
+        calc
+          ((Real.pi / 2) * Real.sqrt (6 * su3ClassCost (su3CubeTreeGaugeLinks x₀ R links x μ))) ^ 2
+              = (Real.pi / 2) ^ 2 * 6 * su3ClassCost (su3CubeTreeGaugeLinks x₀ R links x μ) := by
+                rw [mul_pow, Real.sq_sqrt hcost_nn]; ring
+          _ ≤ (Real.pi / 2) ^ 2 * (54 * (r ^ 2 / 140)) := by
+                have hpi_sq_nn : 0 ≤ (Real.pi / 2) ^ 2 := by positivity
+                calc
+                  (Real.pi / 2) ^ 2 * 6 * su3ClassCost (su3CubeTreeGaugeLinks x₀ R links x μ)
+                      = (Real.pi / 2) ^ 2 * (6 * su3ClassCost (su3CubeTreeGaugeLinks x₀ R links x μ)) := by ring
+                  _ ≤ (Real.pi / 2) ^ 2 * (54 * (r ^ 2 / 140)) := mul_le_mul_of_nonneg_left hcost_r hpi_sq_nn
+          _ = ((Real.pi / 2) ^ 2 * (54 / 140)) * r ^ 2 := by ring
+          _ ≤ 1 * r ^ 2 := mul_le_mul_of_nonneg_right hpi_bound (by positivity)
+          _ = r ^ 2 := one_mul _
+      have hlog_r :
+          ‖su3ToOp (su3HermMatrix (su3LogCoords (su3CubeTreeGaugeLinks x₀ R links x μ)))‖ ≤ r :=
+        hlog.trans (le_of_sq_le_sq hsq_r hr.le)
+      exact ⟨hball, hlog_r⟩
+    refine ⟨hlinks_bnd, ?_⟩
+    rw [su3_cube_plaquetteActivity_prod_eq]
+    have hexp := chain_abs_exp_neg_sub_exp_neg_le
+      (su3CubeAction_nonneg L x₀ R links hβ0)
+      (su3CubeQuadAction_nonneg L x₀ R links hβ0)
+    have hact := su3_cube_action_sub_quad_action_le_of_bounds x₀ links hβ0 hr.le hlinks_bnd
+    exact hexp.trans hact
+  exact hdom.trans (measureReal_mono hsub (measure_ne_top μ _))
+
+/-- Explicit `O((R + 1)^7 * (log β)^(3/2) * β^(-1/2))` identity for the Gaussian-scale cubic
+Taylor remainder coefficient. -/
+theorem su3_gaussian_scale_remainder_le
+    {R : ℕ} {δ β : ℝ} (hβ : su3GaussianCubeBeta R δ ≤ β) :
+    6 * (R + 1 : ℝ) ^ 4 * β *
+        (su3FourFactorProdConst (su3GaussianScaleRadius R β) *
+          (su3GaussianScaleRadius R β) ^ 3) ≤
+      6 * su3FourFactorProdConst 1 * 36960 * Real.sqrt 36960 * (R + 1 : ℝ) ^ 7 *
+        (Real.log β * Real.sqrt (Real.log β / β)) := by
+  have hβ2 : 2 ≤ β := (su3_gaussian_cube_beta_ge_two R δ).trans hβ
+  have hβ0 : 0 < β := by linarith
+  have hlog0 : 0 ≤ Real.log β := (Real.log_pos (by linarith)).le
+  have hr0 : 0 ≤ su3GaussianScaleRadius R β := (su3_gaussian_scale_radius_pos R hβ2).le
+  have hr1 : su3GaussianScaleRadius R β ≤ 1 := su3_gaussian_scale_radius_le_one hβ
+  have hC : su3FourFactorProdConst (su3GaussianScaleRadius R β) ≤ su3FourFactorProdConst 1 :=
+    su3_fourFactorProdConst_mono hr0 hr1
+  have hr_cubed :
+      (su3GaussianScaleRadius R β) ^ 3 =
+        (R + 1 : ℝ) ^ 3 * (36960 * (Real.log β / β)) *
+          (Real.sqrt 36960 * Real.sqrt (Real.log β / β)) := by
+    have hsq : Real.sqrt (36960 * Real.log β / β) ^ 2 = 36960 * Real.log β / β :=
+      Real.sq_sqrt (by positivity)
+    have hsqrt_mul :
+        Real.sqrt (36960 * Real.log β / β) = Real.sqrt 36960 * Real.sqrt (Real.log β / β) := by
+      rw [show 36960 * Real.log β / β = 36960 * (Real.log β / β) by ring,
+        Real.sqrt_mul (by norm_num)]
+    calc
+      (su3GaussianScaleRadius R β) ^ 3
+          = (R + 1 : ℝ) ^ 3 * (Real.sqrt (36960 * Real.log β / β) ^ 2 *
+              Real.sqrt (36960 * Real.log β / β)) := by
+            dsimp [su3GaussianScaleRadius]; ring
+      _ = (R + 1 : ℝ) ^ 3 * (36960 * (Real.log β / β)) *
+            (Real.sqrt 36960 * Real.sqrt (Real.log β / β)) := by
+            rw [hsq, hsqrt_mul]; ring
+  have h_eq :
+      6 * (R + 1 : ℝ) ^ 4 * β * (su3FourFactorProdConst 1 * (su3GaussianScaleRadius R β) ^ 3) =
+        6 * su3FourFactorProdConst 1 * 36960 * Real.sqrt 36960 * (R + 1 : ℝ) ^ 7 *
+          (Real.log β * Real.sqrt (Real.log β / β)) := by
+    rw [hr_cubed]
+    have hβne : β ≠ 0 := hβ0.ne'
+    field_simp
+  calc
+    6 * (R + 1 : ℝ) ^ 4 * β *
+        (su3FourFactorProdConst (su3GaussianScaleRadius R β) * (su3GaussianScaleRadius R β) ^ 3)
+        ≤ 6 * (R + 1 : ℝ) ^ 4 * β *
+            (su3FourFactorProdConst 1 * (su3GaussianScaleRadius R β) ^ 3) := by
+          gcongr
+    _ = 6 * su3FourFactorProdConst 1 * 36960 * Real.sqrt 36960 * (R + 1 : ℝ) ^ 7 *
+          (Real.log β * Real.sqrt (Real.log β / β)) := h_eq
+
+end GaussianScaleCubeLocalization
+
 section MaximalTreeGaugeFactorization
 
 /-- Non-tree link indices for the canonical spanning tree of `[0..R]^4` at `x₀`. -/

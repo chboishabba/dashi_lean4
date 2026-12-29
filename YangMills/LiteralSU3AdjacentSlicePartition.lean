@@ -131,6 +131,11 @@ def adjacentSlabClassifierEquiv
         · simp [adjacentSlabClassifier, h0, h1, ht]
       · simp [adjacentSlabClassifier, h0, h1]
 
+noncomputable def literalAdjacentSliceIndexPartition
+    (L : ℕ) [Fact (1 < L)] :
+    AdjacentSliceIndexPartition L where
+  indexEquiv := adjacentSlabClassifierEquiv
+
 /-- The carrier-level lift of an index partition to SU(3) link fields. -/
 noncomputable def adjacentSliceFieldEquiv
     {L : ℕ} (P : AdjacentSliceIndexPartition L) :

@@ -7,10 +7,17 @@ namespace RequestProject.YangMills
 #check RectangularHaarAdjacentSlabKernelData.kernel_slice_swap
 #check literalSU3TwoSliceAssemble
 #check literalSU3TwoSliceWilsonAction_bounds
+#check literalSU3TwoSliceReflection
+#check literalSU3TwoSliceReflection_involutive
+#check literalSU3TwoSliceReflection_assembles
+#check literalSU3TwoSliceWilsonAction_reflection
 #check rectangularPartitionFunction
 #check rectangularSliceMarginal
 
 #print axioms RectangularHaarAdjacentSlabKernelData.kernel_slice_swap
 #print axioms literalSU3TwoSliceWilsonAction_bounds
+#print axioms literalSU3TwoSliceReflection_involutive
+#print axioms literalSU3TwoSliceReflection_assembles
+#print axioms literalSU3TwoSliceWilsonAction_reflection
 
 end RequestProject.YangMills

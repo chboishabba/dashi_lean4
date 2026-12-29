@@ -5,6 +5,7 @@ namespace RequestProject.YangMills
 #check adjacentSlabClassifierEquiv
 #check literalAdjacentSliceIndexPartition
 #check adjacentSliceFieldEquiv
+#check literalAdjacentSliceFieldEquiv
 #check literalSU3HaarInversionMeasurePreserving
 #check literalSU3CoordinatewiseHaarInversionMeasurePreserving
 #check coordinatewiseInverse_involutive

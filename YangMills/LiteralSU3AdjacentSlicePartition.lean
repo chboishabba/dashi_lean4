@@ -60,9 +60,18 @@ def adjacentSlabClassifier
       else
         Sum.inl ⟨p, h0, ht⟩
     else if h1 : p.1 0 = 1 then
-      Sum.inr (Sum.inl ⟨p, h1, by
-        intro ht
-        exact h0 (by simpa [ht, su2TimeDirection] using h1)⟩)
+      if ht : p.2 = su2TimeDirection then
+        Sum.inr (Sum.inr (Sum.inr ⟨p, by
+          constructor
+          · intro h
+            exact h0 h.1
+          constructor
+          · intro h
+            exact h1 h.1
+          · intro h
+            exact h0 h.1⟩))
+      else
+        Sum.inr (Sum.inl ⟨p, h1, ht⟩)
     else
       Sum.inr (Sum.inr (Sum.inr ⟨p, by
         constructor

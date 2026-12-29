@@ -1,0 +1,12 @@
+import YangMills.LiteralSU3CollarConditionalCancellation
+
+namespace RequestProject.YangMills
+
+#check su3CollarFullConditionalExpectation
+#check su3CollarInternalPartition
+#check su3CollarInternalConditionalExpectation
+#check su3_collar_conditional_expectation_cancel_exterior
+
+#print axioms su3_collar_conditional_expectation_cancel_exterior
+
+end RequestProject.YangMills

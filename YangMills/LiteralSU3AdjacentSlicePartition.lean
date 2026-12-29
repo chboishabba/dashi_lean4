@@ -113,12 +113,11 @@ def adjacentSlabClassifierEquiv
             by_cases ht : p.2 = su2TimeDirection
             · exact p.2.2.2 ⟨h, ht⟩
             · exact p.2.1 ⟨h, ht⟩
-          have h1 : ¬ p.1 0 = 1 := by
-            intro h
-            by_cases ht : p.2 = su2TimeDirection
-            · exact p.2.2.1 ⟨h, ht⟩
-            · exact p.2.2.1 ⟨h, ht⟩
-          simp [adjacentSlabClassifier, h0, h1, p.2]
+          by_cases h1 : p.1 0 = 1
+          · by_cases ht : p.2 = su2TimeDirection
+            · simp [adjacentSlabClassifier, h0, h1, ht]
+            · exact False.elim (p.2.2.1 ⟨h1, ht⟩)
+          · simp [adjacentSlabClassifier, h0, h1, p.2]
   right_inv := by
     intro p
     by_cases h0 : p.1 0 = 0

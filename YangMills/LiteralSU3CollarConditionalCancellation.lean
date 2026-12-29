@@ -193,6 +193,17 @@ theorem su3_collar_full_conditional_denominator_pos
   dsimp [su3CollarInternalPartition] at hpart
   exact mul_pos hpart hc_pos
 
+theorem su3_collar_full_conditional_denominator_ne
+    (L : ℕ) [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (β : ℝ) (hβ : 0 ≤ β)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix) :
+    (∫ u_in,
+      Real.exp (-(fourDimensionalClassAction L su3ClassCost
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) β))
+      ∂(su3CollarInternalHaar L x₀ R)) ≠ 0 :=
+  ne_of_gt (su3_collar_full_conditional_denominator_pos L x₀ R β hβ u_col u_ext)
+
 theorem su3_collar_conditional_expectation_cancel_exterior
     (L : ℕ) [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ) (β : ℝ)
     (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)

@@ -1,3 +1,5 @@
+[main c3c87ab7] Audit reflected adjacent-slice classifier
+ 1 file changed, 4 insertions(+)
 import YangMills.LiteralSU3TwoSliceDisintegration
 
 namespace RequestProject.YangMills
@@ -11,6 +13,10 @@ namespace RequestProject.YangMills
 #check literalSU3TwoSliceReflection_involutive
 #check literalSU3TwoSliceReflection_assembles
 #check literalSU3TwoSliceWilsonAction_reflection
+#check AdjacentSlice0Index
+#check AdjacentSlice1Index
+#check AdjacentInteriorIndex
+#check adjacentSlabClassifierEquiv
 #check rectangularPartitionFunction
 #check rectangularSliceMarginal
 

@@ -8,5 +8,10 @@ namespace RequestProject.YangMills
 #check literalRectFiberMeasurePreserving
 
 #print axioms literalRectangularSlabKernel
+#print axioms literalRectangularRho0_integral_eq_one
+#print axioms literalRectangularFubiniOSGramMarginal
+#print axioms literalRectangularFubiniOSGramTransition
+#print axioms literalSU3TransferOperator
+#print axioms literalSU3TransferOperator_contracts
 
 end RequestProject.YangMills

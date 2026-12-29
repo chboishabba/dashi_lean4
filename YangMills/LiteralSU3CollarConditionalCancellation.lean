@@ -72,6 +72,101 @@ def su3CollarInternalConditionalExpectation
       ∂(su3CollarInternalHaar L x₀ R)) /
     su3CollarInternalPartition L x₀ R β u_col
 
+private theorem measurable_su3CollarInsertOnes_internal
+    (L : ℕ) (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix) :
+    Measurable (fun u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix =>
+      su3CollarInsertOnes x₀ R u_in u_col u_ext) := by
+  classical
+  refine measurable_pi_lambda _ fun x => measurable_pi_lambda _ fun μ => ?_
+  dsimp [su3CollarInsertOnes, su3CubeTreeGaugeInsertOnes, su3CollarSplitCombine]
+  by_cases ht : IsCubeTreeEdge x₀ (R + 2) x μ
+  · simp [ht]
+  · simp only [dif_neg ht]
+    by_cases h_in : IsCollarInternalCubeLink x₀ R x μ
+    · simp only [dif_pos h_in]
+      let i : SU3CollarInternalNonTreeIndex L x₀ R := ⟨⟨(x, μ), ht⟩, h_in⟩
+      exact measurable_pi_apply i
+    · simp only [dif_neg h_in]
+      by_cases h_cube : IsCubeLink x₀ (R + 2) x μ
+      · simp only [dif_pos h_cube]
+        exact measurable_const
+      · simp only [dif_neg h_cube]
+        exact measurable_const
+
+private theorem measurable_su3CollarPlaquette_internal
+    (L : ℕ) (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (p : FourDimensionalTorusSite L × Fin 4 × Fin 4) :
+    Measurable (fun u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix =>
+      fourDimensionalPlaquette (su3CollarInsertOnes x₀ R u_in u_col u_ext)
+        p.1 p.2.1 p.2.2) := by
+  have hlink : Measurable (fun u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix =>
+      su3CollarInsertOnes x₀ R u_in u_col u_ext) :=
+    measurable_su3CollarInsertOnes_internal L x₀ R u_col u_ext
+  have heval : ∀ (x : FourDimensionalTorusSite L) (μ : Fin 4),
+      Measurable (fun u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix =>
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) x μ) := by
+    intro x μ
+    exact (measurable_pi_apply μ).comp ((measurable_pi_apply x).comp hlink)
+  unfold fourDimensionalPlaquette
+  exact (((heval p.1 p.2.1).mul
+    (heval (fourDimensionalShift p.1 p.2.1) p.2.2)).mul
+    (heval (fourDimensionalShift p.1 p.2.2) p.2.1).inv).mul
+    (heval p.1 p.2.2).inv
+
+private theorem measurable_su3CollarInAction_internal
+    (L : ℕ) [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (β : ℝ) (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix) :
+    Measurable (fun u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix =>
+      su3CollarInAction L x₀ R (su3CollarInsertOnes x₀ R u_in u_col u_ext) β) := by
+  unfold su3CollarInAction su3CubeAction
+  refine (Finset.measurable_sum (su3CubePlaquetteSet L x₀ (R + 2))
+    (fun p _ => ?_)).const_mul β
+  exact su3_class_cost_measurable.comp
+    (measurable_su3CollarPlaquette_internal L x₀ R u_col u_ext p)
+
+theorem su3_collar_internal_partition_pos
+    (L : ℕ) [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (β : ℝ) (hβ : 0 ≤ β)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix) :
+    0 < su3CollarInternalPartition L x₀ R β u_col := by
+  let μ : Measure (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) :=
+    su3CollarInternalHaar L x₀ R
+  let w : (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) → ℝ :=
+    fun u_in => Real.exp (-(su3CollarInAction L x₀ R
+      (su3CollarInsertOnes x₀ R u_in u_col (fun _ => 1)) β))
+  haveI : IsProbabilityMeasure μ := by
+    dsimp [μ, su3CollarInternalHaar]
+    infer_instance
+  have hw_meas : Measurable w := by
+    dsimp [w]
+    exact Real.measurable_exp.comp
+      (measurable_su3CollarInAction_internal L x₀ R β u_col (fun _ => 1)).neg
+  have hw_nonneg : ∀ u_in, 0 ≤ w u_in := fun u_in => (Real.exp_pos _).le
+  have hw_le_one : ∀ u_in, w u_in ≤ 1 := by
+    intro u_in
+    dsimp [w]
+    rw [Real.exp_le_one_iff]
+    exact neg_nonpos.mpr (su3CollarInAction_nonneg L x₀ R
+      (su3CollarInsertOnes x₀ R u_in u_col (fun _ => 1)) hβ)
+  have hw_int : Integrable w μ := by
+    refine Integrable.of_bound hw_meas.aestronglyMeasurable 1 ?_
+    exact Filter.Eventually.of_forall (fun u_in => by
+      rw [Real.norm_eq_abs, abs_of_nonneg (hw_nonneg u_in)]
+      exact hw_le_one u_in)
+  have hsupport : Function.support w = Set.univ := by
+    ext u_in
+    simp only [Function.mem_support, Set.mem_univ, iff_true]
+    exact (Real.exp_ne_zero _)
+  unfold su3CollarInternalPartition
+  change 0 < ∫ u_in, w u_in ∂μ
+  rw [integral_pos_iff_support_of_nonneg hw_nonneg hw_int, hsupport]
+  simp
+
 theorem su3_collar_conditional_expectation_cancel_exterior
     (L : ℕ) [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ) (β : ℝ)
     (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)

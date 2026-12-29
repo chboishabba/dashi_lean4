@@ -3303,4 +3303,3 @@ theorem su3_wilson_even_L_rooted_connected_contour_peierls_sum_le
 end PeierlsContourCrossover
 
 end RequestProject.YangMills
-

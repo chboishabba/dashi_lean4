@@ -25,7 +25,9 @@ structure RectangularHaarAdjacentSlabKernelData
   actionMeasurable : Measurable (fun p : Slice0 × Slice1 × Interior × Exterior =>
     action p.1 p.2.1 p.2.2.1 p.2.2.2)
   actionNonnegative : ∀ u₀ u₁ i e, 0 ≤ action u₀ u₁ i e
-  actionUpperBound : ∀ u₀ u₁ i e, action u₀ u₁ i e ≤ 1
+  actionBound : ℝ
+  actionBoundNonnegative : 0 ≤ actionBound
+  actionUpperBound : ∀ u₀ u₁ i e, action u₀ u₁ i e ≤ actionBound
   swap0 : Slice0 → Slice1
   swap1 : Slice1 → Slice0
   swapInterior : Interior → Interior
@@ -139,6 +141,13 @@ theorem literalSU3TwoSliceWilsonAction_bounds
   exact four_dimensional_class_action_bounds L su3ClassCost
     su3_class_cost_bounds
     (fourDimensionalUnflattenLinks (literalSU3TwoSliceAssemble s)) β hβ
+
+theorem literalSU3TwoSliceWilsonAction_upperBound
+    {L : ℕ} [Fact (1 < L)] (β : ℝ) (hβ : 0 ≤ β)
+    (s : LiteralSU3TwoSliceCarrier L) :
+    literalSU3TwoSliceWilsonAction (L := L) β s ≤
+      2 * β * ((fourDimensionalPlaquetteSet L).card : ℝ) := by
+  exact (literalSU3TwoSliceWilsonAction_bounds (L := L) β hβ s).2
 
 noncomputable def rectangularPartitionFunction
     {Slice0 Slice1 Interior Exterior : Type*}

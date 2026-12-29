@@ -22,17 +22,17 @@ abbrev AdjacentSlice0Index (L : ℕ) :=
 
 abbrev AdjacentSlice1Index (L : ℕ) :=
   {p : FourDimensionalLinkIndex L //
-    p.1 0 = 1 ∧ p.2 ≠ su2TimeDirection}
+    p.1 0 = -1 ∧ p.2 ≠ su2TimeDirection}
 
 abbrev AdjacentInteriorIndex (L : ℕ) :=
   {p : FourDimensionalLinkIndex L //
-    p.1 0 = 0 ∧ p.2 = su2TimeDirection}
+    p.1 0 = -1 ∧ p.2 = su2TimeDirection}
 
 abbrev AdjacentExteriorIndex (L : ℕ) :=
   {p : FourDimensionalLinkIndex L //
     ¬ (p.1 0 = 0 ∧ p.2 ≠ su2TimeDirection) ∧
-    ¬ (p.1 0 = 1 ∧ p.2 ≠ su2TimeDirection) ∧
-    ¬ (p.1 0 = 0 ∧ p.2 = su2TimeDirection)}
+    ¬ (p.1 0 = -1 ∧ p.2 ≠ su2TimeDirection) ∧
+    ¬ (p.1 0 = -1 ∧ p.2 = su2TimeDirection)}
 
 structure AdjacentSliceIndexPartition (L : ℕ) where
   [hL : Fact (1 < L)]
@@ -47,6 +47,13 @@ theorem zmod_zero_ne_one_of_one_lt (L : ℕ) [Fact (1 < L)] :
   letI : NeZero L := ⟨by omega⟩
   exact zero_ne_one
 
+theorem zmod_zero_ne_neg_one_of_one_lt (L : ℕ) [Fact (1 < L)] :
+    (0 : ZMod L) ≠ -1 := by
+  intro h
+  have h01 : (0 : ZMod L) = 1 := by
+    simpa using congrArg Neg.neg h
+  exact zmod_zero_ne_one_of_one_lt L h01
+
 def adjacentSlabClassifier
     {L : ℕ} [Fact (1 < L)] :
     FourDimensionalLinkIndex L →
@@ -59,19 +66,11 @@ def adjacentSlabClassifier
         Sum.inr (Sum.inr (Sum.inl ⟨p, h0, ht⟩))
       else
         Sum.inl ⟨p, h0, ht⟩
-    else if h1 : p.1 0 = 1 then
+    else if hm : p.1 0 = -1 then
       if ht : p.2 = su2TimeDirection then
-        Sum.inr (Sum.inr (Sum.inr ⟨p, by
-          constructor
-          · intro h
-            exact h0 h.1
-          constructor
-          · intro h
-            exact h1 h.1
-          · intro h
-            exact h0 h.1⟩))
+        Sum.inr (Sum.inr (Sum.inl ⟨p, hm, ht⟩))
       else
-        Sum.inr (Sum.inl ⟨p, h1, ht⟩)
+        Sum.inr (Sum.inl ⟨p, hm, ht⟩)
     else
       Sum.inr (Sum.inr (Sum.inr ⟨p, by
         constructor
@@ -79,9 +78,9 @@ def adjacentSlabClassifier
           exact h0 h.1
         constructor
         · intro h
-          exact h1 h.1
+          exact hm h.1
         · intro h
-          exact h0 h.1⟩))
+          exact hm h.1⟩))
 
 def adjacentSlabClassifierEquiv
     {L : ℕ} [Fact (1 < L)] :
@@ -103,8 +102,8 @@ def adjacentSlabClassifierEquiv
     · rcases s with p | s
       · have h0 : ¬ p.1 0 = 0 := by
           intro h
-          have h01 : (0 : ZMod L) = 1 := h.trans p.2.1.symm
-          exact zmod_zero_ne_one_of_one_lt L h01
+          exact zmod_zero_ne_neg_one_of_one_lt L
+            (h.trans p.2.1.symm)
         simp [adjacentSlabClassifier, h0, p.2.1, p.2.2]
       · rcases s with p | p
         · simp [adjacentSlabClassifier, p.2.1, p.2.2]
@@ -113,22 +112,22 @@ def adjacentSlabClassifierEquiv
             by_cases ht : p.2 = su2TimeDirection
             · exact p.2.2.2 ⟨h, ht⟩
             · exact p.2.1 ⟨h, ht⟩
-          by_cases h1 : p.1 0 = 1
+          by_cases hm : p.1 0 = -1
           · by_cases ht : p.2 = su2TimeDirection
-            · simp [adjacentSlabClassifier, h0, h1, ht]
-            · exact False.elim (p.2.2.1 ⟨h1, ht⟩)
-          · simp [adjacentSlabClassifier, h0, h1, p.2]
+            · simp [adjacentSlabClassifier, h0, hm, ht]
+            · exact False.elim (p.2.2.1 ⟨hm, ht⟩)
+          · simp [adjacentSlabClassifier, h0, hm, p.2]
   right_inv := by
     intro p
     by_cases h0 : p.1 0 = 0
     · by_cases ht : p.2 = su2TimeDirection
       · simp [adjacentSlabClassifier, h0, ht]
       · simp [adjacentSlabClassifier, h0, ht]
-    · by_cases h1 : p.1 0 = 1
+    · by_cases hm : p.1 0 = -1
       · by_cases ht : p.2 = su2TimeDirection
-        · simp [adjacentSlabClassifier, h0, h1, ht]
-        · simp [adjacentSlabClassifier, h0, h1, ht]
-      · simp [adjacentSlabClassifier, h0, h1]
+        · simp [adjacentSlabClassifier, h0, hm, ht]
+        · simp [adjacentSlabClassifier, h0, hm, ht]
+      · simp [adjacentSlabClassifier, h0, hm]
 
 noncomputable def literalAdjacentSliceIndexPartition
     (L : ℕ) [Fact (1 < L)] :

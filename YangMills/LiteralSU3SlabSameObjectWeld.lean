@@ -243,4 +243,12 @@ theorem literalSU3WilsonSlabAction_eq_of_reflection
   have he := Real.exp_injective hw'
   linarith
 
+theorem literalSU3SectorReflectionSwap_action
+    (β : ℝ) (s : LiteralSU3SlabFields (n := n)) :
+    literalSU3WilsonSlabAction (n := n) β
+        (literalSU3SectorReflectionSwap (n := n) s) =
+      literalSU3WilsonSlabAction (n := n) β s :=
+  literalSU3WilsonSlabAction_eq_of_reflection
+    β (literalSU3SectorReflectionSwap_assembles (n := n)) s
+
 end RequestProject.YangMills

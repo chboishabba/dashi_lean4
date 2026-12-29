@@ -44,15 +44,25 @@ theorem literalSU3SlabHaar_maps_to_flat_product :
         Measure (FourDimensionalLinkIndex (2 * n) → SU3Matrix)) := by
   exact su3_link_sector_haar_split n
 
+noncomputable def literalSU3SlabAssembleCurried :
+    LiteralSU3SlabFields (n := n) →
+      FourDimensionalGroupLinks SU3Matrix (2 * n) :=
+  fun fields =>
+    fourDimensionalUnflattenLinks (literalSU3SlabAssemble (n := n) fields)
+
+theorem literalSU3SlabAssembleCurried_measurable :
+    Measurable (literalSU3SlabAssembleCurried (n := n)) := by
+  fun_prop
+
 noncomputable def literalSU3WilsonSlabAction (β : ℝ)
     (fields : LiteralSU3SlabFields (n := n)) : ℝ :=
   fourDimensionalClassAction (2 * n) su3ClassCost
-    (literalSU3SlabAssemble (n := n) fields) β
+    (literalSU3SlabAssembleCurried (n := n) fields) β
 
 theorem literalSU3WilsonSlabAction_measurable (β : ℝ) :
     Measurable (literalSU3WilsonSlabAction (n := n) β) := by
   exact (su3_four_dimensional_class_action_measurable (2 * n) β).comp
-    (literalSU3SlabAssemble_measurable (n := n))
+    (literalSU3SlabAssembleCurried_measurable (n := n))
 
 theorem literalSU3WilsonSlabAction_bounds
     (β : ℝ) (hβ : 0 ≤ β)
@@ -143,9 +153,9 @@ theorem literalSU3WilsonSlabAction_eq_of_reflection
     {swap : LiteralSU3SlabFields (n := n) → LiteralSU3SlabFields (n := n)}
     (β : ℝ)
     (hreflect : ∀ s,
-      literalSU3SlabAssemble (n := n) (swap s) =
+      literalSU3SlabAssembleCurried (n := n) (swap s) =
         fourDimensionalEvenTimeReflectLinks
-          (literalSU3SlabAssemble (n := n) s))
+          (literalSU3SlabAssembleCurried (n := n) s))
     (s : LiteralSU3SlabFields (n := n)) :
     literalSU3WilsonSlabAction (n := n) β (swap s) =
       literalSU3WilsonSlabAction (n := n) β s := by

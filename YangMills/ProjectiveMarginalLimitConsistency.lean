@@ -16,6 +16,7 @@ The genuinely remaining diagonal step is therefore isolated as existence of a
 -/
 
 open Filter Set MeasureTheory
+open scoped Topology
 
 namespace RequestProject.YangMills
 
@@ -65,7 +66,12 @@ theorem limit_consistent
   have hMapped :
       Tendsto (family.marginal m ∘ diag.subsequence)
         atTop (𝓝 (realFinPrefixMap m n h (diag.limit n))) := by
-    simpa [realFinPrefixMap, Function.comp_def, hSeq] using hMap
+    change
+      Tendsto
+        (fun r =>
+          realFinPrefixMap m n h (family.marginal n (diag.subsequence r)))
+        atTop (𝓝 (realFinPrefixMap m n h (diag.limit n))) at hMap
+    simpa [Function.comp_def, hSeq] using hMap
   exact tendsto_nhds_unique hMapped (diag.converges m)
 
 /-- All selected weak limits form a canonically prefix-consistent family. -/

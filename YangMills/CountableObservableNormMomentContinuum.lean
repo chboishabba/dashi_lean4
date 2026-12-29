@@ -19,6 +19,7 @@ conditional, and Ionescu--Tulcea theorems then construct one probability law on
 -/
 
 open Filter Set MeasureTheory Preorder
+open scoped Topology
 
 namespace RequestProject.YangMills
 
@@ -44,7 +45,6 @@ theorem real_finite_prefix_norm_cost_compact_sublevel
     simp only [realFinitePrefixNormCost, Set.mem_setOf_eq,
       Metric.mem_closedBall, dist_zero_right]
     rw [ENNReal.ofReal_le_iff_le_toReal hR]
-    simp
   rw [hEq]
   exact ProperSpace.isCompact_closedBall _ _
 
@@ -141,7 +141,7 @@ theorem globalMeasure_prefix
     (n : ℕ) :
     source.globalMeasure.map (frestrictLe n) =
       (realFinSuccLawToIic n (source.diagonal.limit (n + 1)) :
-        Measure ((i : Set.Iic n) → ℝ)) := by
+        Measure ((i : Finset.Iic n) → ℝ)) := by
   exact source.diagonal.conditionalGlobalMeasure_prefix n
 
 /-- The chosen cutoff subsequence is strict and works for every selected finite marginal. -/

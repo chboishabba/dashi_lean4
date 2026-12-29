@@ -41,13 +41,13 @@ noncomputable def su3ConcreteMarginRawFamily :
 /-- Concrete E1 intermediate adapter for the literal `SU(3)` margin-1 origin
 temporal plaquette family. -/
 noncomputable def su3ConcreteHeterogeneousCylinderAdapter
-    (β : ℝ) (hβ : 0 ≤ β) :
+    (β : ℕ → ℝ) (hβ : ∀ k, 0 ≤ β k) :
     SU3HeterogeneousCylinderOSAdapter :=
   su3HeterogeneousCylinderOSAdapter β hβ su3ConcreteMarginRawFamily
 
 /-- Concrete finite-cutoff OS2 positivity check at any cutoff `k`. -/
 theorem su3_concrete_heterogeneous_cutoff_os2
-    (β : ℝ) (hβ : 0 ≤ β)
+    (β : ℕ → ℝ) (hβ : ∀ k, 0 ≤ β k)
     (m r : ℕ) (tests : Fin r → SU3PositivePrefixTest) (coeff : Fin r → ℝ) (k : ℕ) :
     0 ≤ ∫ x,
       (∑ i : Fin r, ∑ j : Fin r,

@@ -32,7 +32,7 @@ import YangMills.LiteralSU3SiteHyperplaneOSShift
     `ProjectiveCylinderMeasure.lean` currently fail to build on Lean 4.28.0).
 - **Scope boundary:**
   - Cutoff `k : ℕ` is indexed with `M := k + 2` (so `2 ≤ M` and `L = 2 * M > 1`).
-  - This file pushes `su3FiniteWilsonProbability (2 * (k + 2)) β hβ` onto
+  - This file pushes `su3FiniteWilsonProbability (2 * (k + 2)) (β k) (hβ k)` onto
     `SU3HeterogeneousCylinderState := ℕ → Set.Icc (-1 : ℝ) 1` along a paired
     positive/reflected family of `SU3PosHalfObservable (k + 2)` (or
     `SU3MarginObservable (k + 2) K`) observables, proves finite-cutoff
@@ -158,14 +158,14 @@ theorem su3HeterogeneousCutoffTanhCubeMap_measurable
   exact htanh.measurable.comp (hMeas k i)
 
 /-- Push the literal `SU(3)` finite-torus Wilson Gibbs probability measure
-`su3FiniteWilsonProbability (2 * (k + 2)) β hβ` onto `SU3HeterogeneousCylinderState`. -/
+`su3FiniteWilsonProbability (2 * (k + 2)) (β k) (hβ k)` onto `SU3HeterogeneousCylinderState`. -/
 noncomputable def su3HeterogeneousCylinderPushforward
-    (β : ℝ) (hβ : 0 ≤ β)
+    (β : ℕ → ℝ) (hβ : ∀ k, 0 ≤ β k)
     (raw : ∀ k : ℕ, ℕ → FourDimensionalGroupLinks SU3Matrix (2 * (k + 2)) → ℝ)
     (hMeas : ∀ k i, Measurable (raw k i))
     (k : ℕ) :
     ProbabilityMeasure SU3HeterogeneousCylinderState :=
-  ⟨((su3FiniteWilsonProbability (2 * (k + 2)) β hβ :
+  ⟨((su3FiniteWilsonProbability (2 * (k + 2)) (β k) (hβ k) :
       ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix (2 * (k + 2)))) :
       Measure (FourDimensionalGroupLinks SU3Matrix (2 * (k + 2)))).map
         (su3HeterogeneousCutoffTanhCubeMap raw k),
@@ -175,7 +175,7 @@ noncomputable def su3HeterogeneousCylinderPushforward
 
 /-- Cutoff-indexed `SU(3)` Wilson Gibbs family on the common compact cylinder cube. -/
 noncomputable def su3HeterogeneousCylinderCutoffLaw
-    (β : ℝ) (hβ : 0 ≤ β)
+    (β : ℕ → ℝ) (hβ : ∀ k, 0 ≤ β k)
     (raw : ∀ k : ℕ, ℕ → FourDimensionalGroupLinks SU3Matrix (2 * (k + 2)) → ℝ)
     (hMeas : ∀ k i, Measurable (raw k i)) :
     ℕ → ProbabilityMeasure SU3HeterogeneousCylinderState :=
@@ -208,7 +208,7 @@ theorem su3FinPrefixProjection_measurable (m n : ℕ) (h : m ≤ n) :
 /-- Selected `m`-dimensional marginal of the literal `SU(3)` heterogeneous-cylinder
 law at cutoff `k` (`M = k + 2`). -/
 noncomputable def su3HeterogeneousMarginal
-    (β : ℝ) (hβ : 0 ≤ β)
+    (β : ℕ → ℝ) (hβ : ∀ k, 0 ≤ β k)
     (raw : ∀ k : ℕ, ℕ → FourDimensionalGroupLinks SU3Matrix (2 * (k + 2)) → ℝ)
     (hMeas : ∀ k i, Measurable (raw k i))
     (m k : ℕ) : ProbabilityMeasure (Fin m → ℝ) :=
@@ -217,7 +217,7 @@ noncomputable def su3HeterogeneousMarginal
 
 /-- Finite-cutoff projective consistency for `su3HeterogeneousMarginal`. -/
 theorem su3HeterogeneousMarginal_projective
-    (β : ℝ) (hβ : 0 ≤ β)
+    (β : ℕ → ℝ) (hβ : ∀ k, 0 ≤ β k)
     (raw : ∀ k : ℕ, ℕ → FourDimensionalGroupLinks SU3Matrix (2 * (k + 2)) → ℝ)
     (hMeas : ∀ k i, Measurable (raw k i))
     (m n : ℕ) (h : m ≤ n) (k : ℕ) :
@@ -294,7 +294,7 @@ bridge at any cutoff `k` (`M = k + 2 ≥ 2`, `L = 2 * M > 1`), proved from
 `su3_wilson_site_hyperplane_reflection_positivity` with no continuum-limit,
 Gram-contraction, or Clay-promotion assumptions. -/
 theorem su3_heterogeneous_cutoff_os2
-    (β : ℝ) (hβ : 0 ≤ β)
+    (β : ℕ → ℝ) (hβ : ∀ k, 0 ≤ β k)
     (rawPos : ∀ k : ℕ, ℕ → SU3PosHalfObservable (k + 2))
     (m r : ℕ) (tests : Fin r → SU3PositivePrefixTest) (coeff : Fin r → ℝ) (k : ℕ) :
     0 ≤ ∫ x,
@@ -305,7 +305,7 @@ theorem su3_heterogeneous_cutoff_os2
         ProbabilityMeasure (Fin m → ℝ)) : Measure (Fin m → ℝ))) := by
   let M : ℕ := k + 2
   let μGibbs : Measure (FourDimensionalGroupLinks SU3Matrix (2 * M)) :=
-    ((su3FiniteWilsonProbability (2 * M) β hβ :
+    ((su3FiniteWilsonProbability (2 * M) (β k) (hβ k) :
       ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix (2 * M))) :
       Measure (FourDimensionalGroupLinks SU3Matrix (2 * M)))
   let cubeMap := su3HeterogeneousCutoffTanhCubeMap (su3PairedRawObservable rawPos) k
@@ -408,7 +408,7 @@ theorem su3_heterogeneous_cutoff_os2
     refine Finset.sum_congr rfl fun j _ => ?_
     ring
   simp_rw [Function.comp_apply, hgram_eq]
-  exact su3_wilson_site_hyperplane_reflection_positivity M β hβ F hFmeas hFbound hFsupp
+  exact su3_wilson_site_hyperplane_reflection_positivity M (β k) (hβ k) F hFmeas hFbound hFsupp
 
 /-- Intermediate E1 heterogeneous-cylinder adapter packaging the literal `SU(3)`
 cutoff laws, finite-prefix marginals, projective consistency, and finite-cutoff
@@ -433,7 +433,7 @@ structure SU3HeterogeneousCylinderOSAdapter where
 /-- Construct `SU3HeterogeneousCylinderOSAdapter` for any `β ≥ 0` and any
 countable family `rawPos : ∀ k : ℕ, ℕ → SU3PosHalfObservable (k + 2)`. -/
 noncomputable def su3HeterogeneousCylinderOSAdapter
-    (β : ℝ) (hβ : 0 ≤ β)
+    (β : ℕ → ℝ) (hβ : ∀ k, 0 ≤ β k)
     (rawPos : ∀ k : ℕ, ℕ → SU3PosHalfObservable (k + 2)) :
     SU3HeterogeneousCylinderOSAdapter where
   cutoffLaw := su3HeterogeneousCylinderCutoffLaw β hβ

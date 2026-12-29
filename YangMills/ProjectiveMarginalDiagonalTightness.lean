@@ -24,7 +24,7 @@ open Filter Set MeasureTheory
 namespace RequestProject.YangMills
 
 /-- All selected finite-dimensional laws at one cutoff, as one product point. -/
-def realAllMarginals
+noncomputable def realAllMarginals
     {Ω : Type*} [MeasurableSpace Ω]
     (family : RealCanonicalProjectiveMarginalFamily Ω)
     (k : ℕ) :

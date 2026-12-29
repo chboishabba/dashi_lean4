@@ -22,20 +22,20 @@ namespace RequestProject.YangMills
 
 /-- A consistent sequence of finite-prefix probability laws. -/
 structure RealSequentialProjectiveFamily where
-  marginal : (n : ℕ) → ProbabilityMeasure ((i : Set.Iic n) → ℝ)
+  marginal : (n : ℕ) → ProbabilityMeasure ((i : Finset.Iic n) → ℝ)
   consistent :
     ∀ (a b : ℕ) (hab : a ≤ b),
-      ((marginal b : ProbabilityMeasure ((i : Set.Iic b) → ℝ)) :
-        Measure ((i : Set.Iic b) → ℝ)).map (frestrictLe₂ hab) =
-      ((marginal a : ProbabilityMeasure ((i : Set.Iic a) → ℝ)) :
-        Measure ((i : Set.Iic a) → ℝ))
+      ((marginal b : ProbabilityMeasure ((i : Finset.Iic b) → ℝ)) :
+        Measure ((i : Finset.Iic b) → ℝ)).map (frestrictLe₂ (π := fun _ : ℕ => ℝ) hab) =
+      ((marginal a : ProbabilityMeasure ((i : Finset.Iic a) → ℝ)) :
+        Measure ((i : Finset.Iic a) → ℝ))
 
 namespace RealSequentialProjectiveFamily
 
 /-- Underlying prefix measure family in mathlib's native shape. -/
 def measureSequence
     (sequence : RealSequentialProjectiveFamily) :
-    (n : ℕ) → Measure ((i : Set.Iic n) → ℝ) :=
+    (n : ℕ) → Measure ((i : Finset.Iic n) → ℝ) :=
   fun n => sequence.marginal n
 
 /-- Every prefix member is a probability measure. -/
@@ -48,14 +48,14 @@ instance prefixIsProbabilityMeasure
 noncomputable def inducedMeasureFamily
     (sequence : RealSequentialProjectiveFamily) :
     (I : Finset ℕ) → Measure ((i : I) → ℝ) :=
-  inducedFamily sequence.measureSequence
+  inducedFamily (X := fun _ : ℕ => ℝ) sequence.measureSequence
 
 /-- The induced all-finset family is projective by finite-prefix consistency. -/
 theorem inducedMeasureFamily_projective
     (sequence : RealSequentialProjectiveFamily) :
-    IsProjectiveMeasureFamily sequence.inducedMeasureFamily := by
+    IsProjectiveMeasureFamily (α := fun _ : ℕ => ℝ) sequence.inducedMeasureFamily := by
   exact isProjectiveMeasureFamily_inducedFamily
-    sequence.measureSequence sequence.consistent
+    (X := fun _ : ℕ => ℝ) sequence.measureSequence sequence.consistent
 
 /-- Every induced finite marginal remains a probability measure. -/
 instance inducedIsProbabilityMeasure
@@ -130,10 +130,11 @@ theorem globalMeasure_prefix
     (producer : RealSequentialCylinderExtensionProducer)
     (n : ℕ) :
     producer.globalMeasure.map (frestrictLe n) =
-      (producer.sequence.marginal n : Measure ((i : Set.Iic n) → ℝ)) := by
+      (producer.sequence.marginal n : Measure ((i : Finset.Iic n) → ℝ)) := by
   have hProj := producer.globalMeasure_projective
-  have hIic := hProj (Set.Iic n)
-  rw [inducedFamily_Iic producer.sequence.measureSequence n] at hIic
+  have hIic := hProj (Finset.Iic n)
+  dsimp only [RealSequentialProjectiveFamily.inducedMeasureFamily] at hIic
+  rw [inducedFamily_Iic (X := fun _ : ℕ => ℝ) producer.sequence.measureSequence n] at hIic
   exact hIic
 
 /-- D3.6 uniqueness for the sequential continuum law. -/
@@ -143,13 +144,14 @@ theorem globalMeasure_unique
     (hν :
       ∀ n : ℕ,
         ν.map (frestrictLe n) =
-          (producer.sequence.marginal n : Measure ((i : Set.Iic n) → ℝ))) :
+          (producer.sequence.marginal n : Measure ((i : Finset.Iic n) → ℝ))) :
     ν = producer.globalMeasure := by
   apply (producer.globalMeasure_projective.unique ?_).symm
   rw [isProjectiveLimit_nat_iff
     producer.sequence.inducedMeasureFamily_projective]
   intro n
-  rw [inducedFamily_Iic producer.sequence.measureSequence n]
+  dsimp only [RealSequentialProjectiveFamily.inducedMeasureFamily]
+  rw [inducedFamily_Iic (X := fun _ : ℕ => ℝ) producer.sequence.measureSequence n]
   exact hν n
 
 end RealSequentialCylinderExtensionProducer

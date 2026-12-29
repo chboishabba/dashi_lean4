@@ -67,7 +67,7 @@ theorem finite_ennreal_moment_threshold
   · apply (ENNReal.div_le_iff hR0 hRTop).2
     rw [show R = M / ε + 1 by rfl, mul_add,
       ENNReal.mul_div_cancel hε0 hεTop]
-    exact le_add_right (le_refl M) ε
+    exact le_add_right (le_refl M)
 
 /--
 Source-facing scalar moment producer.  `coordinateUniformAbsMoment` is the
@@ -131,9 +131,9 @@ theorem uniform_prefix_norm_moment
     _ = ∑ i : Fin m,
           ∫⁻ x : Ω, ENNReal.ofReal |source.observable i.1 x|
             ∂((source.cutoffLaw k : ProbabilityMeasure Ω) : Measure Ω) := by
-        rw [lintegral_finsetSum]
+        rw [lintegral_finset_sum]
         intro i hi
-        fun_prop
+        exact ENNReal.measurable_ofReal.comp ((source.observableMeasurable i.1).abs)
     _ ≤ ∑ i : Fin m, source.coordinateMomentBound i.1 := by
         exact Finset.sum_le_sum fun i hi =>
           source.coordinateUniformAbsMoment i.1 k

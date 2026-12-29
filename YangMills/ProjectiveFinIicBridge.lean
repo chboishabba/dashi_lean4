@@ -19,20 +19,20 @@ open Filter Set MeasureTheory Preorder
 namespace RequestProject.YangMills
 
 /-- Canonical index equivalence `Fin (n+1) ≃ Iic n`. -/
-def finSuccEquivIic (n : ℕ) : Fin (n + 1) ≃ Set.Iic n where
-  toFun i := ⟨i.1, Nat.le_of_lt_succ i.2⟩
-  invFun i := ⟨i.1, Nat.lt_succ_of_le i.2⟩
+def finSuccEquivIic (n : ℕ) : Fin (n + 1) ≃ Finset.Iic n where
+  toFun i := ⟨i.1, Finset.mem_Iic.2 (Nat.le_of_lt_succ i.2)⟩
+  invFun i := ⟨i.1, Nat.lt_succ_of_le (Finset.mem_Iic.1 i.2)⟩
   left_inv i := by ext; rfl
   right_inv i := by ext; rfl
 
 /-- Reindex a finite vector as an `Iic` prefix. -/
 def realFinSuccToIic
-    (n : ℕ) : (Fin (n + 1) → ℝ) → ((i : Set.Iic n) → ℝ) :=
+    (n : ℕ) : (Fin (n + 1) → ℝ) → ((i : Finset.Iic n) → ℝ) :=
   fun x i => x ((finSuccEquivIic n).symm i)
 
 /-- Reindex an `Iic` prefix as a finite vector. -/
 def realIicToFinSucc
-    (n : ℕ) : (((i : Set.Iic n) → ℝ)) → (Fin (n + 1) → ℝ) :=
+    (n : ℕ) : (((i : Finset.Iic n) → ℝ)) → (Fin (n + 1) → ℝ) :=
   fun x i => x (finSuccEquivIic n i)
 
 @[simp] theorem real_iic_to_fin_succ_to_iic
@@ -42,7 +42,7 @@ def realIicToFinSucc
   simp [realIicToFinSucc, realFinSuccToIic, finSuccEquivIic]
 
 @[simp] theorem real_fin_succ_to_iic_to_fin
-    (n : ℕ) (x : (i : Set.Iic n) → ℝ) :
+    (n : ℕ) (x : (i : Finset.Iic n) → ℝ) :
     realFinSuccToIic n (realIicToFinSucc n x) = x := by
   funext i
   simp [realIicToFinSucc, realFinSuccToIic, finSuccEquivIic]
@@ -50,24 +50,24 @@ def realIicToFinSucc
 /-- The reindexing map is continuous. -/
 theorem real_fin_succ_to_iic_continuous
     (n : ℕ) : Continuous (realFinSuccToIic n) := by
-  fun_prop
+  exact continuous_pi fun i => continuous_apply _
 
 /-- The inverse reindexing map is continuous. -/
 theorem real_iic_to_fin_succ_continuous
     (n : ℕ) : Continuous (realIicToFinSucc n) := by
-  fun_prop
+  exact continuous_pi fun i => continuous_apply _
 
 /-- Push a probability law from `Fin (n+1)` to the native sequential prefix type. -/
 noncomputable def realFinSuccLawToIic
     (n : ℕ)
     (μ : ProbabilityMeasure (Fin (n + 1) → ℝ)) :
-    ProbabilityMeasure ((i : Set.Iic n) → ℝ) :=
+    ProbabilityMeasure ((i : Finset.Iic n) → ℝ) :=
   μ.map (real_fin_succ_to_iic_continuous n).measurable.aemeasurable
 
 /-- Reindexing commutes literally with taking a shorter prefix. -/
 theorem real_fin_iic_prefix_commutes
     (a b : ℕ) (hab : a ≤ b) :
-    frestrictLe₂ hab ∘ realFinSuccToIic b =
+    frestrictLe₂ (π := fun _ : ℕ => ℝ) hab ∘ realFinSuccToIic b =
       realFinSuccToIic a ∘
         realFinPrefixProjection (a + 1) (b + 1) (Nat.succ_le_succ hab) := by
   funext x i
@@ -88,19 +88,25 @@ noncomputable def toSequentialProjectiveFamily
   consistent := by
     intro a b hab
     unfold realFinSuccLawToIic
-    rw [Measure.map_map]
+    rw [ProbabilityMeasure.toMeasure_map, Measure.map_map]
     · rw [real_fin_iic_prefix_commutes a b hab]
-      rw [Measure.map_map]
-      · have hcons := diag.limit_consistent
-          (a + 1) (b + 1) (Nat.succ_le_succ hab)
-        change
-          (diag.limit (b + 1)).map
-              (real_fin_prefix_projection_measurable
-                (a + 1) (b + 1) (Nat.succ_le_succ hab)).aemeasurable =
-            diag.limit (a + 1) at hcons
-        rw [hcons]
-      all_goals fun_prop
-    all_goals fun_prop
+      rw [← Measure.map_map (real_fin_succ_to_iic_continuous a).measurable
+        (real_fin_prefix_projection_measurable (a + 1) (b + 1) (Nat.succ_le_succ hab))]
+      have hcons := diag.limit_consistent
+        (a + 1) (b + 1) (Nat.succ_le_succ hab)
+      have hconsM := congrArg
+        (fun ν : ProbabilityMeasure (Fin (a + 1) → ℝ) => (ν : Measure (Fin (a + 1) → ℝ)))
+        hcons
+      change
+        Measure.map (realFinPrefixProjection (a + 1) (b + 1) (Nat.succ_le_succ hab))
+            ((diag.limit (b + 1) : ProbabilityMeasure (Fin (b + 1) → ℝ)) :
+              Measure (Fin (b + 1) → ℝ)) =
+          ((diag.limit (a + 1) : ProbabilityMeasure (Fin (a + 1) → ℝ)) :
+            Measure (Fin (a + 1) → ℝ)) at hconsM
+      rw [ProbabilityMeasure.toMeasure_map]
+      rw [hconsM]
+    · exact measurable_frestrictLe₂ hab
+    · exact (real_fin_succ_to_iic_continuous b).measurable
 
 /-- The sequential prefix law is exactly the reindexed simultaneous limit. -/
 theorem toSequentialProjectiveFamily_marginal
@@ -138,7 +144,7 @@ theorem conditionalGlobalMeasure_prefix
     (n : ℕ) :
     diag.conditionalGlobalMeasure.map (frestrictLe n) =
       (realFinSuccLawToIic n (diag.limit (n + 1)) :
-        Measure ((i : Set.Iic n) → ℝ)) := by
+        Measure ((i : Finset.Iic n) → ℝ)) := by
   exact diag.toSequentialProjectiveFamily.conditionalGlobalMeasure_prefix n
 
 end RealSimultaneousMarginalSubsequence

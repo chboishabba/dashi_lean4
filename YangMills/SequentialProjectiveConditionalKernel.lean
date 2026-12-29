@@ -26,30 +26,30 @@ namespace RealSequentialProjectiveFamily
 /-- Initial one-coordinate law obtained from the selected zero-prefix law. -/
 noncomputable def conditionalInitialMeasure
     (sequence : RealSequentialProjectiveFamily) : Measure ℝ :=
-  ((sequence.marginal 0 : ProbabilityMeasure ((i : Set.Iic 0) → ℝ)) :
-      Measure ((i : Set.Iic 0) → ℝ)).map
-    (MeasurableEquiv.piUnique ((fun _ : Set.Iic 0 => ℝ)))
+  ((sequence.marginal 0 : ProbabilityMeasure ((i : Finset.Iic 0) → ℝ)) :
+      Measure ((i : Finset.Iic 0) → ℝ)).map
+    (MeasurableEquiv.piUnique ((fun _ : Finset.Iic 0 => ℝ)))
 
 instance conditionalInitialProbability
     (sequence : RealSequentialProjectiveFamily) :
     IsProbabilityMeasure sequence.conditionalInitialMeasure := by
   unfold conditionalInitialMeasure
   exact Measure.isProbabilityMeasure_map
-    (MeasurableEquiv.piUnique ((fun _ : Set.Iic 0 => ℝ))).measurable.aemeasurable
+    (MeasurableEquiv.piUnique ((fun _ : Finset.Iic 0 => ℝ))).measurable.aemeasurable
 
 /-- The last coordinate of an `(n+1)`-prefix. -/
 def realSequentialLastCoordinate
-    (n : ℕ) : ((i : Set.Iic (n + 1)) → ℝ) → ℝ :=
-  fun x => x ⟨n + 1, Set.mem_Iic.2 le_rfl⟩
+    (n : ℕ) : ((i : Finset.Iic (n + 1)) → ℝ) → ℝ :=
+  fun x => x ⟨n + 1, Finset.mem_Iic.2 le_rfl⟩
 
 /-- Canonical regular conditional law of the next real coordinate. -/
 noncomputable def conditionalStepKernel
     (sequence : RealSequentialProjectiveFamily)
-    (n : ℕ) : Kernel ((i : Set.Iic n) → ℝ) ℝ :=
+    (n : ℕ) : Kernel ((i : Finset.Iic n) → ℝ) ℝ :=
   condDistrib
     (realSequentialLastCoordinate n)
-    (frestrictLe₂ n.le_succ)
-    (sequence.marginal (n + 1) : Measure ((i : Set.Iic (n + 1)) → ℝ))
+    (frestrictLe₂ (π := fun _ : ℕ => ℝ) n.le_succ)
+    (sequence.marginal (n + 1) : Measure ((i : Finset.Iic (n + 1)) → ℝ))
 
 instance conditionalStepKernelMarkov
     (sequence : RealSequentialProjectiveFamily)
@@ -61,27 +61,37 @@ instance conditionalStepKernelMarkov
 theorem conditional_initial_factorization
     (sequence : RealSequentialProjectiveFamily) :
     sequence.conditionalInitialMeasure.map
-        (MeasurableEquiv.piUnique ((fun _ : Set.Iic 0 => ℝ))).symm =
-      (sequence.marginal 0 : Measure ((i : Set.Iic 0) → ℝ)) := by
+        (MeasurableEquiv.piUnique ((fun _ : Finset.Iic 0 => ℝ))).symm =
+      (sequence.marginal 0 : Measure ((i : Finset.Iic 0) → ℝ)) := by
   unfold conditionalInitialMeasure
   rw [Measure.map_map]
-  · convert Measure.map_id
-      (sequence.marginal 0 : Measure ((i : Set.Iic 0) → ℝ)) using 1
-    ext x i
-    simp
+  · rw [show (⇑(MeasurableEquiv.piUnique (fun _ : Finset.Iic 0 => ℝ)).symm ∘
+        ⇑(MeasurableEquiv.piUnique (fun _ : Finset.Iic 0 => ℝ))) = id by
+      ext x i
+      exact congrArg x (Subsingleton.elim _ _)]
+    exact Measure.map_id
   all_goals fun_prop
 
 /-- Reassembling prefix plus last coordinate is literally the original prefix. -/
 theorem real_sequential_step_join_prefix_last
     (n : ℕ) :
     realSequentialStepJoin n ∘
-        (fun x : ((i : Set.Iic (n + 1)) → ℝ) =>
-          (frestrictLe₂ n.le_succ x, realSequentialLastCoordinate n x)) =
+        (fun x : ((i : Finset.Iic (n + 1)) → ℝ) =>
+          (frestrictLe₂ (π := fun _ : ℕ => ℝ) n.le_succ x,
+            realSequentialLastCoordinate n x)) =
       id := by
   funext x
   ext i
-  simp [realSequentialStepJoin, realSequentialLastCoordinate,
-    IicProdIoc, MeasurableEquiv.piSingleton, frestrictLe₂]
+  have hi : (i : ℕ) ≤ n + 1 := Finset.mem_Iic.1 i.2
+  simp only [Function.comp_apply, id_eq, realSequentialStepJoin,
+    realSequentialLastCoordinate, IicProdIoc, MeasurableEquiv.piSingleton,
+    frestrictLe₂, MeasurableEquiv.coe_mk, Equiv.coe_fn_mk]
+  split_ifs with hle
+  · rfl
+  · have hiVal : (i : ℕ) = n + 1 := by omega
+    have hiEq : i = ⟨n + 1, Finset.mem_Iic.2 le_rfl⟩ := Subtype.ext hiVal
+    subst hiEq
+    rfl
 
 /--
 Projective consistency plus the canonical regular conditional distribution gives
@@ -90,28 +100,43 @@ exactly the one-step selected-prefix factorization.
 theorem conditional_step_factorization
     (sequence : RealSequentialProjectiveFamily)
     (n : ℕ) :
-    (((sequence.marginal n : Measure ((i : Set.Iic n) → ℝ)) ⊗ₘ
+    (((sequence.marginal n : Measure ((i : Finset.Iic n) → ℝ)) ⊗ₘ
         sequence.conditionalStepKernel n).map
       (realSequentialStepJoin n)) =
-    (sequence.marginal (n + 1) : Measure ((i : Set.Iic (n + 1)) → ℝ)) := by
-  let μ : Measure ((i : Set.Iic (n + 1)) → ℝ) :=
+    (sequence.marginal (n + 1) : Measure ((i : Finset.Iic (n + 1)) → ℝ)) := by
+  let μ : Measure ((i : Finset.Iic (n + 1)) → ℝ) :=
     sequence.marginal (n + 1)
   have hcond :=
     compProd_map_condDistrib
+      (β := ((i : Finset.Iic n) → ℝ))
+      (mβ := MeasurableSpace.pi)
       (μ := μ)
-      (X := frestrictLe₂ n.le_succ)
+      (X := frestrictLe₂ (π := fun _ : ℕ => ℝ) n.le_succ)
       (Y := realSequentialLastCoordinate n)
-      (by fun_prop) (by fun_prop)
+      ((measurable_pi_apply (⟨n + 1, Finset.mem_Iic.2 le_rfl⟩ : Finset.Iic (n + 1)) :
+        Measurable (realSequentialLastCoordinate n))).aemeasurable
   have hprefix :
-      μ.map (frestrictLe₂ n.le_succ) =
-        (sequence.marginal n : Measure ((i : Set.Iic n) → ℝ)) := by
+      μ.map (frestrictLe₂ (π := fun _ : ℕ => ℝ) n.le_succ) =
+        (sequence.marginal n : Measure ((i : Finset.Iic n) → ℝ)) := by
     simpa [μ] using sequence.consistent n (n + 1) n.le_succ
   rw [hprefix] at hcond
   have hmapped := congrArg
-    (fun ν : Measure (((i : Set.Iic n) → ℝ) × ℝ) =>
+    (fun ν : Measure (((i : Finset.Iic n) → ℝ) × ℝ) =>
       ν.map (realSequentialStepJoin n)) hcond
-  rw [Measure.map_map (by fun_prop) (real_sequential_step_join_measurable n)] at hmapped
-  rw [real_sequential_step_join_prefix_last n, Measure.map_id] at hmapped
+  dsimp only at hmapped
+  have hmeas_pair :
+      Measurable
+        (fun x : ((i : Finset.Iic (n + 1)) → ℝ) =>
+          (frestrictLe₂ (π := fun _ : ℕ => ℝ) n.le_succ x,
+            realSequentialLastCoordinate n x)) :=
+    Measurable.prodMk
+      (measurable_pi_lambda _ fun i =>
+        measurable_pi_apply
+          (⟨i.1, Finset.mem_Iic.2 (le_trans (Finset.mem_Iic.1 i.2) n.le_succ)⟩ :
+            Finset.Iic (n + 1)))
+      (measurable_pi_apply (⟨n + 1, Finset.mem_Iic.2 le_rfl⟩ : Finset.Iic (n + 1)))
+  rw [Measure.map_map (real_sequential_step_join_measurable n) hmeas_pair,
+    real_sequential_step_join_prefix_last n, Measure.map_id] at hmapped
   simpa [conditionalStepKernel, μ] using hmapped
 
 /-- Canonical kernel producer: consistency alone supplies the D3 extension data. -/
@@ -122,7 +147,7 @@ noncomputable def toConditionalKernelExtensionProducer
   initial := sequence.conditionalInitialMeasure
   initialProbability := inferInstance
   kernel := sequence.conditionalStepKernel
-  kernelMarkov := fun n => inferInstance
+  kernelMarkov := fun _ => inferInstance
   baseFactorization := sequence.conditional_initial_factorization
   stepFactorization := sequence.conditional_step_factorization
 
@@ -142,7 +167,7 @@ theorem conditionalGlobalMeasure_prefix
     (sequence : RealSequentialProjectiveFamily)
     (n : ℕ) :
     sequence.conditionalGlobalMeasure.map (frestrictLe n) =
-      (sequence.marginal n : Measure ((i : Set.Iic n) → ℝ)) :=
+      (sequence.marginal n : Measure ((i : Finset.Iic n) → ℝ)) :=
   sequence.toConditionalKernelExtensionProducer.globalMeasure_prefix n
 
 /-- The canonical conditional-kernel extension is unique from its prefixes. -/
@@ -152,7 +177,7 @@ theorem conditionalGlobalMeasure_unique
     (hν :
       ∀ n : ℕ,
         ν.map (frestrictLe n) =
-          (sequence.marginal n : Measure ((i : Set.Iic n) → ℝ))) :
+          (sequence.marginal n : Measure ((i : Finset.Iic n) → ℝ))) :
     ν = sequence.conditionalGlobalMeasure :=
   sequence.toConditionalKernelExtensionProducer.globalMeasure_unique ν hν
 

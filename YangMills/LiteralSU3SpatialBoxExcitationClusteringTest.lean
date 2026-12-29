@@ -1,0 +1,15 @@
+import YangMills.LiteralSU3SpatialBoxExcitationClustering
+
+namespace RequestProject.YangMills
+
+#print axioms su3_spatialZeroCoord_fixed
+#print axioms SU3SpatialZeroBoxObservable.evalOnTorus_timeReflect
+#print axioms SU3SpatialZeroBoxObservable.toSU3WindowObservable
+#print axioms SU3SpatialZeroBoxObservable.spatialPlaquetteCost
+#print axioms su3OriginTemporalPlaquette_not_timeReflect_fixed
+#print axioms CompactGroupWilsonModel.compactGroup_finite_support_small_beta_clustering
+#print axioms su3_spatialBox_cylinder_cutoff_small_beta_clustering
+#print axioms su3_continuum_centered_even_excitation_decay
+#print axioms su3_heterogeneous_continuum_centered_even_excitation_decay
+
+end RequestProject.YangMills

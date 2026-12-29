@@ -139,4 +139,23 @@ noncomputable def literalSU3KernelData
     intro u₀ u₁
     simpa using S.actionIntegrable β u₀ u₁
 
+theorem literalSU3WilsonSlabAction_eq_of_reflection
+    {swap : LiteralSU3SlabFields (n := n) → LiteralSU3SlabFields (n := n)}
+    (β : ℝ)
+    (hreflect : ∀ s,
+      literalSU3SlabAssemble (n := n) (swap s) =
+        fourDimensionalEvenTimeReflectLinks
+          (literalSU3SlabAssemble (n := n) s))
+    (s : LiteralSU3SlabFields (n := n)) :
+    literalSU3WilsonSlabAction (n := n) β (swap s) =
+      literalSU3WilsonSlabAction (n := n) β s := by
+  have hw := su3_wilson_weight_timeReflect_invariant
+    n β (literalSU3SlabAssemble (n := n) s)
+  have hw' :
+      Real.exp (-(literalSU3WilsonSlabAction (n := n) β (swap s))) =
+        Real.exp (-(literalSU3WilsonSlabAction (n := n) β s)) := by
+    simpa [literalSU3WilsonSlabAction, hreflect s] using hw
+  have he := Real.exp_injective hw'
+  linarith
+
 end RequestProject.YangMills

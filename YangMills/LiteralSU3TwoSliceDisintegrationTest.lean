@@ -1,0 +1,16 @@
+import YangMills.LiteralSU3TwoSliceDisintegration
+
+namespace RequestProject.YangMills
+
+#check RectangularHaarAdjacentSlabKernelData
+#check RectangularHaarAdjacentSlabKernelData.kernel
+#check RectangularHaarAdjacentSlabKernelData.kernel_slice_swap
+#check literalSU3TwoSliceAssemble
+#check literalSU3TwoSliceWilsonAction_bounds
+#check rectangularPartitionFunction
+#check rectangularSliceMarginal
+
+#print axioms RectangularHaarAdjacentSlabKernelData.kernel_slice_swap
+#print axioms literalSU3TwoSliceWilsonAction_bounds
+
+end RequestProject.YangMills

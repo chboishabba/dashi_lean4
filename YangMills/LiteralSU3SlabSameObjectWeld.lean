@@ -76,9 +76,10 @@ theorem literalSU3WilsonSlabWeight_bounds
 
 /-- The source-native coordinate bridge still required for a Markov kernel. -/
 structure LiteralSU3AdjacentSlabSource where
-  Slice Interior : Type*
-  sliceMeasurableSpace : MeasurableSpace Slice
-  interiorMeasurableSpace : MeasurableSpace Interior
+  Slice : Type*
+  Interior : Type*
+  [sliceMeasurableSpace : MeasurableSpace Slice]
+  [interiorMeasurableSpace : MeasurableSpace Interior]
   sliceMeasure : Measure Slice
   interiorMeasure : Measure Interior
   interiorProbability : IsProbabilityMeasure interiorMeasure
@@ -87,9 +88,6 @@ structure LiteralSU3AdjacentSlabSource where
   decodeMeasurable :
     Measurable (fun p : Slice × Interior × Slice =>
       decode p.1 p.2.1 p.2.2)
-  decodeSwap :
-    ∀ u₀ uᵢ u₁,
-      decode u₀ uᵢ u₁ = decode u₁ uᵢ u₀
   interiorSwap : Interior → Interior
   interiorSwapMeasurable : Measurable interiorSwap
   interiorSwapMeasurePreserving :

@@ -247,7 +247,7 @@ theorem literalSU3WilsonFiniteCubeInput_oneStepRGNormEstimate
     literalSU3WeightedActivityNorm
         (literalSU3WilsonFiniteCubeInput β hβ links remainder hR weightedMass hMass) ≤
       weightedMass := by
-  exact hMass
+  simpa [literalSU3WeightedActivityNorm, literalSU3WilsonFiniteCubeInput] using hMass
 
 theorem literalSU3WilsonFiniteCubeInput_oneStepRGNormEstimate_from_action
     {L : ℕ} [NeZero L] {β : ℝ} (hβ : 0 ≤ β)

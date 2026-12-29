@@ -149,6 +149,72 @@ theorem literalSU3TwoSliceWilsonAction_upperBound
       2 * β * ((fourDimensionalPlaquetteSet L).card : ℝ) := by
   exact (literalSU3TwoSliceWilsonAction_bounds (L := L) β hβ s).2
 
+/-!
+The existing whole-link reflection is transported through the adjacent
+coordinate equivalence.  This is the same-object reflection on the four-sector
+carrier.  It is deliberately kept as a whole-carrier map: the coordinate
+classifier does not by itself assert a fibrewise endpoint factorisation.
+-/
+
+noncomputable def literalSU3TwoSliceReflection
+    (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] :
+    LiteralSU3TwoSliceCarrier (2 * M) → LiteralSU3TwoSliceCarrier (2 * M) :=
+  fun s =>
+    (literalAdjacentSliceFieldEquiv (2 * M)).symm
+      (fourDimensionalFlatEvenTimeReflectLinks
+        (literalAdjacentSliceFieldEquiv (2 * M) s))
+
+theorem literalSU3TwoSliceReflection_involutive
+    (M : ℕ) [NeZero M] [Fact (1 < 2 * M)]
+    (s : LiteralSU3TwoSliceCarrier (2 * M)) :
+    literalSU3TwoSliceReflection M
+        (literalSU3TwoSliceReflection M s) = s := by
+  unfold literalSU3TwoSliceReflection
+  rw [MeasurableEquiv.apply_symm_apply]
+  have hR :
+      fourDimensionalFlatEvenTimeReflectLinks
+        (fourDimensionalFlatEvenTimeReflectLinks
+          (literalAdjacentSliceFieldEquiv (2 * M) s)) =
+        literalAdjacentSliceFieldEquiv (2 * M) s := by
+    funext p
+    simp [fourDimensionalFlatEvenTimeReflectLinks,
+      fourDimensionalFlatTemporalInvert,
+      fourDimensionalFlatReflectReindex,
+      four_dimensional_even_time_reflect_link_index_involutive]
+  rw [hR]
+  exact (literalAdjacentSliceFieldEquiv (2 * M)).symm_apply_apply s
+
+theorem literalSU3TwoSliceReflection_assembles
+    (M : ℕ) [NeZero M] [Fact (1 < 2 * M)]
+    (s : LiteralSU3TwoSliceCarrier (2 * M)) :
+    fourDimensionalUnflattenLinks
+        (literalSU3TwoSliceAssemble (L := 2 * M)
+          (literalSU3TwoSliceReflection M s)) =
+      fourDimensionalEvenTimeReflectLinks
+        (fourDimensionalUnflattenLinks
+          (literalSU3TwoSliceAssemble (L := 2 * M) s)) := by
+  unfold literalSU3TwoSliceAssemble literalSU3TwoSliceReflection
+  rw [MeasurableEquiv.apply_symm_apply]
+  exact four_dimensional_flat_reflection_same_object
+    (fourDimensionalUnflattenLinks (literalAdjacentSliceFieldEquiv (2 * M) s))
+
+theorem literalSU3TwoSliceWilsonAction_reflection
+    (M : ℕ) [NeZero M] [Fact (1 < 2 * M)] (β : ℝ)
+    (s : LiteralSU3TwoSliceCarrier (2 * M)) :
+    literalSU3TwoSliceWilsonAction (L := 2 * M) β
+        (literalSU3TwoSliceReflection M s) =
+      literalSU3TwoSliceWilsonAction (L := 2 * M) β s := by
+  have hw := su3_wilson_weight_timeReflect_invariant
+    M β (literalAdjacentSliceFieldEquiv (2 * M) s)
+  have he :
+      Real.exp (-(literalSU3TwoSliceWilsonAction (L := 2 * M) β
+        (literalSU3TwoSliceReflection M s))) =
+      Real.exp (-(literalSU3TwoSliceWilsonAction (L := 2 * M) β s)) := by
+    simpa [literalSU3TwoSliceWilsonAction,
+      literalSU3TwoSliceAssemble,
+      literalSU3TwoSliceReflection] using hw
+  linarith [Real.exp_injective he]
+
 noncomputable def rectangularPartitionFunction
     {Slice0 Slice1 Interior Exterior : Type*}
     [MeasurableSpace Slice0] [MeasurableSpace Slice1]

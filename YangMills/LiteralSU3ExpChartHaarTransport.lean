@@ -41,8 +41,8 @@ theorem su3NormalizedHaar_left_translation_map (B : SU3Matrix) :
 theorem su3NormalizedHaar_left_translation_measurePreserving (B : SU3Matrix) :
     MeasurePreserving (fun U : SU3Matrix => B * U)
       su3NormalizedHaarMeasure su3NormalizedHaarMeasure := by
-  refine ⟨?_, su3NormalizedHaar_left_translation_map B⟩
-  fun_prop
+  refine ⟨(continuous_mul_left B).measurable.aemeasurable,
+    su3NormalizedHaar_left_translation_map B⟩
 
 theorem su3BackgroundChart_map_factorization
     (B : SU3Matrix) (ν : Measure SU3ChartCoordinates)

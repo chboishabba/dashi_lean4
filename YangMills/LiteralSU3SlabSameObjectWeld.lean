@@ -44,6 +44,81 @@ theorem literalSU3SlabHaar_maps_to_flat_product :
         Measure (FourDimensionalLinkIndex (2 * n) → SU3Matrix)) := by
   exact su3_link_sector_haar_split n
 
+noncomputable def literalSU3SectorMeasurableEquiv :
+    LiteralSU3SlabFields (n := n) ≃ᵐ
+      (FourDimensionalLinkIndex (2 * n) → SU3Matrix) := by
+  let P := SU2PositiveInteriorLinkIndex n
+  let B := SU2BoundaryTemporalLinkIndex n
+  let N := SU2NegativeInteriorLinkIndex n
+  let μinner :
+      (B → SU3Matrix) × (N → SU3Matrix) ≃ᵐ
+        ((B ⊕ N) → SU3Matrix) :=
+    (MeasurableEquiv.sumPiEquivProdPi
+      (fun _ : B ⊕ N => SU3Matrix)).symm
+  let μouter :
+      (P → SU3Matrix) × ((B ⊕ N) → SU3Matrix) ≃ᵐ
+        ((P ⊕ (B ⊕ N)) → SU3Matrix) :=
+    (MeasurableEquiv.sumPiEquivProdPi
+      (fun _ : P ⊕ (B ⊕ N) => SU3Matrix)).symm
+  let μreindex :
+      ((P ⊕ (B ⊕ N)) → SU3Matrix) ≃ᵐ
+        (FourDimensionalLinkIndex (2 * n) → SU3Matrix) :=
+    MeasurableEquiv.piCongrLeft
+      (fun _ : FourDimensionalLinkIndex (2 * n) => SU3Matrix)
+      (su2LinkSectorSumEquiv n)
+  let μmiddle :
+      (P → SU3Matrix) × ((B → SU3Matrix) × (N → SU3Matrix)) ≃ᵐ
+        (P → SU3Matrix) × ((B ⊕ N) → SU3Matrix) where
+    toEquiv := Equiv.prodCongr (Equiv.refl _) μinner.toEquiv
+    measurable_toFun := by
+      fun_prop
+    measurable_invFun := by
+      fun_prop
+  exact μmiddle.trans (μouter.trans μreindex)
+
+theorem literalSU3SectorMeasurableEquiv_apply (s : LiteralSU3SlabFields (n := n)) :
+    literalSU3SectorMeasurableEquiv (n := n) s =
+      literalSU3SlabAssemble (n := n) s := by
+  rfl
+
+noncomputable def literalSU3SectorReflectionSwap :
+    LiteralSU3SlabFields (n := n) → LiteralSU3SlabFields (n := n) :=
+  fun s =>
+    (literalSU3SectorMeasurableEquiv (n := n)).symm
+      (fourDimensionalFlatEvenTimeReflectLinks
+        (literalSU3SectorMeasurableEquiv (n := n) s))
+
+theorem literalSU3SectorReflectionSwap_involutive
+    (s : LiteralSU3SlabFields (n := n)) :
+    literalSU3SectorReflectionSwap (n := n)
+        (literalSU3SectorReflectionSwap (n := n) s) = s := by
+  unfold literalSU3SectorReflectionSwap
+  rw [MeasurableEquiv.symm_apply_apply]
+  have hR :
+      fourDimensionalFlatEvenTimeReflectLinks
+        (fourDimensionalFlatEvenTimeReflectLinks
+          (literalSU3SectorMeasurableEquiv (n := n) s)) =
+        literalSU3SectorMeasurableEquiv (n := n) s := by
+    funext p
+    simp [fourDimensionalFlatEvenTimeReflectLinks,
+      fourDimensionalFlatTemporalInvert,
+      fourDimensionalFlatReflectReindex,
+      four_dimensional_even_time_reflect_link_index_involutive]
+  rw [hR]
+  exact (literalSU3SectorMeasurableEquiv (n := n)).symm_apply_apply s
+
+theorem literalSU3SectorReflectionSwap_assembles
+    (s : LiteralSU3SlabFields (n := n)) :
+    literalSU3SlabAssembleCurried (n := n)
+        (literalSU3SectorReflectionSwap (n := n) s) =
+      fourDimensionalEvenTimeReflectLinks
+        (literalSU3SlabAssembleCurried (n := n) s) := by
+  unfold literalSU3SlabAssembleCurried literalSU3SectorReflectionSwap
+  rw [MeasurableEquiv.apply_symm_apply]
+  exact four_dimensional_flat_reflection_same_object
+    (fourDimensionalUnflattenLinks
+      (literalSU3SectorMeasurableEquiv (n := n) s))
+
 noncomputable def literalSU3SlabAssembleCurried :
     LiteralSU3SlabFields (n := n) →
       FourDimensionalGroupLinks SU3Matrix (2 * n) :=

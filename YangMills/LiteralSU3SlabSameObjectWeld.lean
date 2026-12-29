@@ -243,6 +243,49 @@ theorem literalSU3WilsonSlabAction_eq_of_reflection
   have he := Real.exp_injective hw'
   linarith
 
+theorem literalSU3SectorReflectionSwap_measurePreserving :
+    MeasurePreserving
+      (literalSU3SectorReflectionSwap (n := n))
+      (literalSU3SlabHaar (n := n))
+      (literalSU3SlabHaar (n := n)) := by
+  let E := literalSU3SectorMeasurableEquiv (n := n)
+  let μ : Measure (LiteralSU3SlabFields (n := n)) :=
+    literalSU3SlabHaar (n := n)
+  let ν : Measure (FourDimensionalLinkIndex (2 * n) → SU3Matrix) :=
+    ((fourDimensionalFlatProductLinkHaar SU3Matrix (2 * n) :
+      ProbabilityMeasure (FourDimensionalLinkIndex (2 * n) → SU3Matrix)) :
+      Measure (FourDimensionalLinkIndex (2 * n) → SU3Matrix))
+  have hE : Measure.map E μ = ν := by
+    simpa [E, μ, ν, literalSU3SectorMeasurableEquiv_apply] using
+      (su3_link_sector_haar_split n)
+  have hEinv : Measure.map E.symm ν = μ := by
+    have h := congrArg (Measure.map E.symm) hE
+    rw [Measure.map_map] at h
+    · simpa [μ, E] using h
+    · exact E.symm.measurable.aemeasurable
+    · exact E.measurable.aemeasurable
+  have hR :
+      Measure.map (@fourDimensionalFlatEvenTimeReflectLinks SU3Matrix _ n) ν = ν :=
+    four_dimensional_flat_product_haar_reflection_invariant SU3Matrix n
+  refine ⟨?_, ?_⟩
+  · unfold literalSU3SectorReflectionSwap
+    exact (E.symm.measurable.comp
+      ((by fun_prop : Measurable
+        (@fourDimensionalFlatEvenTimeReflectLinks SU3Matrix _ n)).comp E.measurable))
+  · unfold literalSU3SectorReflectionSwap
+    rw [show (fun s => E.symm
+      (fourDimensionalFlatEvenTimeReflectLinks (E s))) =
+      E.symm ∘ (@fourDimensionalFlatEvenTimeReflectLinks SU3Matrix _ n) ∘ E by
+        funext s; rfl]
+    rw [Measure.map_map]
+    · rw [Measure.map_map]
+      · rw [hE, hR, hEinv]
+      · exact E.measurable.aemeasurable
+      · exact (by fun_prop : Measurable
+          (@fourDimensionalFlatEvenTimeReflectLinks SU3Matrix _ n)).aemeasurable
+    · exact E.symm.measurable.aemeasurable
+    · exact E.measurable.aemeasurable
+
 theorem literalSU3SectorReflectionSwap_action
     (β : ℝ) (s : LiteralSU3SlabFields (n := n)) :
     literalSU3WilsonSlabAction (n := n) β

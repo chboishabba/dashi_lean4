@@ -1,0 +1,11 @@
+import YangMills.LiteralSU3NormalizedResidualFloorNoGo
+
+namespace RequestProject.YangMills
+
+#check no_pos_lower_bound_of_tendsto_zero_within_pos
+#check no_uniform_pos_residual_floor_of_tendsto_zero
+
+#print axioms no_pos_lower_bound_of_tendsto_zero_within_pos
+#print axioms no_uniform_pos_residual_floor_of_tendsto_zero
+
+end RequestProject.YangMills

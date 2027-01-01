@@ -274,6 +274,8 @@ theorem su3WilsonActionDensityVariance_pos_of_ne
   rw [hVar]
   have hne_f : f links₁ ≠ f links₂ := by
     intro h
+    change su3WilsonActionDensity L links₁ =
+      su3WilsonActionDensity L links₂ at h
     apply hne
     exact h
   have h_exists : ∃ x₀, 0 < (f x₀ - m) ^ 2 := by
@@ -356,5 +358,3 @@ which the normalized residual floor is constructed. -/
 structure LiteralSU3FiniteWindowVarianceSource where
   beta₀ : ℝ
   beta₁ : ℝ
-  beta₀_pos : 0 < beta₀
-  beta_window : beta₀ ≤ beta₁

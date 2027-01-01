@@ -14,6 +14,9 @@ namespace RequestProject.YangMills
 #check LiteralSU3NormalizedResidualFloor
 #check literalSU3_l5_from_normalized_residual_floor
 #check literalSU3_residual_same_object
+#check su3ZeroResidualObservable
+#check su3_zero_observable_residual_eq_zero
+#check su3_no_uniform_floor_for_zero_observable
 
 #print axioms su3_exp_neg_action_difference_le
 #print axioms su3_collar_good_field_weight_error
@@ -22,5 +25,7 @@ namespace RequestProject.YangMills
 #print axioms su3_collar_gibbs_fubini_identity
 #print axioms literalSU3_l5_from_normalized_residual_floor
 #print axioms literalSU3_residual_same_object
+#print axioms su3_zero_observable_residual_eq_zero
+#print axioms su3_no_uniform_floor_for_zero_observable
 
 end RequestProject.YangMills

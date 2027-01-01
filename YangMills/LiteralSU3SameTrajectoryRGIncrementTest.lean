@@ -4,9 +4,13 @@ namespace RequestProject.YangMills
 
 #check LiteralSU3CollarStepDatum
 #check literalSU3CollarStepDatum_increment_bound
+#check literalSU3_normalized_step_bound
 #check LiteralSU3SameTrajectoryRGIncrement
 #check sameTrajectory_increment_bound
 #check sameTrajectory_increment_summable
+#check sameTrajectory_summable_abs_of_geometric_majorant
+#check literalSU3SameTrajectoryRGIncrement_of_geometric
+#check sameTrajectory_abs_tsum_le_geometric
 #check sameTrajectory_partialValue_tendsto
 #check LiteralSU3SameTrajectoryE1Source
 #check literalSU3SameTrajectoryE1
@@ -19,6 +23,10 @@ namespace RequestProject.YangMills
 #check literalSU3SameTrajectoryClayPromotion_false
 
 #print axioms literalSU3CollarStepDatum_increment_bound
+#print axioms literalSU3_normalized_step_bound
+#print axioms sameTrajectory_summable_abs_of_geometric_majorant
+#print axioms literalSU3SameTrajectoryRGIncrement_of_geometric
+#print axioms sameTrajectory_abs_tsum_le_geometric
 #print axioms sameTrajectory_partialValue_tendsto
 #print axioms literalSU3SameTrajectoryE1
 #print axioms literalSU3SameTrajectoryE1D2N1Weld_same_trajectory

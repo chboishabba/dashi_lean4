@@ -1,5 +1,6 @@
 import Mathlib
 import YangMills.LiteralSU3CollarAveragedComparison
+import YangMills.LiteralSU3NormalizedRatioPointwise
 
 /-!
 # Same-trajectory summable RG increments
@@ -73,6 +74,39 @@ theorem literalSU3CollarStepDatum_increment_bound
       d.Wbad d.Qbad d.M d.δ d.hM d.hδ d.hWbad d.hQbad)
     d.hGood d.hM d.hδ d.hε
 
+/-! ## Normalized one-step estimate -/
+
+/-- The normalized ratio estimate in the form consumed by one RG step.
+
+The numerator and denominator errors are both supplied by the same pointwise
+Wilson-versus-quadratic weight estimate.  The result is the exact `2 M ε / Z`
+bound; no independent normalization constant is introduced. -/
+theorem literalSU3_normalized_step_bound
+    {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    [IsProbabilityMeasure μ]
+    (F w q : X → ℝ) {M ε : ℝ}
+    (hM : 0 ≤ M)
+    (hF : ∀ x, |F x| ≤ M)
+    (hpoint : ∀ x, |w x - q x| ≤ ε)
+    (hFw : Integrable (fun x => F x * w x) μ)
+    (hFq : Integrable (fun x => F x * q x) μ)
+    (hw : Integrable w μ) (hq : Integrable q μ)
+    (hZw : 0 < ∫ x, w x ∂μ)
+    (hZq : 0 < ∫ x, q x ∂μ)
+    (hNq :
+      |(∫ x, F x * q x ∂μ) / (∫ x, q x ∂μ)| ≤ M) :
+    |(∫ x, F x * w x ∂μ) / (∫ x, w x ∂μ) -
+        (∫ x, F x * q x ∂μ) / (∫ x, q x ∂μ)| ≤
+      2 * M * ε / (∫ x, w x ∂μ) := by
+  have h := normalized_integral_ratio_of_pointwise_error_source μ F w q
+    hM hF hpoint hFw hFq hw hq hZw hZq hNq
+  calc
+    |(∫ x, F x * w x ∂μ) / (∫ x, w x ∂μ) -
+        (∫ x, F x * q x ∂μ) / (∫ x, q x ∂μ)| ≤
+        (M * ε) / (∫ x, w x ∂μ) +
+          M * (ε / (∫ x, w x ∂μ)) := h
+    _ = 2 * M * ε / (∫ x, w x ∂μ) := by ring
+
 /-! ## One literal trajectory -/
 
 /-- A same-trajectory RG source.
@@ -118,6 +152,54 @@ theorem sameTrajectory_increment_summable
   have hnorm : Summable (fun m => ‖src.increment m‖) := by
     simpa [Real.norm_eq_abs] using src.summable_abs
   exact hnorm.of_norm
+
+theorem sameTrajectory_summable_abs_of_geometric_majorant
+    (increment : ℕ → ℝ) {q C : ℝ}
+    (hq0 : 0 ≤ q) (hq1 : q < 1) (hC : 0 ≤ C)
+    (hbound : ∀ m, |increment m| ≤ C * q ^ m) :
+    Summable (fun m => |increment m|) := by
+  have hgeom : Summable (fun m : ℕ => C * q ^ m) :=
+    (summable_geometric_of_lt_one hq0 hq1).mul_left C
+  exact Summable.of_nonneg_of_le
+    (fun m => abs_nonneg (increment m)) hbound hgeom
+
+/-- Construct the trajectory source from the geometric majorant itself.
+
+This is the useful all-scale entry point: once the literal collar estimates
+produce `C` and `q < 1`, absolute summability is derived rather than stored as
+an unrelated assumption. -/
+def literalSU3SameTrajectoryRGIncrement_of_geometric
+    (increment : ℕ → ℝ)
+    (collar : ℕ → LiteralSU3CollarStepDatum)
+    (hincrement : ∀ m, increment m = (collar m).increment)
+    {q C : ℝ} (hq0 : 0 ≤ q) (hq1 : q < 1) (hC : 0 ≤ C)
+    (hbound : ∀ m, |increment m| ≤ C * q ^ m) :
+    LiteralSU3SameTrajectoryRGIncrement :=
+  { increment := increment
+    collar := collar
+    increment_eq := hincrement
+    summable_abs := sameTrajectory_summable_abs_of_geometric_majorant
+      increment hq0 hq1 hC hbound
+    q := q
+    q_nonneg := hq0
+    q_lt_one := hq1
+    C := C
+    C_nonneg := hC
+    geometric_majorant := hbound }
+
+theorem sameTrajectory_abs_tsum_le_geometric
+    (increment : ℕ → ℝ) {q C : ℝ}
+    (hq0 : 0 ≤ q) (hq1 : q < 1) (hC : 0 ≤ C)
+    (hbound : ∀ m, |increment m| ≤ C * q ^ m) :
+    (∑' m, |increment m|) ≤ C / (1 - q) := by
+  have hsum := sameTrajectory_summable_abs_of_geometric_majorant
+    increment hq0 hq1 hC hbound
+  have hgeom : Summable (fun m : ℕ => C * q ^ m) :=
+    (summable_geometric_of_lt_one hq0 hq1).mul_left C
+  have hle := hsum.tsum_le_tsum hbound hgeom
+  have heq : (∑' m : ℕ, C * q ^ m) = C / (1 - q) := by
+    rw [tsum_mul_left, tsum_geometric_of_lt_one hq0 hq1, div_eq_mul_inv]
+  rwa [heq] at hle
 
 /-- E1 convergence of the finite-prefix observable along the selected
 trajectory.  The limit is the `tsum` of that same trajectory, so this theorem

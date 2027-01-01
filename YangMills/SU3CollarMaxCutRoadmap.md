@@ -25,6 +25,11 @@ This roadmap is attached to the source-native collar branch. It does not merge P
    and the E1 scalar limit is the `tsum` of that same increment sequence.
    D2 and N1 records carry explicit same-E1 identities, so they cannot silently
    switch to a different cutoff trajectory.
+6. The geometric constructor now derives absolute summability and the explicit
+   tail bound `∑ |increment m| ≤ C / (1 - q)` from `0 ≤ q < 1`; summability is
+   no longer an independent field when the physical geometric majorant is
+   available.  The normalized one-step ratio is exposed as the exact
+   `2 M ε / Z` estimate consumed by that majorant.
 
 ## Exact remaining source fields
 

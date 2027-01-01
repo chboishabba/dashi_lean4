@@ -92,4 +92,31 @@ theorem su3_collar_internal_conditional_abs_le
   have habs : |N / Z| ≤ M := (abs_le).2 ⟨hlow_q, hupp_q⟩
   simpa [su3CollarInternalConditionalExpectation, N, Z, w, μ] using habs
 
+
+/-- The same bound before exterior cancellation, for the exact full conditional object. -/
+theorem su3_collar_full_conditional_abs_le
+    (L : ℕ) [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (β : ℝ) (hβ : 0 ≤ β)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (F : (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) → ℝ)
+    (M : ℝ) (hF_bnd : ∀ u_in, |F u_in| ≤ M)
+    (hW_int :
+      Integrable
+        (fun u_in =>
+          Real.exp (-(su3CollarInAction L x₀ R
+            (su3CollarInsertOnes x₀ R u_in u_col (fun _ => 1)) β)))
+        (su3CollarInternalHaar L x₀ R))
+    (hNum_int :
+      Integrable
+        (fun u_in =>
+          F u_in * Real.exp (-(su3CollarInAction L x₀ R
+            (su3CollarInsertOnes x₀ R u_in u_col (fun _ => 1)) β)))
+        (su3CollarInternalHaar L x₀ R)) :
+    |su3CollarFullConditionalExpectation L x₀ R β u_col u_ext F| ≤ M := by
+  rw [su3_collar_conditional_expectation_cancel_exterior
+    L x₀ R β u_col u_ext F]
+  exact su3_collar_internal_conditional_abs_le
+    L x₀ R β hβ u_col F M hF_bnd hW_int hNum_int
+
 end RequestProject.YangMills

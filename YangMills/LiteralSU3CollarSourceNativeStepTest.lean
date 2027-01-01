@@ -1,0 +1,18 @@
+import YangMills.LiteralSU3CollarSourceNativeStep
+
+namespace RequestProject.YangMills
+
+#check su3_exp_neg_action_difference_le
+#check su3_collar_good_field_weight_error
+#check su3_collar_good_field_integrand_error
+#check su3_collar_weighted_marginal_transport
+#check LiteralSU3NormalizedResidualFloor
+#check literalSU3_l5_from_normalized_residual_floor
+
+#print axioms su3_exp_neg_action_difference_le
+#print axioms su3_collar_good_field_weight_error
+#print axioms su3_collar_good_field_integrand_error
+#print axioms su3_collar_weighted_marginal_transport
+#print axioms literalSU3_l5_from_normalized_residual_floor
+
+end RequestProject.YangMills

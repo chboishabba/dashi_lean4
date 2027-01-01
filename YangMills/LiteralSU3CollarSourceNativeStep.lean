@@ -219,6 +219,12 @@ structure LiteralSU3FiniteWindowVarianceSource where
       ∀ β : ℝ, beta₀ ≤ β → β ≤ beta₁ →
         κVar ≤ su3WilsonActionDensityVariance L β
 
+/-- The typed source exposes exactly the requested finite-window target. -/
+theorem literalSU3_variance_source_has_target
+    (src : LiteralSU3FiniteWindowVarianceSource) :
+    su3FiniteWindowVarianceTarget src.κVar src.beta₀ src.beta₁ src.Lset := by
+  exact ⟨src.κVar_pos, src.variance_lower⟩
+
 /-- Algebraically construct the normalized response floor from a finite-window
 variance floor. The only unresolved input is the variance_lower field. -/
 theorem literalSU3_floor_of_variance_window

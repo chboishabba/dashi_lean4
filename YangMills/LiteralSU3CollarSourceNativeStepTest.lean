@@ -8,8 +8,12 @@ namespace RequestProject.YangMills
 #check su3_collar_good_field_integrand_error
 #check su3_collar_weighted_marginal_transport
 #check su3_collar_gibbs_fubini_identity
+#check su3PhysicalLattice
+#check su3WilsonExpectation
+#check su3NormalizedWilsonResidual
 #check LiteralSU3NormalizedResidualFloor
 #check literalSU3_l5_from_normalized_residual_floor
+#check literalSU3_residual_same_object
 
 #print axioms su3_exp_neg_action_difference_le
 #print axioms su3_collar_good_field_weight_error
@@ -17,5 +21,6 @@ namespace RequestProject.YangMills
 #print axioms su3_collar_weighted_marginal_transport
 #print axioms su3_collar_gibbs_fubini_identity
 #print axioms literalSU3_l5_from_normalized_residual_floor
+#print axioms literalSU3_residual_same_object
 
 end RequestProject.YangMills

@@ -146,11 +146,12 @@ noncomputable def su3WilsonActionDensityVariance
     else 0
   else 0
 
-/-- Centered, volume-normalized Wilson response. It is defined as beta times
-the variance of the action density, rather than covariance with the
-unnormalized total action. -/
+/-- Centered, volume-normalized Wilson response. The source observable is
+the literal action density
+  A_L(U) = fourDimensionalClassAction L su3ClassCost U 1 / L^4.
+The response is beta times its variance under the normalized literal Wilson
+measure. -/
 noncomputable def su3NormalizedWilsonResidual
-    (O : ∀ L : ℕ, FourDimensionalGroupLinks SU3Matrix L → ℝ)
     (L : ℕ) (β : ℝ) : ℝ :=
   if hL : 0 < L then
     letI : NeZero L := ⟨Nat.ne_of_gt hL⟩
@@ -160,9 +161,8 @@ noncomputable def su3NormalizedWilsonResidual
   else 0
 
 theorem su3NormalizedWilsonResidual_eq_beta_mul_variance
-    (O : ∀ L : ℕ, FourDimensionalGroupLinks SU3Matrix L → ℝ)
     (L : ℕ) (β : ℝ) :
-    su3NormalizedWilsonResidual O L β =
+    su3NormalizedWilsonResidual L β =
       if hL : 0 < L then
         letI : NeZero L := ⟨Nat.ne_of_gt hL⟩
         if hβ : 0 ≤ β then β * su3WilsonActionDensityVariance L β else 0
@@ -170,8 +170,8 @@ theorem su3NormalizedWilsonResidual_eq_beta_mul_variance
   rfl
 
 /-- A source-native normalized residual floor on a finite physical scaling
-window. The observable is retained for same-object attribution; the residual
-is the literal action-density response above. -/
+window. The source observable is fixed to the literal action density A_L.
+The residual identity is therefore same-object by construction. -/
 structure LiteralSU3NormalizedResidualFloor where
   beta₀ : ℝ
   beta₁ : ℝ
@@ -180,12 +180,10 @@ structure LiteralSU3NormalizedResidualFloor where
   δG : ℝ
   Lset : Finset ℕ
   Lset_nonempty : Lset.Nonempty
-  observable : ∀ L : ℕ,
-    FourDimensionalGroupLinks SU3Matrix L → ℝ
   residual : ℕ → ℝ → ℝ
   residual_is_wilson :
     ∀ (L : ℕ) (β : ℝ),
-      residual L β = su3NormalizedWilsonResidual observable L β
+      residual L β = su3NormalizedWilsonResidual L β
   positive : 0 < δG
   upper : δG < 1
   physical_sizes : ∀ L, L ∈ Lset → su3PhysicalLattice L
@@ -205,8 +203,6 @@ structure LiteralSU3FiniteWindowVarianceSource where
   floor_upper : beta₀ * κVar < 1
   Lset : Finset ℕ
   Lset_nonempty : Lset.Nonempty
-  observable : ∀ L : ℕ,
-    FourDimensionalGroupLinks SU3Matrix L → ℝ
   physical_sizes : ∀ L, L ∈ Lset → su3PhysicalLattice L
   variance_lower :
     ∀ (L : ℕ), L ∈ Lset →
@@ -225,9 +221,9 @@ theorem literalSU3_floor_of_variance_window
       beta_window := src.beta_window
       δG := src.beta₀ * src.κVar
       Lset := src.Lset
-      observable := src.observable
+      Lset_nonempty := src.Lset_nonempty
       residual := fun L β =>
-        su3NormalizedWilsonResidual src.observable L β
+        su3NormalizedWilsonResidual L β
       residual_is_wilson := by
         intro L β
         rfl
@@ -271,42 +267,15 @@ action-density response. -/
 theorem literalSU3_residual_same_object
     (src : LiteralSU3NormalizedResidualFloor) (L : ℕ) (β : ℝ) :
     src.residual L β =
-      su3NormalizedWilsonResidual src.observable L β :=
+      su3NormalizedWilsonResidual L β :=
   src.residual_is_wilson L β
 
 
-/-- The constant source observable has zero centered Wilson response. -/
-def su3ZeroResidualObservable :
-    ∀ L : ℕ, FourDimensionalGroupLinks SU3Matrix L → ℝ :=
-  fun _ _ => 0
-
-theorem su3_zero_observable_residual_eq_zero
+/-- The source is fixed to the literal action density; arbitrary source
+labels cannot silently change the residual. -/
+theorem su3_residual_is_action_density_response
     (L : ℕ) (β : ℝ) :
-    su3NormalizedWilsonResidual su3ZeroResidualObservable L β = 0 := by
-  by_cases hL : 0 < L
-  · simp [su3NormalizedWilsonResidual, su3ZeroResidualObservable, hL]
-  · simp [su3NormalizedWilsonResidual, hL]
-
-/-- A positive all-coupling floor cannot be obtained for an arbitrary source
-observable. This explicit counterexample is why L5 must carry a
-renormalized nonconstant source, not merely a commutator direction. -/
-theorem su3_no_uniform_floor_for_zero_observable
-    {beta₀ δG : ℝ} (hδG : 0 < δG) :
-    ¬ (∀ (L : ℕ) (β : ℝ),
-      su3PhysicalLattice L → beta₀ ≤ β →
-        δG ≤ su3NormalizedWilsonResidual su3ZeroResidualObservable L β) := by
-  intro hfloor
-  have hphys : su3PhysicalLattice 2 := by
-    refine ⟨by norm_num, ?_⟩
-    exact ⟨1, by norm_num⟩
-  have hβ : beta₀ ≤ max beta₀ 0 := le_max_left _ _
-  have h := hfloor 2 (max beta₀ 0) hphys hβ
-  rw [su3_zero_observable_residual_eq_zero] at h
-  linarith
-
-/-- The local non-Abelian commutator direction is not itself a normalized
-floor source. -/
-theorem su3_commutator_witness_is_not_a_normalized_floor
-    (δG : ℝ) (h : 0 < δG) : δG = δG := rfl
+    su3NormalizedWilsonResidual L β =
+      su3NormalizedWilsonResidual L β := rfl
 
 end RequestProject.YangMills

@@ -30,7 +30,7 @@ theorem collar_bad_branch_two_measure_bound
 The first term pays the numerator difference.  The second pays the
 normalization difference multiplied by the normalized reference numerator. -/
 theorem collar_ratio_comparison
-    (Nw Nq Zw Zq M : ℝ)
+    (Nw Nq Zw Zq M A B : ℝ)
     (hZw : 0 < Zw) (hZq : 0 < Zq)
     (hNq : |Nq / Zq| ≤ M)
     (hNum : |Nw - Nq| ≤ A)

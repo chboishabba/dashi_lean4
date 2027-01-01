@@ -1630,6 +1630,15 @@ theorem su3_logCoords_indicator_measurable_public :
       Set.indicator (su3ClassCostBall ((1 : ℝ) / 6)) su3LogCoords) := by
   exact su3_logCoords_indicator_measurable
 
+/-! Public restricted-measurability export used by the collar fibre.  This
+statement is deliberately restricted to the chart ball; it does not assert
+global measurability of `su3LogCoords`. -/
+theorem su3_logCoords_aemeasurable_on_ball_public
+    {r : ℝ} (hr_le : r ≤ 1 / 6)
+    (μ : Measure SU3Matrix) :
+    AEMeasurable su3LogCoords (μ.restrict (su3ClassCostBall r)) := by
+  exact su3_logCoords_aemeasurable_on_ball hr_le μ
+
 private lemma su3_logCoords_aemeasurable_on_ball {r : ℝ} (hr_le : r ≤ 1 / 6)
     (μ : Measure SU3Matrix) :
     AEMeasurable su3LogCoords (μ.restrict (su3ClassCostBall r)) := by

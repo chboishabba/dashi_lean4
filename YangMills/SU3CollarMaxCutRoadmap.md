@@ -93,6 +93,11 @@ fibre has a concrete positive chart-mass denominator floor.  The remaining
 chart input is the sharper coercive/Jacobian estimate needed for uniform
 trajectory constants.
 
+The small-field transport also now exposes the exact same-object indicator
+identity `literalSU3CollarSmallFieldIndicator_eq_colSet` and a direct
+even-torus probability-to-bad-mass consumer
+`literalSU3CollarWeightedBadMass_from_literal_probability`.
+
 1. **Normalized local denominator floor.** Replace the crude full-volume floor
    with a source-native lower bound for the same collar fibre, using the
    exponential-chart Haar density and tree-gauge quadratic coercivity. Prove it

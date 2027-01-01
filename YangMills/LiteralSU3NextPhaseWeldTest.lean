@@ -4,6 +4,7 @@ namespace RequestProject.YangMills
 
 #check LiteralSU3ChartLocalDenominatorSource.chart_floor
 #check su3_logCoords_indicator_measurable_public
+#check su3_logCoords_aemeasurable_on_ball_public
 #check literalSU3ChartProductMass_pos
 #check literalSU3ChartProductMass_lower_bound
 #check literalSU3CollarChartFloorSource
@@ -12,6 +13,8 @@ namespace RequestProject.YangMills
 #check literalSU3GaussianWeightMeasurable_of_quadraticAction
 #check literalSU3CollarWeightedGoodMass_fubini
 #check literalSU3CollarSmallFieldWeightedGoodMass_fubini
+#check literalSU3CollarSmallFieldIndicator_eq_colSet
+#check literalSU3CollarWeightedBadMass_from_literal_probability
 #check literalSU3CollarWeightedBadMass_le
 #check literalSU3CollarOneStepQ_lt_one
 #check LiteralSU3UniformOneStepSource.toMajorant

@@ -303,6 +303,48 @@ theorem literalSU3CollarSmallFieldWeightedGoodMass_fubini
   exact literalSU3CollarWeightedGoodMass_fubini L hRL x₀ hβ
     (su3CollarSmallFieldEvent L x₀ R β) hE
 
+/-! The good event has no hidden dependence on the internal fibre.  This is
+the exact same-object indicator identity needed before applying the weighted
+Fubini transport to a normalized collar conditional. -/
+theorem literalSU3CollarSmallFieldIndicator_eq_colSet
+    (L : ℕ) [NeZero L] {R : ℕ} (hRL : R + 3 ≤ L)
+    (x₀ : FourDimensionalTorusSite L) (β : ℝ)
+    (u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix) :
+    (su3CollarSmallFieldEvent L x₀ R β).indicator (fun _ => (1 : ℝ))
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) =
+      (su3CollarSmallFieldColSet L x₀ R β).indicator (fun _ => (1 : ℝ)) u_col := by
+  by_cases h : su3CollarInsertOnes x₀ R u_in u_col u_ext ∈
+      su3CollarSmallFieldEvent L x₀ R β
+  · rw [Set.indicator_of_mem h]
+    rw [Set.indicator_of_mem ((su3CollarSmallFieldEvent_eq_preimage
+      L hRL x₀ β u_in u_col u_ext).mp h)]
+  · rw [Set.indicator_of_notMem h]
+    have hcol : u_col ∉ su3CollarSmallFieldColSet L x₀ R β := by
+      intro hcol
+      exact h ((su3CollarSmallFieldEvent_eq_preimage
+        L hRL x₀ β u_in u_col u_ext).mpr hcol)
+    rw [Set.indicator_of_notMem hcol]
+
+/-! Direct transport from the literal even-torus small-field probability to
+the weighted bad-mass estimate. -/
+theorem literalSU3CollarWeightedBadMass_from_literal_probability
+    (L : ℕ) [NeZero L] {R : ℕ} (hRL : R + 3 ≤ L)
+    (hEven : Even L) (x₀ : FourDimensionalTorusSite L)
+    {β δ : ℝ} (hδ : 0 < δ)
+    (hβ : su3GaussianCubeBeta (R + 2) δ ≤ β)
+    (hE : MeasurableSet (su3CollarSmallFieldEvent L x₀ R β)) :
+    (((su3FiniteWilsonProbability L β
+        (by linarith [su3_gaussian_cube_beta_ge_one (R + 2) δ]) :
+      ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+      Measure (FourDimensionalGroupLinks SU3Matrix L)).real
+        (su3CollarSmallFieldEvent L x₀ R β)ᶜ) ≤ δ := by
+  apply literalSU3CollarWeightedBadMass_le L hRL x₀
+    (by linarith [su3_gaussian_cube_beta_ge_one (R + 2) δ])
+    (su3CollarSmallFieldEvent L x₀ R β) hE
+  exact su3_even_L_collar_small_field_prob L hEven hRL x₀ hδ hβ
+
 /-! ## 4. Concrete one-step smallness -/
 
 theorem literalSU3CollarOneStepQ_lt_one

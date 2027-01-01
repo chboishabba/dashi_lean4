@@ -25,7 +25,8 @@ This roadmap is attached to the source-native collar branch. It does not merge P
 
 - A measurable-event indicator specialization of the full Fubini identity, so the collar event itself is written as an explicit boundary integral rather than only consumed through its literal Gibbs probability.
 - Instantiation of the normalized ratio theorem with the collar-specific numerator, denominator, and good-event integrability witnesses.
-- The residual is now `β · Var(A_L)` for the literal action-density observable on a finite `L` set and finite `[β₀, β₁]` window. `literalSU3_floor_of_variance_window` constructs the floor algebraically from a strict variance lower bound. The zero-observable obstruction is machine-checked. The commutator witness is only a nonzero local direction.
+- The residual is now `β · Var(A_L)` for the literal action-density observable on a finite nonempty `L` set and finite `[β₀, β₁]` window. The source and constructor are bound to that same object; arbitrary source observables cannot silently change the residual.
+- `literalSU3_floor_of_variance_window` constructs the normalized floor algebraically from the exact finite-window variance target. No infinite-`β` ray remains.
 - The all-scale RG norm induction consuming the normalized collar comparison.
 - E1 changing-cutoff continuum construction, D2 same-continuum spectral transfer, and N1 non-Gaussian survival.
 

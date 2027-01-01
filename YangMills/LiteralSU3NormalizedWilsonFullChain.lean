@@ -2,6 +2,7 @@ import Mathlib
 import YangMills.LiteralSU3NormalizedWilsonCollarWeld
 import YangMills.LiteralSU3SameTrajectoryRGIncrement
 import YangMills.ProjectiveCylinderPhysicalReflectionWeld
+import YangMills.CountableObservableNormMomentContinuum
 import YangMills.OSVacuumContinuousExcitation
 import YangMills.OSCenteredSpectralNoPollution
 
@@ -403,6 +404,86 @@ theorem literalSU3FullChain_n1_nonGaussian
     (source : LiteralSU3FullChainSource) :
     0 < source.n1.κ₄ ∧ source.n1.κ₄ ≤ |source.n1.cumulant| := by
   exact ⟨source.n1.κ₄_pos, source.n1.cumulant_lower⟩
+
+/-! ## Actual E1 measure/projective/OS2 consumer on the same source -/
+
+structure LiteralSU3ContinuumOSSource
+    (Ω Test : Type*) [MeasurableSpace Ω] where
+  moments : RealCountableObservableNormMomentSource Ω
+  reflection : PhysicalCylinderReflectionWeld Ω Test
+  sameMomentSource : reflection.source = moments
+
+noncomputable def LiteralSU3ContinuumOSSource.continuumMeasure
+    {Ω Test : Type*} [MeasurableSpace Ω]
+    (source : LiteralSU3ContinuumOSSource Ω Test) :
+    Measure (ℕ → ℝ) :=
+  source.moments.globalMeasure
+
+theorem LiteralSU3ContinuumOSSource.isProbability
+    {Ω Test : Type*} [MeasurableSpace Ω]
+    (source : LiteralSU3ContinuumOSSource Ω Test) :
+    IsProbabilityMeasure source.continuumMeasure := by
+  infer_instance
+
+theorem LiteralSU3ContinuumOSSource.marginal_tight
+    {Ω Test : Type*} [MeasurableSpace Ω]
+    (source : LiteralSU3ContinuumOSSource Ω Test) (m : ℕ) :
+    IsTightMeasureSet
+      {ν : Measure (Fin m → ℝ) |
+        ∃ p ∈ Set.range (source.moments.family.marginal m),
+          ((p : ProbabilityMeasure (Fin m → ℝ)) : Measure (Fin m → ℝ)) = ν} :=
+  source.moments.marginal_tight m
+
+theorem LiteralSU3ContinuumOSSource.projective_prefix
+    {Ω Test : Type*} [MeasurableSpace Ω]
+    (source : LiteralSU3ContinuumOSSource Ω Test) (n : ℕ) :
+    source.continuumMeasure.map (frestrictLe n) =
+      (realFinSuccLawToIic n
+        (source.moments.diagonal.limit (n + 1)) :
+        Measure ((i : Finset.Iic n) → ℝ)) := by
+  exact source.moments.globalMeasure_prefix n
+
+theorem LiteralSU3ContinuumOSSource.os2
+    {Ω Test : Type*} [MeasurableSpace Ω]
+    (source : LiteralSU3ContinuumOSSource Ω Test) :
+    RealCountableObservableNormMomentSource.ProjectiveCylinderOSPositive
+      source.moments
+      source.reflection.cylinderReflectedProduct := by
+  rw [← source.sameMomentSource]
+  exact source.reflection.physical_cylinder_os_positive
+
+/-!
+The preceding four theorems are the constructive E1 portion already available
+from the literal moment source: one probability law, tight finite prefixes,
+projective recovery, and OS2 on the same reflected cylinder.  OS0/OS1/OS3/OS4/
+OS5 and the physical Wilson moment source remain fields rather than being
+silently inferred from the scalar RG trajectory.
+-/
+
+structure LiteralSU3SameE1MoscoGapSource where
+  continuumValue : ℝ
+  sameTrajectoryValue : ℝ
+  sameTrajectory : continuumValue = sameTrajectoryValue
+  moscoRecovery : Prop
+  vacuumProjectionContinuity : Prop
+  positiveVacuumOrthogonalGap : Prop
+
+theorem literalSU3SameE1MoscoGapSource_same_value
+    (source : LiteralSU3SameE1MoscoGapSource) :
+    source.continuumValue = source.sameTrajectoryValue :=
+  source.sameTrajectory
+
+structure LiteralSU3SameE1RenormalizedUrsellSource where
+  observable : ℝ
+  cumulant4 : ℝ
+  κ₄ : ℝ
+  κ₄_pos : 0 < κ₄
+  surviving_lower_bound : κ₄ ≤ |cumulant4|
+
+theorem literalSU3SameE1RenormalizedUrsellSource_nonGaussian
+    (source : LiteralSU3SameE1RenormalizedUrsellSource) :
+    0 < source.κ₄ ∧ source.κ₄ ≤ |source.cumulant4| :=
+  ⟨source.κ₄_pos, source.surviving_lower_bound⟩
 
 /-!
 The finite normalized weld is now one object.  The remaining physical work is

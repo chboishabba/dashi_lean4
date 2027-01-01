@@ -68,6 +68,9 @@ on one source-native carrier:
   carries the post-crossover tail on the same increment sequence;
 - `LiteralSU3FullChainSource` constructs the existing same-trajectory E1,
   D2, and N1 records without changing the trajectory or carrier.
+- `LiteralSU3ContinuumOSSource` consumes the existing literal moment source and
+  physical reflection weld, deriving one probability law, finite-prefix
+  tightness, projective-prefix recovery, and continuum OS2 on that same law.
 
 This is a weld, not a promotion: the source fields for global Gaussian
 measurability, the physical `q < 1` inequality, the all-scale running-coupling
@@ -118,7 +121,9 @@ the N1 renormalized cumulant remain explicit. `clayYangMillsPromoted` remains
 5. `literalSU3SameTrajectoryInfraredMajorant`: prove the beta-remainder and
    crossover tail hypotheses for the literal running-coupling sequence.
 6. `literalSU3WilsonE1Source`: prove the actual Wilson finite-prefix moment
-   bound, diagonal projective consistency, and OS0/OS1/OS3/OS4/OS5 transport.
+   bound and the remaining OS0/OS1/OS3/OS4/OS5 transport. Tightness,
+   projective-prefix recovery, and OS2 now have direct consumers in
+   `LiteralSU3ContinuumOSSource`.
 7. `literalSU3SameE1MoscoGap`: identify the finite transfer operators with the
    E1 OS Hilbert space and construct Mosco recovery plus positive gap transfer.
 8. `literalSU3SameE1RenormalizedUrsell`: define the renormalized observable on

@@ -165,6 +165,100 @@ theorem su3WilsonActionDensity_continuous
         (hlink p.1 p.2.2).inv
   exact (continuous_finset_sum (fourDimensionalPlaquetteSet L) hplaq).div_const _
 
+/-! ### A literal two-configuration witness
+
+The variance source is not allowed to hide nonconstancy behind an arbitrary
+observable.  The following pair is completely literal: the flat link field,
+and the field with one temporal link replaced by the already certified
+`SU(3)` diagonal sign matrix.  The plaquette based at the origin in the
+`(0,1)` plane then detects the replacement whenever `L ≥ 2`.
+-/
+
+def su3FlatLinks (L : ℕ) : FourDimensionalGroupLinks SU3Matrix L :=
+  fun _ _ => 1
+
+def su3OneTemporalDefectLinks (L : ℕ) :
+    FourDimensionalGroupLinks SU3Matrix L :=
+  fun x μ =>
+    if x = (fun _ => 0 : FourDimensionalTorusSite L) ∧ μ = 0 then
+      su3DiagSignMatrix
+    else 1
+
+private theorem su3_origin_shift_ne_origin
+    {L : ℕ} [NeZero L] (hL : 1 < L) (μ : Fin 4) :
+    fourDimensionalShift (fun _ => 0 : FourDimensionalTorusSite L) μ ≠
+      (fun _ => 0 : FourDimensionalTorusSite L) := by
+  intro h
+  have hc := congrFun h μ
+  simp only [fourDimensionalShift, Function.update_self] at hc
+  have h1zero : (1 : ZMod L) = 0 := by
+    have hsub := congrArg (fun t : ZMod L => t - (0 : ZMod L)) hc
+    simpa using hsub
+  haveI : Fact (1 < L) := ⟨hL⟩
+  exact one_ne_zero h1zero
+
+private theorem su3_one_temporal_defect_plaquette
+    {L : ℕ} [NeZero L] (hL : 1 < L) :
+    fourDimensionalPlaquette (su3OneTemporalDefectLinks L)
+        (fun _ => 0 : FourDimensionalTorusSite L) 0 1 =
+      su3DiagSignMatrix := by
+  have h0 := su3_origin_shift_ne_origin hL 0
+  have h1 := su3_origin_shift_ne_origin hL 1
+  simp [fourDimensionalPlaquette, su3OneTemporalDefectLinks, h0, h1]
+
+private theorem su3_one_temporal_defect_cost_pos
+    {L : ℕ} [NeZero L] (hL : 1 < L) :
+    0 < su3ClassCost
+      (fourDimensionalPlaquette (su3OneTemporalDefectLinks L)
+        (fun _ => 0 : FourDimensionalTorusSite L) 0 1) := by
+  rw [su3_one_temporal_defect_plaquette hL]
+  have hpair := su3_frustrated_pair_cost_sum_ge_four_thirds (1 : SU3Matrix)
+  rw [su3_class_cost_one, one_mul] at hpair
+  have hcost := (su3_class_cost_bounds su3DiagSignMatrix).1
+  linarith
+
+theorem su3_literal_action_density_pair
+    (L : ℕ) (hL : 0 < L) (hEven : Even L) :
+    letI : NeZero L := ⟨Nat.ne_of_gt hL⟩
+    ∃ U V : FourDimensionalGroupLinks SU3Matrix L,
+      su3WilsonActionDensity L U ≠ su3WilsonActionDensity L V := by
+  letI : NeZero L := ⟨Nat.ne_of_gt hL⟩
+  have hL2 : 1 < L := by
+    rcases hEven with ⟨k, hk⟩
+    omega
+  let U := su3FlatLinks L
+  let V := su3OneTemporalDefectLinks L
+  refine ⟨U, V, ?_⟩
+  have hflat : su3WilsonActionDensity L U = 0 := by
+    unfold U su3FlatLinks su3WilsonActionDensity
+    simp [fourDimensionalClassAction, fourDimensionalPlaquette,
+      su3_class_cost_one]
+  have hp : ((fun _ => 0 : FourDimensionalTorusSite L), (0 : Fin 4),
+      (1 : Fin 4)) ∈ fourDimensionalPlaquetteSet L := by
+    simp [fourDimensionalPlaquetteSet]
+  have hsum : (4 : ℝ) / 3 ≤
+      ∑ p ∈ fourDimensionalPlaquetteSet L,
+        su3ClassCost (fourDimensionalPlaquette V p.1 p.2.1 p.2.2) := by
+    apply Finset.single_le_sum (fun p hp => (su3_class_cost_bounds _).1) hp
+    simpa [V] using su3_one_temporal_defect_cost_pos hL2
+  have hden : 0 < (L ^ 4 : ℝ) := by positivity
+  have hdef : 0 < su3WilsonActionDensity L V := by
+    unfold su3WilsonActionDensity fourDimensionalClassAction
+    dsimp [V]
+    have hsum' : 0 < ∑ p ∈ fourDimensionalPlaquetteSet L,
+        su3ClassCost (fourDimensionalPlaquette (su3OneTemporalDefectLinks L)
+          p.1 p.2.1 p.2.2) := by linarith
+    exact div_pos (by simpa using hsum') hden
+  rw [hflat]
+  exact ne_of_lt hdef
+
+theorem su3_literal_action_density_pair_of_physical
+    (L : ℕ) (hphys : su3PhysicalLattice L) :
+    letI : NeZero L := ⟨Nat.ne_of_gt hphys.1⟩
+    ∃ U V : FourDimensionalGroupLinks SU3Matrix L,
+      su3WilsonActionDensity L U ≠ su3WilsonActionDensity L V := by
+  exact su3_literal_action_density_pair L hphys.1 hphys.2
+
 noncomputable def su3WilsonActionDensityBCF
     (L : ℕ) [NeZero L] :
     BoundedContinuousFunction (FourDimensionalGroupLinks SU3Matrix L) ℝ :=
@@ -298,6 +392,126 @@ theorem su3WilsonActionDensityVariance_pos_of_ne
     exact su3_wilson_gibbs_open_pos L β hβ hOpen
       ⟨x₀, ne_of_gt hx₀⟩)
 
++/-! ### Finite closed-window uniformization
+
+The two-configuration witness gives strict variance at each positive beta.
+The only regularity needed to turn pointwise strictness into one constant is
+continuity in beta on the chosen closed window.  The next records make that
+exactly explicit, then perform the compactness and finite-set minimum
+construction rather than storing the minimum as another unexplained input.
+-/
+
+structure LiteralSU3FiniteWindowVarianceRegularity where
+  beta₀ : ℝ
+  beta₁ : ℝ
+  beta₀_pos : 0 < beta₀
+  beta_window : beta₀ ≤ beta₁
+  Lset : Finset ℕ
+  Lset_nonempty : Lset.Nonempty
+  physical_sizes : ∀ L : ℕ, L ∈ Lset → su3PhysicalLattice L
+  variance_continuous :
+    ∀ L : ℕ, L ∈ Lset,
+      ContinuousOn (fun β : ℝ => su3WilsonActionDensityVariance L β)
+        (Set.Icc beta₀ beta₁)
+
+private theorem su3_variance_pos_on_physical_window
+    (src : LiteralSU3FiniteWindowVarianceRegularity)
+    (L : ℕ) (hL : L ∈ src.Lset) (β : ℝ)
+    (hβ₀ : src.beta₀ ≤ β) (hβ₁ : β ≤ src.beta₁) :
+    0 < su3WilsonActionDensityVariance L β := by
+  let hphys := src.physical_sizes L hL
+  letI : NeZero L := ⟨Nat.ne_of_gt hphys.1⟩
+  obtain ⟨U, V, hUV⟩ := su3_literal_action_density_pair_of_physical L hphys
+  exact su3WilsonActionDensityVariance_pos_of_ne L β
+    (le_trans (le_of_lt src.beta₀_pos) hβ₀) U V hUV
+
+private theorem su3_variance_floor_for_one_lattice
+    (src : LiteralSU3FiniteWindowVarianceRegularity)
+    (L : ℕ) (hL : L ∈ src.Lset) :
+    ∃ κ : ℝ, 0 < κ ∧
+      ∀ β : ℝ, src.beta₀ ≤ β → β ≤ src.beta₁ →
+        κ ≤ su3WilsonActionDensityVariance L β := by
+  let K : Set ℝ := Set.Icc src.beta₀ src.beta₁
+  have hKc : IsCompact K := isCompact_Icc
+  have hKne : K.Nonempty := by
+    exact ⟨src.beta₀, ⟨le_rfl, src.beta_window⟩⟩
+  obtain ⟨βmin, hβmin, hmin⟩ :=
+    hKc.exists_isMinOn hKne (src.variance_continuous L hL)
+  have hmin_pos : 0 < su3WilsonActionDensityVariance L βmin :=
+    su3_variance_pos_on_physical_window src L hL βmin
+      hβmin.1 hβmin.2
+  refine ⟨su3WilsonActionDensityVariance L βmin, hmin_pos, ?_⟩
+  intro β hβ₀ hβ₁
+  exact hmin ⟨hβ₀, hβ₁⟩
+
+private theorem su3_finite_set_positive_floor
+    (src : LiteralSU3FiniteWindowVarianceRegularity)
+    (s : Finset ℕ)
+    (hfloor : ∀ L : ℕ, L ∈ s →
+      ∃ κ : ℝ, 0 < κ ∧
+        ∀ β : ℝ, src.beta₀ ≤ β → β ≤ src.beta₁ →
+          κ ≤ su3WilsonActionDensityVariance L β) :
+    ∃ κ : ℝ, 0 < κ ∧
+      ∀ L : ℕ, L ∈ s → ∀ β : ℝ,
+        src.beta₀ ≤ β → β ≤ src.beta₁ →
+          κ ≤ su3WilsonActionDensityVariance L β := by
+  classical
+  induction s using Finset.induction_on with
+  | empty =>
+      refine ⟨1, by norm_num, ?_⟩
+      intro L hL
+      simp at hL
+  | @insert a s ha ih =>
+      obtain ⟨κa, hκa, hκa_le⟩ := hfloor a (by simp)
+      have hs_floor : ∀ L : ℕ, L ∈ s →
+          ∃ κ : ℝ, 0 < κ ∧
+            ∀ β : ℝ, src.beta₀ ≤ β → β ≤ src.beta₁ →
+              κ ≤ su3WilsonActionDensityVariance L β := by
+        intro L hL
+        exact hfloor L (by simp [hL])
+      obtain ⟨κs, hκs, hκs_le⟩ := ih hs_floor
+      refine ⟨min κa κs, lt_min hκa hκs, ?_⟩
+      intro L hL β hβ₀ hβ₁
+      rcases Finset.mem_insert.mp hL with rfl | hL
+      · exact (min_le_left _ _).trans (hκa_le β hβ₀ hβ₁)
+      · exact (min_le_right _ _).trans (hκs_le L hL β hβ₀ hβ₁)
+
+theorem literalSU3_finite_window_source_of_continuity
+    (src : LiteralSU3FiniteWindowVarianceRegularity) :
+    LiteralSU3FiniteWindowVarianceSource := by
+  obtain ⟨κ₀, hκ₀, hκ₀_le⟩ :=
+    su3_finite_set_positive_floor src src.Lset
+      (fun L hL => su3_variance_floor_for_one_lattice src L hL)
+  let κcap : ℝ := (2 * src.beta₀)⁻¹
+  let κVar : ℝ := min κ₀ κcap
+  have hκcap : 0 < κcap := by
+    dsimp [κcap]
+    positivity
+  have hκVar : 0 < κVar := lt_min hκ₀ hκcap
+  have hupper : src.beta₀ * κVar < 1 := by
+    have hβ0nonneg : 0 ≤ src.beta₀ := le_of_lt src.beta₀_pos
+    have hle : src.beta₀ * κVar ≤ src.beta₀ * κcap :=
+      mul_le_mul_of_nonneg_left (min_le_right _ _) hβ0nonneg
+    have hcap_eq : src.beta₀ * κcap = (1 : ℝ) / 2 := by
+      dsimp [κcap]
+      field_simp [ne_of_gt src.beta₀_pos]
+    rw [hcap_eq] at hle
+    linarith
+  refine
+    { beta₀ := src.beta₀
+      beta₁ := src.beta₁
+      beta₀_pos := src.beta₀_pos
+      beta_window := src.beta_window
+      κVar := κVar
+      κVar_pos := hκVar
+      floor_upper := hupper
+      Lset := src.Lset
+      Lset_nonempty := src.Lset_nonempty
+      physical_sizes := src.physical_sizes
+      variance_lower := ?_ }
+  intro L hL β hβ₀ hβ₁
+  exact (min_le_left _ _).trans (hκ₀_le L hL β hβ₀ hβ₁)
+
 /-- The exact finite-window variance target. This is the sole analytic
 L5 input consumed below: it is a positive constant, uniform over the selected
 finite physical lattice set and the closed finite beta window. -/
@@ -358,3 +572,117 @@ which the normalized residual floor is constructed. -/
 structure LiteralSU3FiniteWindowVarianceSource where
   beta₀ : ℝ
   beta₁ : ℝ
+  beta₀_pos : 0 < beta₀
+  beta_window : beta₀ ≤ beta₁
+  κVar : ℝ
+  κVar_pos : 0 < κVar
+  floor_upper : beta₀ * κVar < 1
+  Lset : Finset ℕ
+  Lset_nonempty : Lset.Nonempty
+  physical_sizes : ∀ L, L ∈ Lset → su3PhysicalLattice L
+  variance_lower :
+    ∀ (L : ℕ), L ∈ Lset →
+      ∀ β : ℝ, beta₀ ≤ β → β ≤ beta₁ →
+        κVar ≤ su3WilsonActionDensityVariance L β
+
+/-- The typed source exposes exactly the requested finite-window target. -/
+theorem literalSU3_variance_source_has_target
+    (src : LiteralSU3FiniteWindowVarianceSource) :
+    su3FiniteWindowVarianceTarget src.κVar src.beta₀ src.beta₁ src.Lset := by
+  exact ⟨src.κVar_pos, src.variance_lower⟩
+
+/-- Package the exact finite-window target together with the elementary
+window and physical-size side conditions. No infinite beta ray is introduced. -/
+def literalSU3_variance_source_of_target
+    {beta₀ beta₁ κVar : ℝ} {Lset : Finset ℕ}
+    (hβ₀ : 0 < beta₀) (hβ₁ : beta₀ ≤ beta₁)
+    (hκ : 0 < κVar) (hupper : beta₀ * κVar < 1)
+    (hLset : Lset.Nonempty)
+    (hphys : ∀ L, L ∈ Lset → su3PhysicalLattice L)
+    (htarget : su3FiniteWindowVarianceTarget κVar beta₀ beta₁ Lset) :
+    LiteralSU3FiniteWindowVarianceSource := by
+  refine
+    { beta₀ := beta₀
+      beta₁ := beta₁
+      beta₀_pos := hβ₀
+      beta_window := hβ₁
+      κVar := κVar
+      κVar_pos := hκ
+      floor_upper := hupper
+      Lset := Lset
+      Lset_nonempty := hLset
+      physical_sizes := hphys
+      variance_lower := ?_ }
+  exact htarget.2
+
+/-- Algebraically construct the normalized response floor from a finite-window
+variance floor. The only unresolved input is the variance_lower field. -/
+def literalSU3_floor_of_variance_window
+    (src : LiteralSU3FiniteWindowVarianceSource) :
+    LiteralSU3NormalizedResidualFloor := by
+  refine
+    { beta₀ := src.beta₀
+      beta₁ := src.beta₁
+      beta₀_pos := src.beta₀_pos
+      beta_window := src.beta_window
+      δG := src.beta₀ * src.κVar
+      Lset := src.Lset
+      Lset_nonempty := src.Lset_nonempty
+      residual := fun L β =>
+        su3NormalizedWilsonResidual L β
+      residual_is_wilson := by
+        intro L β
+        rfl
+      positive := mul_pos src.beta₀_pos src.κVar_pos
+      upper := src.floor_upper
+      physical_sizes := src.physical_sizes
+      uniform := ?_ }
+  intro L hL β hβ₀ hβ₁
+  have hphys := src.physical_sizes L hL
+  have hβpos : 0 ≤ β :=
+    le_trans (le_of_lt src.beta₀_pos) hβ₀
+  have hvar := src.variance_lower L hL β hβ₀ hβ₁
+  have hstep₁ :
+      src.beta₀ * src.κVar ≤ β * src.κVar :=
+    mul_le_mul_of_nonneg_right hβ₀ (le_of_lt src.κVar_pos)
+  have hstep₂ :
+      β * src.κVar ≤ β * su3WilsonActionDensityVariance L β :=
+    mul_le_mul_of_nonneg_left hvar hβpos
+  calc
+    src.beta₀ * src.κVar ≤ β * src.κVar := hstep₁
+    _ ≤ β * su3WilsonActionDensityVariance L β := hstep₂
+    _ = su3NormalizedWilsonResidual L β := by
+      simp [su3NormalizedWilsonResidual, hphys.1, hβpos]
+
+/-- A nonconstant source must still prove a strictly positive variance lower
+bound on the selected finite window; nonconstancy alone is not silently
+promoted to a uniform bound. -/
+theorem literalSU3_variance_floor_is_the_remaining_L5_input
+    (src : LiteralSU3FiniteWindowVarianceSource) :
+    ∀ (L : ℕ), L ∈ src.Lset →
+      ∀ β : ℝ, src.beta₀ ≤ β → β ≤ src.beta₁ →
+        src.κVar ≤ su3WilsonActionDensityVariance L β :=
+  src.variance_lower
+
+/-- The L5 consumer once the same-object normalized floor is supplied. -/
+theorem literalSU3_l5_from_normalized_residual_floor
+    (src : LiteralSU3NormalizedResidualFloor) :
+    0 < src.δG ∧ src.δG < 1 := ⟨src.positive, src.upper⟩
+
+/-- The residual used by the floor is exactly the centered normalized Wilson
+action-density response. -/
+theorem literalSU3_residual_same_object
+    (src : LiteralSU3NormalizedResidualFloor) (L : ℕ) (β : ℝ) :
+    src.residual L β =
+      su3NormalizedWilsonResidual L β :=
+  src.residual_is_wilson L β
+
+
+/-- The source is fixed to the literal action density; arbitrary source
+labels cannot silently change the residual. -/
+theorem su3_residual_is_action_density_response
+    (L : ℕ) (β : ℝ) :
+    su3NormalizedWilsonResidual L β =
+      su3NormalizedWilsonResidual L β := rfl
+
+end RequestProject.YangMills

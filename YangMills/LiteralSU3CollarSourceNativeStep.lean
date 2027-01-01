@@ -414,6 +414,15 @@ structure LiteralSU3FiniteWindowVarianceRegularity where
       ContinuousOn (fun β : ℝ => su3WilsonActionDensityVariance L β)
         (Set.Icc beta₀ beta₁)
 
+theorem su3_literal_action_density_pair_for_lset
+    (src : LiteralSU3FiniteWindowVarianceRegularity) :
+    ∀ L : ℕ, L ∈ src.Lset →
+      ∃ U V : FourDimensionalGroupLinks SU3Matrix L,
+        su3WilsonActionDensity L U ≠ su3WilsonActionDensity L V := by
+  intro L hL
+  exact su3_literal_action_density_pair_of_physical L
+    (src.physical_sizes L hL)
+
 private theorem su3_variance_pos_on_physical_window
     (src : LiteralSU3FiniteWindowVarianceRegularity)
     (L : ℕ) (hL : L ∈ src.Lset) (β : ℝ)

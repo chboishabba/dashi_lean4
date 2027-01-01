@@ -244,7 +244,7 @@ theorem literalSU3_floor_of_variance_window
   calc
     src.beta₀ * src.κVar ≤ β * src.κVar := hstep₁
     _ ≤ β * su3WilsonActionDensityVariance L β := hstep₂
-    _ = su3NormalizedWilsonResidual src.observable L β := by
+    _ = su3NormalizedWilsonResidual L β := by
       simp [su3NormalizedWilsonResidual, hphys.1, hβpos]
 
 /-- A nonconstant source must still prove a strictly positive variance lower

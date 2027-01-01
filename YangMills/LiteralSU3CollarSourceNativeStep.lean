@@ -456,12 +456,15 @@ private theorem su3_finite_set_positive_floor
         src.beta₀ ≤ β → β ≤ src.beta₁ →
           κ ≤ su3WilsonActionDensityVariance L β := by
   classical
+  revert hfloor
   induction s using Finset.induction_on with
   | empty =>
+      intro hfloor
       refine ⟨1, by norm_num, ?_⟩
       intro L hL
       simp at hL
   | @insert a s ha ih =>
+      intro hfloor
       obtain ⟨κa, hκa, hκa_le⟩ := hfloor a (by simp)
       have hs_floor : ∀ L : ℕ, L ∈ s →
           ∃ κ : ℝ, 0 < κ ∧

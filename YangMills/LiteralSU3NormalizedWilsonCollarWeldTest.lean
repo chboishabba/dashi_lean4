@@ -1,0 +1,16 @@
+import YangMills.LiteralSU3NormalizedWilsonCollarWeld
+
+open RequestProject.YangMills
+
+#check literalSU3CollarWilsonWeight
+#check literalSU3CollarGaussianWeight
+#check literalSU3CollarGoodFiber
+#check literalSU3CollarWilsonWeight_denominator_floor
+#check literalSU3Collar_good_fiber_pointwise_error
+#check literalSU3CollarNormalizedErrorConstant
+#check literalSU3CollarContractionQ
+#check literalSU3Collar_concrete_C_and_Q
+
+#print axioms literalSU3CollarWilsonWeight_denominator_floor
+#print axioms literalSU3Collar_good_fiber_pointwise_error
+#print axioms literalSU3Collar_concrete_C_and_Q

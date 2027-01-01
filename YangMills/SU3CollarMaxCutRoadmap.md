@@ -31,6 +31,54 @@ This roadmap is attached to the source-native collar branch. It does not merge P
    available.  The normalized one-step ratio is exposed as the exact
    `2 M ε / Z` estimate consumed by that majorant.
 
+## Current normalized-collar weld
+
+`LiteralSU3NormalizedWilsonCollarWeld.lean` fixes the two weights on one
+internal collar fibre:
+
+- `literalSU3CollarWilsonWeight` is the full Wilson action density;
+- `literalSU3CollarGaussianWeight` is the quadratic cube density with the
+  unchanged exterior remainder;
+- `literalSU3CollarWilsonWeight_denominator_floor` gives the explicit finite-
+  volume floor `exp (-12 * beta * L^4)`;
+- `literalSU3Collar_good_fiber_pointwise_error` gives the literal good-fibre
+  error constant `6 * (R+3)^4 * beta * C_prod(r) * r^3`;
+- `literalSU3CollarNormalizedErrorConstant` and
+  `literalSU3CollarContractionQ` are the resulting concrete `C` and `q`.
+
+The kernel-checked smallness theorem is intentionally conditional on the
+displayed scalar inequality `C < 1`; it does not relabel that inequality as a
+proof. The next implementation phase must establish it from a normalized local
+denominator floor and the Gaussian-scale radius, uniformly along the selected
+Wilson trajectory.
+
+## Next phase: remaining lemmas, in order
+
+1. **Normalized local denominator floor.** Replace the crude full-volume floor
+   with a source-native lower bound for the same collar fibre, using the
+   exponential-chart Haar density and tree-gauge quadratic coercivity. Prove it
+   for the actual `w` above, not for a decoupled model.
+2. **Good-fibre mass transport.** Prove the weighted Fubini identity that
+   transports the literal Wilson good-collar event to the internal fibre at
+   fixed collar/exterior data, and bound the bad branch by `2 * M * delta`.
+3. **Pointwise-to-normalized comparison.** Prove integrability of the concrete
+   Gaussian weight on the same fibre and apply the ratio theorem with the local
+   denominator floor.
+4. **Concrete one-step contraction.** Choose the Gaussian-scale `r`, `delta`,
+   and running-coupling regime; prove the explicit
+   `2*M*delta + 2*M*epsilon/Zfloor < 1`, yielding `q < 1` and a uniform `C`.
+5. **All-scale trajectory.** Instantiate the geometric majorant in
+   `LiteralSU3SameTrajectoryRGIncrement` and prove its beta-remainder and
+   infrared-crossover hypotheses along the literal trajectory.
+6. **E1 continuum source.** Prove tightness, projective consistency, and
+   OS0/OS1/OS3/OS4/OS5 convergence for the same changing-cutoff Wilson family.
+7. **D2 same-object spectral transfer.** Prove identification of the E1 OS
+   Hilbert space, Mosco/strong-resolvent recovery, vacuum projection
+   continuity, and a positive vacuum-orthogonal gap.
+8. **N1 same-object interaction.** Transport a renormalized gauge-invariant
+   observable and prove a uniform nonzero connected four-point cumulant lower
+   bound in the same E1 limit.
+
 ## Exact remaining source fields
 
 - A measurable-event indicator specialization of the full Fubini identity, so the collar event itself is written as an explicit boundary integral rather than only consumed through its literal Gibbs probability.

@@ -192,6 +192,73 @@ structure LiteralSU3NormalizedResidualFloor where
     ∀ (L : ℕ), L ∈ Lset →
       ∀ β : ℝ, beta₀ ≤ β → β ≤ beta₁ → δG ≤ residual L β
 
+/-- A finite-window source that supplies the variance lower bound from
+which the normalized residual floor is constructed. -/
+structure LiteralSU3FiniteWindowVarianceSource where
+  beta₀ : ℝ
+  beta₁ : ℝ
+  beta₀_pos : 0 < beta₀
+  beta_window : beta₀ ≤ beta₁
+  κVar : ℝ
+  κVar_pos : 0 < κVar
+  floor_upper : beta₀ * κVar < 1
+  Lset : Finset ℕ
+  observable : ∀ L : ℕ,
+    FourDimensionalGroupLinks SU3Matrix L → ℝ
+  physical_sizes : ∀ L, L ∈ Lset → su3PhysicalLattice L
+  variance_lower :
+    ∀ (L : ℕ), L ∈ Lset →
+      ∀ β : ℝ, beta₀ ≤ β → β ≤ beta₁ →
+        κVar ≤ su3WilsonActionDensityVariance L β
+
+/-- Algebraically construct the normalized response floor from a finite-window
+variance floor. The only unresolved input is the variance_lower field. -/
+theorem literalSU3_floor_of_variance_window
+    (src : LiteralSU3FiniteWindowVarianceSource) :
+    LiteralSU3NormalizedResidualFloor := by
+  refine
+    { beta₀ := src.beta₀
+      beta₁ := src.beta₁
+      beta₀_pos := src.beta₀_pos
+      beta_window := src.beta_window
+      δG := src.beta₀ * src.κVar
+      Lset := src.Lset
+      observable := src.observable
+      residual := fun L β =>
+        su3NormalizedWilsonResidual src.observable L β
+      residual_is_wilson := by
+        intro L β
+        rfl
+      positive := mul_pos src.beta₀_pos src.κVar_pos
+      upper := src.floor_upper
+      physical_sizes := src.physical_sizes
+      uniform := ?_ }
+  intro L hL β hβ₀ hβ₁
+  have hphys := src.physical_sizes L hL
+  have hβpos : 0 ≤ β := by linarith
+  have hvar := src.variance_lower L hL β hβ₀ hβ₁
+  have hstep₁ :
+      src.beta₀ * src.κVar ≤ β * src.κVar :=
+    mul_le_mul_of_nonneg_right hβ₀ (le_of_lt src.κVar_pos)
+  have hstep₂ :
+      β * src.κVar ≤ β * su3WilsonActionDensityVariance L β :=
+    mul_le_mul_of_nonneg_left hvar hβpos
+  calc
+    src.beta₀ * src.κVar ≤ β * src.κVar := hstep₁
+    _ ≤ β * su3WilsonActionDensityVariance L β := hstep₂
+    _ = su3NormalizedWilsonResidual src.observable L β := by
+      simp [su3NormalizedWilsonResidual, hphys.1, hβpos]
+
+/-- A nonconstant source must still prove a strictly positive variance lower
+bound on the selected finite window; nonconstancy alone is not silently
+promoted to a uniform bound. -/
+theorem literalSU3_variance_floor_is_the_remaining_L5_input
+    (src : LiteralSU3FiniteWindowVarianceSource) :
+    ∀ (L : ℕ), L ∈ src.Lset →
+      ∀ β : ℝ, src.beta₀ ≤ β → β ≤ src.beta₁ →
+        src.κVar ≤ su3WilsonActionDensityVariance L β :=
+  src.variance_lower
+
 /-- The L5 consumer once the same-object normalized floor is supplied. -/
 theorem literalSU3_l5_from_normalized_residual_floor
     (src : LiteralSU3NormalizedResidualFloor) :

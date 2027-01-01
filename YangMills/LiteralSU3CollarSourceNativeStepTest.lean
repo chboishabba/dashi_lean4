@@ -17,8 +17,10 @@ namespace RequestProject.YangMills
 #check su3_literal_action_density_pair
 #check su3_literal_action_density_pair_of_physical
 #check LiteralSU3FiniteWindowVarianceRegularity
+#check literalSU3_variance_regularity_of_physical
 #check su3_literal_action_density_pair_for_lset
 #check literalSU3_finite_window_source_of_continuity
+#check literalSU3_finite_window_source_of_physical
 #check su3FiniteWindowVarianceTarget
 #check su3NormalizedWilsonResidual
 #check su3NormalizedWilsonResidual_eq_beta_mul_variance
@@ -37,6 +39,8 @@ namespace RequestProject.YangMills
 #print axioms su3_literal_action_density_pair
 #print axioms su3_literal_action_density_pair_of_physical
 #print axioms literalSU3_finite_window_source_of_continuity
+#print axioms su3WilsonActionDensityVariance_continuous_on
+#print axioms literalSU3_finite_window_source_of_physical
 #print axioms su3_collar_good_field_weight_error
 #print axioms su3_collar_good_field_integrand_error
 #print axioms literalSU3_l5_from_normalized_residual_floor

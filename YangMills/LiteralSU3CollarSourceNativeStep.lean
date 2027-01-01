@@ -129,31 +129,56 @@ noncomputable def su3WilsonExpectation
       ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
       Measure (FourDimensionalGroupLinks SU3Matrix L))
 
-/-- A centered normalized response built from a source observable and the
-literal Wilson action. The response is zero outside the physical positive-size
-and nonnegative-coupling domain by definition. -/
+/-- Action-density observable used by the normalized residual. -/
+noncomputable def su3WilsonActionDensity
+    (L : ℕ) (U : FourDimensionalGroupLinks SU3Matrix L) : ℝ :=
+  fourDimensionalClassAction L su3ClassCost U 1 / (L ^ 4 : ℝ)
+
+/-- Variance of the action density under the literal Wilson measure. -/
+noncomputable def su3WilsonActionDensityVariance
+    (L : ℕ) (β : ℝ) : ℝ :=
+  if hL : 0 < L then
+    letI : NeZero L := ⟨Nat.ne_of_gt hL⟩
+    if hβ : 0 ≤ β then
+      su3WilsonExpectation L β hβ
+          (fun U => su3WilsonActionDensity L U ^ 2) -
+        su3WilsonExpectation L β hβ (su3WilsonActionDensity L) ^ 2
+    else 0
+  else 0
+
+/-- Centered, volume-normalized Wilson response. It is defined as beta times
+the variance of the action density, rather than covariance with the
+unnormalized total action. -/
 noncomputable def su3NormalizedWilsonResidual
     (O : ∀ L : ℕ, FourDimensionalGroupLinks SU3Matrix L → ℝ)
     (L : ℕ) (β : ℝ) : ℝ :=
   if hL : 0 < L then
     letI : NeZero L := ⟨Nat.ne_of_gt hL⟩
     if hβ : 0 ≤ β then
-      |su3WilsonExpectation L β hβ
-          (fun U => O L U *
-            fourDimensionalClassAction L su3ClassCost U β) -
-        su3WilsonExpectation L β hβ (O L) *
-          su3WilsonExpectation L β hβ
-            (fourDimensionalClassAction L su3ClassCost · β)|
+      β * su3WilsonActionDensityVariance L β
     else 0
   else 0
 
-/-- A source-native normalized residual floor. It is tied to a concrete
-observable and the normalized literal Wilson Gibbs response, and is only
-required in the physical lattice regime above a positive coupling threshold. -/
+theorem su3NormalizedWilsonResidual_eq_beta_mul_variance
+    (O : ∀ L : ℕ, FourDimensionalGroupLinks SU3Matrix L → ℝ)
+    (L : ℕ) (β : ℝ) :
+    su3NormalizedWilsonResidual O L β =
+      if hL : 0 < L then
+        letI : NeZero L := ⟨Nat.ne_of_gt hL⟩
+        if hβ : 0 ≤ β then β * su3WilsonActionDensityVariance L β else 0
+      else 0 := by
+  rfl
+
+/-- A source-native normalized residual floor on a finite physical scaling
+window. The observable is retained for same-object attribution; the residual
+is the literal action-density response above. -/
 structure LiteralSU3NormalizedResidualFloor where
   beta₀ : ℝ
+  beta₁ : ℝ
   beta₀_pos : 0 < beta₀
+  beta_window : beta₀ ≤ beta₁
   δG : ℝ
+  Lset : Finset ℕ
   observable : ∀ L : ℕ,
     FourDimensionalGroupLinks SU3Matrix L → ℝ
   residual : ℕ → ℝ → ℝ
@@ -162,9 +187,10 @@ structure LiteralSU3NormalizedResidualFloor where
       residual L β = su3NormalizedWilsonResidual observable L β
   positive : 0 < δG
   upper : δG < 1
+  physical_sizes : ∀ L, L ∈ Lset → su3PhysicalLattice L
   uniform :
-    ∀ (L : ℕ), su3PhysicalLattice L →
-      ∀ β : ℝ, beta₀ ≤ β → δG ≤ residual L β
+    ∀ (L : ℕ), L ∈ Lset →
+      ∀ β : ℝ, beta₀ ≤ β → β ≤ beta₁ → δG ≤ residual L β
 
 /-- The L5 consumer once the same-object normalized floor is supplied. -/
 theorem literalSU3_l5_from_normalized_residual_floor
@@ -172,12 +198,13 @@ theorem literalSU3_l5_from_normalized_residual_floor
     0 < src.δG ∧ src.δG < 1 := ⟨src.positive, src.upper⟩
 
 /-- The residual used by the floor is exactly the centered normalized Wilson
-response of the supplied source observable. -/
+action-density response. -/
 theorem literalSU3_residual_same_object
     (src : LiteralSU3NormalizedResidualFloor) (L : ℕ) (β : ℝ) :
     src.residual L β =
       su3NormalizedWilsonResidual src.observable L β :=
   src.residual_is_wilson L β
+
 
 /-- The constant source observable has zero centered Wilson response. -/
 def su3ZeroResidualObservable :

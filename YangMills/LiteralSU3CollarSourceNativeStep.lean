@@ -1,6 +1,7 @@
 import YangMills.LiteralSU3CollarConditionalCancellation
 import YangMills.LiteralSU3CollarAveragedComparison
 import YangMills.LiteralSU3FiniteCubeTaylorChain
+import YangMills.LiteralSU3LocalPlaquetteSuppression
 
 noncomputable section
 
@@ -144,6 +145,157 @@ noncomputable def su3WilsonActionDensityVariance
     else 0
   else 0
 
+theorem su3WilsonActionDensity_continuous
+    (L : ℕ) [NeZero L] :
+    Continuous (su3WilsonActionDensity L) := by
+  unfold su3WilsonActionDensity fourDimensionalClassAction
+  rw [one_mul]
+  have hlink : ∀ x μ,
+      Continuous (fun links : FourDimensionalGroupLinks SU3Matrix L => links x μ) :=
+    fun x μ => (continuous_apply μ).comp (continuous_apply x)
+  have hplaq : ∀ p ∈ fourDimensionalPlaquetteSet L,
+      Continuous (fun links : FourDimensionalGroupLinks SU3Matrix L =>
+        su3ClassCost (fourDimensionalPlaquette links p.1 p.2.1 p.2.2)) := by
+    intro p hp
+    unfold fourDimensionalPlaquette
+    exact su3_class_cost_continuous.comp
+      (((hlink p.1 p.2.1).mul
+        (hlink (fourDimensionalShift p.1 p.2.1) p.2.2)).mul
+        (hlink (fourDimensionalShift p.1 p.2.2) p.2.1).inv).mul
+        (hlink p.1 p.2.2).inv
+  exact (continuous_finset_sum (fourDimensionalPlaquetteSet L) hplaq).div_const _
+
+noncomputable def su3WilsonActionDensityBCF
+    (L : ℕ) [NeZero L] :
+    BoundedContinuousFunction (FourDimensionalGroupLinks SU3Matrix L) ℝ :=
+  BoundedContinuousFunction.mkOfCompact
+    ⟨su3WilsonActionDensity L, su3WilsonActionDensity_continuous L⟩
+
+private theorem su3_wilson_weight_integrable
+    (L : ℕ) [NeZero L] (β : ℝ) (hβ : 0 ≤ β) :
+    Integrable
+      (fun links : FourDimensionalGroupLinks SU3Matrix L =>
+        Real.exp (-(fourDimensionalClassAction L su3ClassCost links β)))
+      ((fourDimensionalNativeLinkHaar SU3Matrix L :
+        ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+        Measure (FourDimensionalGroupLinks SU3Matrix L)) := by
+  let μ := ((fourDimensionalNativeLinkHaar SU3Matrix L :
+    ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+    Measure (FourDimensionalGroupLinks SU3Matrix L))
+  letI : IsProbabilityMeasure μ := by
+    dsimp [μ]
+    infer_instance
+  refine Integrable.of_bound
+    (su3_four_dimensional_class_action_measurable L β).aestronglyMeasurable
+    1 ?_
+  refine ae_of_all _ fun links => ?_
+  exact (su3_wilson_weight_bounded L β hβ links).2
+
+private theorem su3_wilson_gibbs_open_pos
+    (L : ℕ) [NeZero L] (β : ℝ) (hβ : 0 ≤ β)
+    {U : Set (FourDimensionalGroupLinks SU3Matrix L)}
+    (hU : IsOpen U) (hne : U.Nonempty) :
+    0 < ((su3FiniteWilsonProbability L β hβ :
+      ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+      Measure (FourDimensionalGroupLinks SU3Matrix L)) U := by
+  let μ : Measure (FourDimensionalGroupLinks SU3Matrix L) :=
+    ((fourDimensionalNativeLinkHaar SU3Matrix L :
+      ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+      Measure (FourDimensionalGroupLinks SU3Matrix L))
+  have hμ : 0 < μ U := by
+    unfold μ fourDimensionalNativeLinkHaar
+    have hHaar : 0 < (Measure.haar :
+        Measure (FourDimensionalGroupLinks SU3Matrix L)) U :=
+      hU.measure_pos Measure.haar hne
+    have hFin : (Measure.haar :
+        Measure (FourDimensionalGroupLinks SU3Matrix L)) Set.univ ≠ ⊤ :=
+      Measure.measure_ne_top Measure.haar Set.univ
+    have hMass :
+        FiniteMeasure.mass
+          (⟨Measure.haar, inferInstance⟩ :
+            FiniteMeasure (FourDimensionalGroupLinks SU3Matrix L)) ≠ 0 := by
+      rw [FiniteMeasure.mass]
+      exact ne_of_gt
+        (ENNReal.toNNReal_pos
+          (ne_of_gt (isOpen_univ.measure_pos Measure.haar Set.univ_nonempty))
+          hFin)
+    dsimp [FiniteMeasure.normalize]
+    rw [dif_neg hMass]
+    exact ENNReal.mul_pos (by simp [hMass]) (ne_of_gt hHaar)
+  have hAC : μ ≪
+      ((su3FiniteWilsonProbability L β hβ :
+        ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+        Measure (FourDimensionalGroupLinks SU3Matrix L)) := by
+    change μ ≪ μ.tilted
+      (fun links => -(fourDimensionalClassAction L su3ClassCost links β))
+    exact MeasureTheory.absolutelyContinuous_tilted
+      (su3_wilson_weight_integrable L β hβ)
+  exact pos_iff_ne_zero.mpr (fun hzero =>
+    (ne_of_gt hμ) (hAC hzero))
+
+theorem su3WilsonActionDensityVariance_pos_of_ne
+    (L : ℕ) [NeZero L] (β : ℝ) (hβ : 0 ≤ β)
+    (links₁ links₂ : FourDimensionalGroupLinks SU3Matrix L)
+    (hne : su3WilsonActionDensity L links₁ ≠
+      su3WilsonActionDensity L links₂) :
+    0 < su3WilsonActionDensityVariance L β := by
+  let μ : Measure (FourDimensionalGroupLinks SU3Matrix L) :=
+    ((su3FiniteWilsonProbability L β hβ :
+      ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+      Measure (FourDimensionalGroupLinks SU3Matrix L))
+  letI : IsProbabilityMeasure μ := by
+    dsimp [μ]
+    infer_instance
+  let f : BoundedContinuousFunction
+      (FourDimensionalGroupLinks SU3Matrix L) ℝ :=
+    su3WilsonActionDensityBCF L
+  let m : ℝ := ∫ x, f x ∂μ
+  have hf_int : Integrable (fun x => f x) μ := f.integrable μ
+  have hf2_int : Integrable (fun x => f x * f x) μ :=
+    (f * f).integrable μ
+  have hL : 0 < L := Nat.pos_of_ne_zero (NeZero.ne L)
+  have hVar : su3WilsonActionDensityVariance L β =
+      ∫ x, (f x - m) ^ 2 ∂μ := by
+    unfold su3WilsonActionDensityVariance
+    simp only [dif_pos hL, dif_pos hβ]
+    change (∫ x, (f x) ^ 2 ∂μ) - (∫ x, f x ∂μ) ^ 2 = _
+    have hExp : (fun x => (f x - m) ^ 2) =
+        fun x => (f x * f x - 2 * m * f x) + m ^ 2 := by
+      ext x
+      ring
+    rw [hExp, integral_add]
+    · rw [integral_sub hf2_int (hf_int.const_mul (2 * m)),
+        integral_const_mul, integral_const]
+      simp only [Measure.real, measure_univ, ENNReal.toReal_one,
+        smul_eq_mul, one_mul]
+      ring
+    · exact (hf2_int.sub (hf_int.const_mul (2 * m)))
+    · exact integrable_const _
+  rw [hVar]
+  have hne_f : f links₁ ≠ f links₂ := by
+    intro h
+    apply hne
+    exact h
+  have h_exists : ∃ x₀, 0 < (f x₀ - m) ^ 2 := by
+    by_cases h1 : f links₁ = m
+    · refine ⟨links₂, sq_pos_of_ne_zero ?_⟩
+      intro h2
+      exact hne_f (h1.trans h2.symm)
+    · exact ⟨links₁, sq_pos_of_ne_zero (sub_ne_zero.mpr h1)⟩
+  rcases h_exists with ⟨x₀, hx₀⟩
+  have hg_cont : Continuous (fun x => (f x - m) ^ 2) :=
+    (f.continuous.sub continuous_const).pow 2
+  have hg_nonneg : ∀ x, 0 ≤ (f x - m) ^ 2 := fun x => sq_nonneg _
+  exact (integral_pos_iff_support_of_nonneg_ae
+    (ae_of_all μ hg_nonneg)
+    (hg_cont.integrable_of_hasCompactSupport
+      (HasCompactSupport.of_compactSpace _))).mpr (by
+    rw [Function.support]
+    have hOpen : IsOpen {x | (f x - m) ^ 2 ≠ 0} :=
+      isOpen_ne_fun hg_cont continuous_const
+    exact su3_wilson_gibbs_open_pos L β hβ hOpen
+      ⟨x₀, ne_of_gt hx₀⟩)
+
 /-- The exact finite-window variance target. This is the sole analytic
 L5 input consumed below: it is a positive constant, uniform over the selected
 finite physical lattice set and the closed finite beta window. -/
@@ -206,115 +358,3 @@ structure LiteralSU3FiniteWindowVarianceSource where
   beta₁ : ℝ
   beta₀_pos : 0 < beta₀
   beta_window : beta₀ ≤ beta₁
-  κVar : ℝ
-  κVar_pos : 0 < κVar
-  floor_upper : beta₀ * κVar < 1
-  Lset : Finset ℕ
-  Lset_nonempty : Lset.Nonempty
-  physical_sizes : ∀ L, L ∈ Lset → su3PhysicalLattice L
-  variance_lower :
-    ∀ (L : ℕ), L ∈ Lset →
-      ∀ β : ℝ, beta₀ ≤ β → β ≤ beta₁ →
-        κVar ≤ su3WilsonActionDensityVariance L β
-
-/-- The typed source exposes exactly the requested finite-window target. -/
-theorem literalSU3_variance_source_has_target
-    (src : LiteralSU3FiniteWindowVarianceSource) :
-    su3FiniteWindowVarianceTarget src.κVar src.beta₀ src.beta₁ src.Lset := by
-  exact ⟨src.κVar_pos, src.variance_lower⟩
-
-/-- Package the exact finite-window target together with the elementary
-window and physical-size side conditions. No infinite beta ray is introduced. -/
-def literalSU3_variance_source_of_target
-    {beta₀ beta₁ κVar : ℝ} {Lset : Finset ℕ}
-    (hβ₀ : 0 < beta₀) (hβ₁ : beta₀ ≤ beta₁)
-    (hκ : 0 < κVar) (hupper : beta₀ * κVar < 1)
-    (hLset : Lset.Nonempty)
-    (hphys : ∀ L, L ∈ Lset → su3PhysicalLattice L)
-    (htarget : su3FiniteWindowVarianceTarget κVar beta₀ beta₁ Lset) :
-    LiteralSU3FiniteWindowVarianceSource := by
-  refine
-    { beta₀ := beta₀
-      beta₁ := beta₁
-      beta₀_pos := hβ₀
-      beta_window := hβ₁
-      κVar := κVar
-      κVar_pos := hκ
-      floor_upper := hupper
-      Lset := Lset
-      Lset_nonempty := hLset
-      physical_sizes := hphys
-      variance_lower := ?_ }
-  exact htarget.2
-
-/-- Algebraically construct the normalized response floor from a finite-window
-variance floor. The only unresolved input is the variance_lower field. -/
-def literalSU3_floor_of_variance_window
-    (src : LiteralSU3FiniteWindowVarianceSource) :
-    LiteralSU3NormalizedResidualFloor := by
-  refine
-    { beta₀ := src.beta₀
-      beta₁ := src.beta₁
-      beta₀_pos := src.beta₀_pos
-      beta_window := src.beta_window
-      δG := src.beta₀ * src.κVar
-      Lset := src.Lset
-      Lset_nonempty := src.Lset_nonempty
-      residual := fun L β =>
-        su3NormalizedWilsonResidual L β
-      residual_is_wilson := by
-        intro L β
-        rfl
-      positive := mul_pos src.beta₀_pos src.κVar_pos
-      upper := src.floor_upper
-      physical_sizes := src.physical_sizes
-      uniform := ?_ }
-  intro L hL β hβ₀ hβ₁
-  have hphys := src.physical_sizes L hL
-  have hβpos : 0 ≤ β :=
-    le_trans (le_of_lt src.beta₀_pos) hβ₀
-  have hvar := src.variance_lower L hL β hβ₀ hβ₁
-  have hstep₁ :
-      src.beta₀ * src.κVar ≤ β * src.κVar :=
-    mul_le_mul_of_nonneg_right hβ₀ (le_of_lt src.κVar_pos)
-  have hstep₂ :
-      β * src.κVar ≤ β * su3WilsonActionDensityVariance L β :=
-    mul_le_mul_of_nonneg_left hvar hβpos
-  calc
-    src.beta₀ * src.κVar ≤ β * src.κVar := hstep₁
-    _ ≤ β * su3WilsonActionDensityVariance L β := hstep₂
-    _ = su3NormalizedWilsonResidual L β := by
-      simp [su3NormalizedWilsonResidual, hphys.1, hβpos]
-
-/-- A nonconstant source must still prove a strictly positive variance lower
-bound on the selected finite window; nonconstancy alone is not silently
-promoted to a uniform bound. -/
-theorem literalSU3_variance_floor_is_the_remaining_L5_input
-    (src : LiteralSU3FiniteWindowVarianceSource) :
-    ∀ (L : ℕ), L ∈ src.Lset →
-      ∀ β : ℝ, src.beta₀ ≤ β → β ≤ src.beta₁ →
-        src.κVar ≤ su3WilsonActionDensityVariance L β :=
-  src.variance_lower
-
-/-- The L5 consumer once the same-object normalized floor is supplied. -/
-theorem literalSU3_l5_from_normalized_residual_floor
-    (src : LiteralSU3NormalizedResidualFloor) :
-    0 < src.δG ∧ src.δG < 1 := ⟨src.positive, src.upper⟩
-
-/-- The residual used by the floor is exactly the centered normalized Wilson
-action-density response. -/
-theorem literalSU3_residual_same_object
-    (src : LiteralSU3NormalizedResidualFloor) (L : ℕ) (β : ℝ) :
-    src.residual L β =
-      su3NormalizedWilsonResidual L β :=
-  src.residual_is_wilson L β
-
-
-/-- The source is fixed to the literal action density; arbitrary source
-labels cannot silently change the residual. -/
-theorem su3_residual_is_action_density_response
-    (L : ℕ) (β : ℝ) :
-    su3NormalizedWilsonResidual L β =
-      su3NormalizedWilsonResidual L β := rfl
-
-end RequestProject.YangMills

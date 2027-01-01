@@ -17,6 +17,7 @@ namespace RequestProject.YangMills
 #check su3_literal_action_density_pair
 #check su3_literal_action_density_pair_of_physical
 #check LiteralSU3FiniteWindowVarianceRegularity
+#check su3_literal_action_density_pair_for_lset
 #check literalSU3_finite_window_source_of_continuity
 #check su3FiniteWindowVarianceTarget
 #check su3NormalizedWilsonResidual

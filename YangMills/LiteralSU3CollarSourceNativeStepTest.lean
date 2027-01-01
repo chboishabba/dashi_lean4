@@ -15,6 +15,9 @@ namespace RequestProject.YangMills
 #check su3NormalizedWilsonResidual
 #check su3NormalizedWilsonResidual_eq_beta_mul_variance
 #check LiteralSU3NormalizedResidualFloor
+#check LiteralSU3FiniteWindowVarianceSource
+#check literalSU3_floor_of_variance_window
+#check literalSU3_variance_floor_is_the_remaining_L5_input
 #check literalSU3_l5_from_normalized_residual_floor
 #check literalSU3_residual_same_object
 #check su3ZeroResidualObservable
@@ -27,6 +30,7 @@ namespace RequestProject.YangMills
 #print axioms su3_collar_weighted_marginal_transport
 #print axioms su3_collar_gibbs_fubini_identity
 #print axioms literalSU3_l5_from_normalized_residual_floor
+#print axioms literalSU3_floor_of_variance_window
 #print axioms literalSU3_residual_same_object
 #print axioms su3_zero_observable_residual_eq_zero
 #print axioms su3_no_uniform_floor_for_zero_observable

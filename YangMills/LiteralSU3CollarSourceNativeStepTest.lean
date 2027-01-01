@@ -10,7 +10,10 @@ namespace RequestProject.YangMills
 #check su3_collar_gibbs_fubini_identity
 #check su3PhysicalLattice
 #check su3WilsonExpectation
+#check su3WilsonActionDensity
+#check su3WilsonActionDensityVariance
 #check su3NormalizedWilsonResidual
+#check su3NormalizedWilsonResidual_eq_beta_mul_variance
 #check LiteralSU3NormalizedResidualFloor
 #check literalSU3_l5_from_normalized_residual_floor
 #check literalSU3_residual_same_object

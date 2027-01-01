@@ -225,6 +225,30 @@ theorem literalSU3_variance_source_has_target
     su3FiniteWindowVarianceTarget src.κVar src.beta₀ src.beta₁ src.Lset := by
   exact ⟨src.κVar_pos, src.variance_lower⟩
 
+/-- Package the exact finite-window target together with the elementary
+window and physical-size side conditions. No infinite beta ray is introduced. -/
+theorem literalSU3_variance_source_of_target
+    {beta₀ beta₁ κVar : ℝ} {Lset : Finset ℕ}
+    (hβ₀ : 0 < beta₀) (hβ₁ : beta₀ ≤ beta₁)
+    (hκ : 0 < κVar) (hupper : beta₀ * κVar < 1)
+    (hLset : Lset.Nonempty)
+    (hphys : ∀ L, L ∈ Lset → su3PhysicalLattice L)
+    (htarget : su3FiniteWindowVarianceTarget κVar beta₀ beta₁ Lset) :
+    LiteralSU3FiniteWindowVarianceSource := by
+  refine
+    { beta₀ := beta₀
+      beta₁ := beta₁
+      beta₀_pos := hβ₀
+      beta_window := hβ₁
+      κVar := κVar
+      κVar_pos := hκ
+      floor_upper := hupper
+      Lset := Lset
+      Lset_nonempty := hLset
+      physical_sizes := hphys
+      variance_lower := ?_ }
+  exact htarget.2
+
 /-- Algebraically construct the normalized response floor from a finite-window
 variance floor. The only unresolved input is the variance_lower field. -/
 theorem literalSU3_floor_of_variance_window

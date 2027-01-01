@@ -20,9 +20,7 @@ namespace RequestProject.YangMills
 #check literalSU3_variance_floor_is_the_remaining_L5_input
 #check literalSU3_l5_from_normalized_residual_floor
 #check literalSU3_residual_same_object
-#check su3ZeroResidualObservable
-#check su3_zero_observable_residual_eq_zero
-#check su3_no_uniform_floor_for_zero_observable
+#check su3_residual_is_action_density_response
 
 #print axioms su3_exp_neg_action_difference_le
 #print axioms su3_collar_good_field_weight_error
@@ -32,7 +30,6 @@ namespace RequestProject.YangMills
 #print axioms literalSU3_l5_from_normalized_residual_floor
 #print axioms literalSU3_floor_of_variance_window
 #print axioms literalSU3_residual_same_object
-#print axioms su3_zero_observable_residual_eq_zero
-#print axioms su3_no_uniform_floor_for_zero_observable
+#print axioms su3_residual_is_action_density_response
 
 end RequestProject.YangMills

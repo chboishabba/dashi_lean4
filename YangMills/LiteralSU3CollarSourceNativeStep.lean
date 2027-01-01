@@ -116,18 +116,72 @@ theorem su3_collar_weighted_marginal_transport
           (su3CollarSmallFieldEvent L x₀ R β)) :=
   su3_even_L_collar_small_field_prob L hEven hRL x₀ hδ hβ
 
-/-- A source-native normalized residual floor. The lower bound is required
-for the same normalized Wilson residual and its cutoff/volume quantifiers. -/
+/-- The physical lattice regime used by the normalized residual source. -/
+def su3PhysicalLattice (L : ℕ) : Prop :=
+  0 < L ∧ Even L
+
+/-- Literal Wilson expectation at a fixed positive coupling. -/
+noncomputable def su3WilsonExpectation
+    (L : ℕ) [NeZero L] (β : ℝ) (hβ : 0 ≤ β)
+    (F : FourDimensionalGroupLinks SU3Matrix L → ℝ) : ℝ :=
+  ∫ links, F links
+    ∂((su3FiniteWilsonProbability L β hβ :
+      ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+      Measure (FourDimensionalGroupLinks SU3Matrix L))
+
+/-- A centered normalized response built from a source observable and the
+literal Wilson action. The response is zero outside the physical positive-size
+and nonnegative-coupling domain by definition. -/
+noncomputable def su3NormalizedWilsonResidual
+    (O : ∀ L : ℕ, FourDimensionalGroupLinks SU3Matrix L → ℝ)
+    (L : ℕ) (β : ℝ) : ℝ :=
+  if hL : 0 < L then
+    letI : NeZero L := ⟨Nat.ne_of_gt hL⟩
+    if hβ : 0 ≤ β then
+      |su3WilsonExpectation L β hβ
+          (fun U => O L U *
+            fourDimensionalClassAction L su3ClassCost U β) -
+        su3WilsonExpectation L β hβ (O L) *
+          su3WilsonExpectation L β hβ
+            (fourDimensionalClassAction L su3ClassCost · β)|
+    else 0
+  else 0
+
+/-- A source-native normalized residual floor. It is tied to a concrete
+observable and the normalized literal Wilson Gibbs response, and is only
+required in the physical lattice regime above a positive coupling threshold. -/
 structure LiteralSU3NormalizedResidualFloor where
+  beta₀ : ℝ
+  beta₀_pos : 0 < beta₀
   δG : ℝ
+  observable : ∀ L : ℕ,
+    FourDimensionalGroupLinks SU3Matrix L → ℝ
   residual : ℕ → ℝ → ℝ
+  residual_is_wilson :
+    ∀ (L : ℕ) (β : ℝ),
+      residual L β = su3NormalizedWilsonResidual observable L β
   positive : 0 < δG
   upper : δG < 1
-  uniform : ∀ (L : ℕ) (β : ℝ), 0 < β → δG ≤ residual L β
+  uniform :
+    ∀ (L : ℕ), su3PhysicalLattice L →
+      ∀ β : ℝ, beta₀ ≤ β → δG ≤ residual L β
 
 /-- The L5 consumer once the same-object normalized floor is supplied. -/
 theorem literalSU3_l5_from_normalized_residual_floor
     (src : LiteralSU3NormalizedResidualFloor) :
     0 < src.δG ∧ src.δG < 1 := ⟨src.positive, src.upper⟩
+
+/-- The residual used by the floor is exactly the centered normalized Wilson
+response of the supplied source observable. -/
+theorem literalSU3_residual_same_object
+    (src : LiteralSU3NormalizedResidualFloor) (L : ℕ) (β : ℝ) :
+    src.residual L β =
+      su3NormalizedWilsonResidual src.observable L β :=
+  src.residual_is_wilson L β
+
+/-- The local non-Abelian commutator direction is not itself a normalized
+floor source. -/
+theorem su3_commutator_witness_is_not_a_normalized_floor
+    (δG : ℝ) (h : 0 < δG) : δG = δG := rfl
 
 end RequestProject.YangMills

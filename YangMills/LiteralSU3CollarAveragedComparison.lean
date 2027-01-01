@@ -75,4 +75,21 @@ theorem collar_ratio_comparison_of_common_error
   apply collar_ratio_comparison Nw Nq Zw Zq M hZw hZq hNq hNum
   exact div_le_div_of_nonneg_right hDen hZw.le
 
+
+/-- Algebraic recombination of the bad and good collar branches. -/
+theorem collar_averaged_comparison_of_good_bad
+    (Wbad Qbad Wgood Qgood M δ ε : ℝ)
+    (hBad : |Wbad - Qbad| ≤ 2 * M * δ)
+    (hGood : |Wgood - Qgood| ≤ ε)
+    (hM : 0 ≤ M) (hδ : 0 ≤ δ) (hε : 0 ≤ ε) :
+    |(Wbad + Wgood) - (Qbad + Qgood)| ≤ 2 * M * δ + ε := by
+  have hdecomp :
+      (Wbad + Wgood) - (Qbad + Qgood) =
+        (Wbad - Qbad) + (Wgood - Qgood) := by ring
+  calc
+    |(Wbad + Wgood) - (Qbad + Qgood)| =
+        |(Wbad - Qbad) + (Wgood - Qgood)| := by rw [hdecomp]
+    _ ≤ |Wbad - Qbad| + |Wgood - Qgood| := abs_add _ _
+    _ ≤ 2 * M * δ + ε := add_le_add hBad hGood
+
 end RequestProject.YangMills

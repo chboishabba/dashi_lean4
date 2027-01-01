@@ -80,6 +80,13 @@ the N1 renormalized cumulant remain explicit. `clayYangMillsPromoted` remains
 
 ## Next phase: remaining lemmas, in order
 
+The source-native algebraic/measure-theoretic weld for this phase is now in
+`LiteralSU3NextPhaseWeld.lean`.  It provides the chart-floor implication, the
+weighted event specialization of the literal Gibbs Fubini theorem, the exact
+one-step `q < 1` consumer, beta-trajectory telescoping, the infrared tail
+consumer, and same-object E1/D2/N1 transport lemmas.  These theorems do not
+inhabit the physical source fields by themselves.
+
 1. **Normalized local denominator floor.** Replace the crude full-volume floor
    with a source-native lower bound for the same collar fibre, using the
    exponential-chart Haar density and tree-gauge quadratic coercivity. Prove it
@@ -104,6 +111,31 @@ the N1 renormalized cumulant remain explicit. `clayYangMillsPromoted` remains
 8. **N1 same-object interaction.** Transport a renormalized gauge-invariant
    observable and prove a uniform nonzero connected four-point cumulant lower
    bound in the same E1 limit.
+
+## Exact next source obligations after `LiteralSU3NextPhaseWeld`
+
+1. Instantiate `LiteralSU3ChartLocalDenominatorSource` with the actual
+   exponential-chart image and prove its chart mass and pointwise Wilson
+   lower bound from the collar background/coercivity data.
+2. Export a public measurable quadratic-action theorem and use it to build
+   `LiteralSU3GaussianWeightMeasurabilitySource.ofQuadraticAction` for every
+   selected collar fibre.
+3. Apply `literalSU3CollarWeightedGoodMass_fubini` to the measurable literal
+   small-field event and identify its fibre indicator with
+   `su3CollarSmallFieldColSet`; then derive the weighted bad mass.
+4. Supply the same-object scalar inequality
+   `literalSU3CollarNormalizedErrorConstant < 1` uniformly on the selected
+   trajectory.  The theorem `literalSU3CollarOneStepQ_lt_one` then gives the
+   concrete `q < 1`.
+5. Supply the literal running-coupling remainder and crossover hypotheses to
+   `LiteralSU3RunningBetaSource` and `LiteralSU3InfraredCrossoverSource`.
+6. Instantiate the five OS0/OS1/OS3/OS4/OS5 fields in
+   `LiteralSU3WilsonE1OS0OS5Source` for the changing-cutoff Wilson family.
+7. Instantiate same-E1 Hilbert identification, Mosco recovery, vacuum
+   projection continuity, and the positive gap in
+   `LiteralSU3SameE1MoscoGapWeld`.
+8. Supply the finite renormalized cumulant eventual lower bound and its
+   same-E1 limit to `LiteralSU3SameE1RenormalizedFourPointSource`.
 
 ### Next-phase handoff
 

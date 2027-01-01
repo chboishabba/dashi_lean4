@@ -1,0 +1,30 @@
+import YangMills.LiteralSU3NextPhaseWeld
+
+namespace RequestProject.YangMills
+
+#check LiteralSU3ChartLocalDenominatorSource.chart_floor
+#check literalSU3CollarChartLocalDenominatorFloor
+#check literalSU3GaussianWeightMeasurable_of_quadraticAction
+#check literalSU3CollarWeightedGoodMass_fubini
+#check literalSU3CollarSmallFieldWeightedGoodMass_fubini
+#check literalSU3CollarWeightedBadMass_le
+#check literalSU3CollarOneStepQ_lt_one
+#check LiteralSU3UniformOneStepSource.toMajorant
+#check LiteralSU3RunningBetaSource.beta_iterate
+#check LiteralSU3InfraredCrossoverSource.tail_summable
+#check LiteralSU3WilsonE1OS0OS5Source.same_probability_and_os2
+#check LiteralSU3WilsonE1OS0OS5Source.os0_to_os5
+#check LiteralSU3SameE1MoscoGapWeld.positive_gap
+#check LiteralSU3SameE1RenormalizedFourPointSource.continuum_lower
+#check LiteralSU3SameE1RenormalizedFourPointSource.nonGaussian
+#check literalSU3NextPhaseClayPromotion_false
+
+#print axioms LiteralSU3ChartLocalDenominatorSource.chart_floor
+#print axioms literalSU3CollarWeightedGoodMass_fubini
+#print axioms literalSU3CollarOneStepQ_lt_one
+#print axioms LiteralSU3RunningBetaSource.beta_iterate
+#print axioms LiteralSU3SameE1RenormalizedFourPointSource.continuum_lower
+
+#eval literalSU3NextPhaseClayPromotion
+
+end RequestProject.YangMills

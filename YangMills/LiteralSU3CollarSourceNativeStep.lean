@@ -43,10 +43,18 @@ theorem su3_exp_neg_action_difference_le
       _ = y - x := one_mul _
 
   rcases le_total a b with hab | hba
-  · simpa [abs_of_nonneg (by linarith : 0 ≤ b - a)] using helper a b ha hab
+  · have h := helper a b ha hab
+    calc
+      |Real.exp (-a) - Real.exp (-b)| ≤ b - a := h
+      _ = |a - b| := by
+        rw [abs_of_nonpos (by linarith : a - b ≤ 0)]
+        ring
   · have h := helper b a hb hba
-    rw [abs_sub_comm a b]
-    simpa [abs_of_nonneg (by linarith : 0 ≤ a - b)] using h
+    calc
+      |Real.exp (-a) - Real.exp (-b)| =
+          |Real.exp (-b) - Real.exp (-a)| := by rw [abs_sub_comm]
+      _ ≤ a - b := h
+      _ = |a - b| := by rw [abs_of_nonneg (by linarith : 0 ≤ a - b)]
 
 /-- Concrete Wilson-versus-quadratic weight error on the good collar branch.
 
@@ -70,10 +78,14 @@ theorem su3_collar_good_field_weight_error
         su3CubeQuadAction L x₀ (R + 2) links β| ≤
         6 * (R + 3 : ℝ) ^ 4 * β *
           (su3FourFactorProdConst r * r ^ 3) := by
-    simpa [su3CollarInAction,
-      show ((R + 2 : ℕ) + 1 : ℝ) = (R + 3 : ℝ) by norm_num] using
-      (su3_cube_action_sub_quad_action_le_of_bounds
-        (x₀ := x₀) (links := links) hβ hr hcube)
+    rw [su3CollarInAction]
+    have h := su3_cube_action_sub_quad_action_le_of_bounds
+      (x₀ := x₀) (links := links) hβ hr hcube
+    have hR : ((R + 2 : ℕ) + 1 : ℝ) = (R + 3 : ℝ) := by
+      norm_num [Nat.cast_add]
+      ring
+    rw [hR] at h
+    exact h
   exact
     (su3_exp_neg_action_difference_le
       (su3CollarInAction_nonneg L x₀ R links hβ)
@@ -102,20 +114,6 @@ theorem su3_collar_good_field_integrand_error
   have hW := su3_collar_good_field_weight_error x₀ links hβ hr hcube
   exact mul_le_mul (hF u) hW (abs_nonneg _) hM
 
-/-- The literal Wilson Gibbs mass of the collar small-field event is the
-weighted collar marginal consumed by the comparison chain. -/
-theorem su3_collar_weighted_marginal_transport
-    (L : ℕ) [NeZero L] (hEven : Even L) {R : ℕ} (hRL : R + 3 ≤ L)
-    (x₀ : FourDimensionalTorusSite L) {δ β : ℝ} (hδ : 0 < δ)
-    (hβ : su3GaussianCubeBeta (R + 2) δ ≤ β) :
-    1 - δ ≤
-      ((((su3FiniteWilsonProbability L β
-          (by linarith [su3_gaussian_cube_beta_ge_one (R + 2) δ]) :
-          ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
-        Measure (FourDimensionalGroupLinks SU3Matrix L)).real
-          (su3CollarSmallFieldEvent L x₀ R β)) :=
-  su3_even_L_collar_small_field_prob L hEven hRL x₀ hδ hβ
-
 /-- The physical lattice regime used by the normalized residual source. -/
 def su3PhysicalLattice (L : ℕ) : Prop :=
   0 < L ∧ Even L
@@ -131,7 +129,7 @@ noncomputable def su3WilsonExpectation
 
 /-- Action-density observable used by the normalized residual. -/
 noncomputable def su3WilsonActionDensity
-    (L : ℕ) (U : FourDimensionalGroupLinks SU3Matrix L) : ℝ :=
+    (L : ℕ) [NeZero L] (U : FourDimensionalGroupLinks SU3Matrix L) : ℝ :=
   fourDimensionalClassAction L su3ClassCost U 1 / (L ^ 4 : ℝ)
 
 /-- Variance of the action density under the literal Wilson measure. -/
@@ -227,7 +225,7 @@ theorem literalSU3_variance_source_has_target
 
 /-- Package the exact finite-window target together with the elementary
 window and physical-size side conditions. No infinite beta ray is introduced. -/
-theorem literalSU3_variance_source_of_target
+def literalSU3_variance_source_of_target
     {beta₀ beta₁ κVar : ℝ} {Lset : Finset ℕ}
     (hβ₀ : 0 < beta₀) (hβ₁ : beta₀ ≤ beta₁)
     (hκ : 0 < κVar) (hupper : beta₀ * κVar < 1)
@@ -251,7 +249,7 @@ theorem literalSU3_variance_source_of_target
 
 /-- Algebraically construct the normalized response floor from a finite-window
 variance floor. The only unresolved input is the variance_lower field. -/
-theorem literalSU3_floor_of_variance_window
+def literalSU3_floor_of_variance_window
     (src : LiteralSU3FiniteWindowVarianceSource) :
     LiteralSU3NormalizedResidualFloor := by
   refine
@@ -273,7 +271,8 @@ theorem literalSU3_floor_of_variance_window
       uniform := ?_ }
   intro L hL β hβ₀ hβ₁
   have hphys := src.physical_sizes L hL
-  have hβpos : 0 ≤ β := by linarith
+  have hβpos : 0 ≤ β :=
+    le_trans (le_of_lt src.beta₀_pos) hβ₀
   have hvar := src.variance_lower L hL β hβ₀ hβ₁
   have hstep₁ :
       src.beta₀ * src.κVar ≤ β * src.κVar :=

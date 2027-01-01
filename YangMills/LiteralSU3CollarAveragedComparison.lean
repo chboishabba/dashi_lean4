@@ -20,7 +20,7 @@ theorem collar_bad_branch_two_measure_bound
     |a - b| ≤ 2 * M * δ := by
   calc
     |a - b| = |a + (-b)| := by congr 1 <;> ring
-    _ ≤ |a| + |-b| := abs_add _ _
+    _ ≤ |a| + |-b| := abs_add_le _ _
     _ = |a| + |b| := by rw [abs_neg]
     _ ≤ M * δ + M * δ := add_le_add ha hb
     _ = 2 * M * δ := by ring
@@ -36,6 +36,7 @@ theorem collar_ratio_comparison
     (hNum : |Nw - Nq| ≤ A)
     (hDen : |Zq - Zw| / Zw ≤ B) :
     |Nw / Zw - Nq / Zq| ≤ A / Zw + M * B := by
+  have hM : 0 ≤ M := le_trans (abs_nonneg _) hNq
   have hdecomp :
       Nw / Zw - Nq / Zq =
         (Nw - Nq) / Zw + (Nq / Zq) * ((Zq - Zw) / Zw) := by
@@ -47,17 +48,16 @@ theorem collar_ratio_comparison
       |Nq / Zq| * (|Zq - Zw| / Zw) ≤ M * B := by
     exact le_trans
       (mul_le_mul_of_nonneg_right hNq hfactor)
-      (mul_le_mul_of_nonneg_left hDen M.le)
+      (mul_le_mul_of_nonneg_left hDen hM)
   calc
     |Nw / Zw - Nq / Zq| =
         |(Nw - Nq) / Zw + (Nq / Zq) * ((Zq - Zw) / Zw)| := by
           rw [hdecomp]
     _ ≤ |(Nw - Nq) / Zw| +
-        |(Nq / Zq) * ((Zq - Zw) / Zw)| := abs_add _ _
+        |(Nq / Zq) * ((Zq - Zw) / Zw)| := abs_add_le _ _
     _ = |Nw - Nq| / Zw +
         |Nq / Zq| * (|Zq - Zw| / Zw) := by
-          rw [abs_div, abs_of_pos hZw, abs_mul, abs_div, abs_of_pos hZw]
-          ring
+          simp only [abs_div, abs_mul, abs_of_pos hZw, abs_of_pos hZq]
     _ ≤ A / Zw + M * B := by
           apply add_le_add
           · exact div_le_div_of_nonneg_right hNum hZw.le
@@ -72,7 +72,7 @@ theorem collar_ratio_comparison_of_common_error
     (hNum : |Nw - Nq| ≤ ε)
     (hDen : |Zq - Zw| ≤ ε) :
     |Nw / Zw - Nq / Zq| ≤ ε / Zw + M * (ε / Zw) := by
-  apply collar_ratio_comparison Nw Nq Zw Zq M hZw hZq hNq hNum
+  apply collar_ratio_comparison Nw Nq Zw Zq M ε (ε / Zw) hZw hZq hNq hNum
   exact div_le_div_of_nonneg_right hDen hZw.le
 
 
@@ -89,7 +89,7 @@ theorem collar_averaged_comparison_of_good_bad
   calc
     |(Wbad + Wgood) - (Qbad + Qgood)| =
         |(Wbad - Qbad) + (Wgood - Qgood)| := by rw [hdecomp]
-    _ ≤ |Wbad - Qbad| + |Wgood - Qgood| := abs_add _ _
+    _ ≤ |Wbad - Qbad| + |Wgood - Qgood| := abs_add_le _ _
     _ ≤ 2 * M * δ + ε := add_le_add hBad hGood
 
 end RequestProject.YangMills

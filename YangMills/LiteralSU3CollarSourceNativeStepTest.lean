@@ -1,13 +1,10 @@
 import YangMills.LiteralSU3CollarSourceNativeStep
-import YangMills.LiteralSU3CollarGibbsFubini
 
 namespace RequestProject.YangMills
 
 #check su3_exp_neg_action_difference_le
 #check su3_collar_good_field_weight_error
 #check su3_collar_good_field_integrand_error
-#check su3_collar_weighted_marginal_transport
-#check su3_collar_gibbs_fubini_identity
 #check su3PhysicalLattice
 #check su3WilsonExpectation
 #check su3WilsonActionDensity
@@ -28,8 +25,6 @@ namespace RequestProject.YangMills
 #print axioms su3_exp_neg_action_difference_le
 #print axioms su3_collar_good_field_weight_error
 #print axioms su3_collar_good_field_integrand_error
-#print axioms su3_collar_weighted_marginal_transport
-#print axioms su3_collar_gibbs_fubini_identity
 #print axioms literalSU3_l5_from_normalized_residual_floor
 #print axioms literalSU3_variance_source_of_target
 #print axioms literalSU3_floor_of_variance_window

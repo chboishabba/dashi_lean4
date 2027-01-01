@@ -16,7 +16,7 @@ This roadmap is attached to the source-native collar branch. It does not merge P
 
 ## This cut
 
-1. `su3_collar_weighted_marginal_transport` consumes the full literal Gibbs event mass from the finite collar theorem. The event is not replaced by an unweighted Haar estimate.
+1. The commented collar-event source remains outside this finite-window cut; no unweighted Haar estimate is substituted for it.
 2. `su3_collar_good_field_weight_error` derives the pointwise exponential-weight error from the public action remainder and action nonnegativity.
 3. `su3_collar_good_field_integrand_error` multiplies that estimate by a bounded observable.
 4. `LiteralSU3NormalizedResidualFloor` now contains a source observable, the centered normalized Wilson response, a positive `beta₀`, and a physical-lattice quantifier. The `residual_is_wilson` field is the same-object identity. A nonzero commutator does not inhabit the floor by itself.

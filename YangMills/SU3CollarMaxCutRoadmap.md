@@ -25,7 +25,7 @@ This roadmap is attached to the source-native collar branch. It does not merge P
 
 - A measurable-event indicator specialization of the full Fubini identity, so the collar event itself is written as an explicit boundary integral rather than only consumed through its literal Gibbs probability.
 - Instantiation of the normalized ratio theorem with the collar-specific numerator, denominator, and good-event integrability witnesses.
-- A genuine inhabitant of `LiteralSU3NormalizedResidualFloor`: the source-defined Wilson response is now fixed, but its positive uniform lower bound remains unproved. The commutator witness is only a nonzero local direction.
+- A genuine inhabitant of `LiteralSU3NormalizedResidualFloor`: the source-defined Wilson response is fixed. The zero-observable obstruction is machine-checked, so the floor must use a specified renormalized nonconstant observable and an appropriate finite physical scaling window. The commutator witness is only a nonzero local direction.
 - The all-scale RG norm induction consuming the normalized collar comparison.
 - E1 changing-cutoff continuum construction, D2 same-continuum spectral transfer, and N1 non-Gaussian survival.
 

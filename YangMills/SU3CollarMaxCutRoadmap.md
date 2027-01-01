@@ -52,6 +52,29 @@ proof. The next implementation phase must establish it from a normalized local
 denominator floor and the Gaussian-scale radius, uniformly along the selected
 Wilson trajectory.
 
+## Full-chain shared-middle weld
+
+`LiteralSU3NormalizedWilsonFullChain.lean` now puts the nine requested stages
+on one source-native carrier:
+
+- the literal Wilson fibre has a proved measurable bounded weight and the
+  explicit same-fibre denominator floor;
+- the Gaussian weight has a typed measurability source and a proved
+  integrability theorem from its literal nonnegative `≤ 1` bound;
+- a normalized good/bad fibre estimate records the exact weighted Fubini
+  decompositions and derives the normalized ratio inequality;
+- `LiteralSU3UniformCollarMajorant` gives concrete `C`, `q`, `0 ≤ q < 1`, and
+  the geometric tail bound, while `LiteralSU3InfraredCrossoverMajorant`
+  carries the post-crossover tail on the same increment sequence;
+- `LiteralSU3FullChainSource` constructs the existing same-trajectory E1,
+  D2, and N1 records without changing the trajectory or carrier.
+
+This is a weld, not a promotion: the source fields for global Gaussian
+measurability, the physical `q < 1` inequality, the all-scale running-coupling
+majorant, the E1 Wilson moment/cylinder source, the D2 recovery/gap source, and
+the N1 renormalized cumulant remain explicit. `clayYangMillsPromoted` remains
+`false`.
+
 ## Next phase: remaining lemmas, in order
 
 1. **Normalized local denominator floor.** Replace the crude full-volume floor
@@ -78,6 +101,29 @@ Wilson trajectory.
 8. **N1 same-object interaction.** Transport a renormalized gauge-invariant
    observable and prove a uniform nonzero connected four-point cumulant lower
    bound in the same E1 limit.
+
+### Next-phase handoff
+
+1. `literalSU3CollarGaussianWeight_measurable_of_chart`: extend the chart-ball
+   `AEMeasurable su3LogCoords` result to the selected good-fibre indicator and
+   instantiate the Gaussian measurability source.
+2. `literalSU3CollarWeightedGoodMass_fubini`: rewrite the literal Gibbs mass of
+   the good collar event with `su3_collar_gibbs_fubini_identity` and
+   `su3CollarSmallFieldEvent_eq_preimage`, then derive the weighted bad mass.
+3. `literalSU3CollarLocalDenominatorFloor`: lower-bound the same Wilson fibre
+   by the chart image of the quadratic coercivity ball, retaining the Jacobian
+   lower bound in the normalized denominator.
+4. `literalSU3CollarOneStepQ_lt_one`: instantiate the Gaussian radius and
+   beta threshold to produce one uniform concrete `C` and `q < 1`.
+5. `literalSU3SameTrajectoryInfraredMajorant`: prove the beta-remainder and
+   crossover tail hypotheses for the literal running-coupling sequence.
+6. `literalSU3WilsonE1Source`: prove the actual Wilson finite-prefix moment
+   bound, diagonal projective consistency, and OS0/OS1/OS3/OS4/OS5 transport.
+7. `literalSU3SameE1MoscoGap`: identify the finite transfer operators with the
+   E1 OS Hilbert space and construct Mosco recovery plus positive gap transfer.
+8. `literalSU3SameE1RenormalizedUrsell`: define the renormalized observable on
+   that E1 source and prove the uniform `κ₄ > 0` connected four-point lower
+   bound.
 
 ## Exact remaining source fields
 

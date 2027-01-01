@@ -10,7 +10,9 @@ This roadmap is attached to the source-native collar branch. It does not merge P
 - The normalized internal conditional expectation has strict positive denominator and exact exterior cancellation.
 - The finite Gaussian-scale collar theorem supplies the literal Wilson small-field event mass.
 - The finite-cube Taylor chain supplies the Wilson action versus quadratic action remainder.
-- The exponential weight difference is now converted into a pointwise Wilson-versus-quadratic integrand estimate in `LiteralSU3CollarSourceNativeStep.lean`.
+- The exponential weight difference is converted into a pointwise Wilson-versus-quadratic integrand estimate in `LiteralSU3CollarSourceNativeStep.lean`.
+- `su3_collar_gibbs_fubini_identity` supplies the full internal/collar/external Gibbs disintegration.
+- `normalized_integral_ratio_of_pointwise_error_source` supplies the probability-measure numerator/denominator comparison.
 
 ## This cut
 
@@ -21,8 +23,8 @@ This roadmap is attached to the source-native collar branch. It does not merge P
 
 ## Exact remaining source fields
 
-- Full Gibbs-to-collar Fubini identity for the collar event indicator. The current finite probability theorem gives the weighted event mass bound; the explicit disintegration equality still needs a measurable-event indicator proof.
-- Integrability/normalization of the good-branch numerator and denominator, then integration of the pointwise error into the normalized comparison bound.
+- A measurable-event indicator specialization of the full Fubini identity, so the collar event itself is written as an explicit boundary integral rather than only consumed through its literal Gibbs probability.
+- Instantiation of the normalized ratio theorem with the collar-specific numerator, denominator, and good-event integrability witnesses.
 - A genuine normalized residual floor `δG > 0` for the moving Wilson marks, with cutoff and volume quantifiers. The commutator witness is only a nonzero local direction.
 - The all-scale RG norm induction consuming the normalized collar comparison.
 - E1 changing-cutoff continuum construction, D2 same-continuum spectral transfer, and N1 non-Gaussian survival.

@@ -146,6 +146,16 @@ noncomputable def su3WilsonActionDensityVariance
     else 0
   else 0
 
+/-- The exact finite-window variance target. This is the sole analytic
+L5 input consumed below: it is a positive constant, uniform over the selected
+finite physical lattice set and the closed finite beta window. -/
+def su3FiniteWindowVarianceTarget
+    (κVar beta₀ beta₁ : ℝ) (Lset : Finset ℕ) : Prop :=
+  0 < κVar ∧
+    ∀ (L : ℕ), L ∈ Lset →
+      ∀ β : ℝ, beta₀ ≤ β → β ≤ beta₁ →
+        κVar ≤ su3WilsonActionDensityVariance L β
+
 /-- Centered, volume-normalized Wilson response. The source observable is
 the literal action density
   A_L(U) = fourDimensionalClassAction L su3ClassCost U 1 / L^4.

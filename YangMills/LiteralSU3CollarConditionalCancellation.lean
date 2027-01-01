@@ -95,6 +95,17 @@ private theorem measurable_su3CollarInsertOnes_internal
       · simp only [dif_neg h_cube]
         exact measurable_const
 
+/-! Public export for chart-restricted downstream consumers.  The internal
+assembly is measurable because every link coordinate is either a constant or
+one coordinate projection from the relevant product Haar fibre. -/
+theorem measurable_su3CollarInsertOnes_internal_public
+    (L : ℕ) [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix) :
+    Measurable (fun u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix =>
+      su3CollarInsertOnes x₀ R u_in u_col u_ext) := by
+  exact measurable_su3CollarInsertOnes_internal L x₀ R u_col u_ext
+
 private theorem measurable_su3CollarPlaquette_internal
     (L : ℕ) (x₀ : FourDimensionalTorusSite L) (R : ℕ)
     (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)

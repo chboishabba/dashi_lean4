@@ -179,6 +179,7 @@ structure LiteralSU3NormalizedResidualFloor where
   beta_window : beta₀ ≤ beta₁
   δG : ℝ
   Lset : Finset ℕ
+  Lset_nonempty : Lset.Nonempty
   observable : ∀ L : ℕ,
     FourDimensionalGroupLinks SU3Matrix L → ℝ
   residual : ℕ → ℝ → ℝ
@@ -203,6 +204,7 @@ structure LiteralSU3FiniteWindowVarianceSource where
   κVar_pos : 0 < κVar
   floor_upper : beta₀ * κVar < 1
   Lset : Finset ℕ
+  Lset_nonempty : Lset.Nonempty
   observable : ∀ L : ℕ,
     FourDimensionalGroupLinks SU3Matrix L → ℝ
   physical_sizes : ∀ L, L ∈ Lset → su3PhysicalLattice L

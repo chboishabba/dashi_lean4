@@ -3,6 +3,11 @@ import YangMills.LiteralSU3NextPhaseWeld
 namespace RequestProject.YangMills
 
 #check LiteralSU3ChartLocalDenominatorSource.chart_floor
+#check su3_logCoords_indicator_measurable_public
+#check literalSU3ChartProductMass_pos
+#check literalSU3ChartProductMass_lower_bound
+#check literalSU3CollarChartFloorSource
+#check literalSU3CollarChartLocalFloor_concrete
 #check literalSU3CollarChartLocalDenominatorFloor
 #check literalSU3GaussianWeightMeasurable_of_quadraticAction
 #check literalSU3CollarWeightedGoodMass_fubini
@@ -20,6 +25,8 @@ namespace RequestProject.YangMills
 #check literalSU3NextPhaseClayPromotion_false
 
 #print axioms LiteralSU3ChartLocalDenominatorSource.chart_floor
+#print axioms literalSU3ChartProductMass_pos
+#print axioms literalSU3CollarChartLocalFloor_concrete
 #print axioms literalSU3CollarWeightedGoodMass_fubini
 #print axioms literalSU3CollarOneStepQ_lt_one
 #print axioms LiteralSU3RunningBetaSource.beta_iterate

@@ -96,6 +96,108 @@ theorem literalSU3CollarChartLocalDenominatorFloor
   exact ⟨literalSU3CollarDenominatorFloor_pos L β,
     literalSU3Collar_local_denominator_floor x₀ R hβ u_col u_ext⟩
 
+theorem literalSU3ChartProductMass_pos
+    {I : Type*} [Fintype I] {r : ℝ} (hr : 0 < r) :
+    0 < (Measure.pi (fun _ : I =>
+      ((compactGroupNativeHaar SU3Matrix : ProbabilityMeasure SU3Matrix) :
+        Measure SU3Matrix)))
+      (Set.univ.pi (fun _ : I => su3ClassCostBall r)) := by
+  rw [MeasureTheory.Measure.pi_pi]
+  simp only [Finset.prod_const, Finset.card_univ]
+  exact pow_pos (su3_class_cost_ball_haar_pos hr) _
+
+theorem literalSU3ChartProductMass_lower_bound
+    {I : Type*} [Fintype I] {r : ℝ}
+    (hr0 : 0 < r) (hr1 : r ≤ (1 : ℝ) / 6) :
+    (su3HaarBallLowerCoeff * r ^ 4) ^ Fintype.card I ≤
+      ((Measure.pi (fun _ : I =>
+        ((compactGroupNativeHaar SU3Matrix : ProbabilityMeasure SU3Matrix) :
+          Measure SU3Matrix)))
+        (Set.univ.pi (fun _ : I => su3ClassCostBall r))).toReal := by
+  have hball := su3_class_cost_ball_quantitative_lower_bound hr0 hr1
+  have hmeasure :
+      (Measure.pi (fun _ : I =>
+        ((compactGroupNativeHaar SU3Matrix : ProbabilityMeasure SU3Matrix) :
+          Measure SU3Matrix)))
+          (Set.univ.pi (fun _ : I => su3ClassCostBall r)) =
+        (((compactGroupNativeHaar SU3Matrix : ProbabilityMeasure SU3Matrix) :
+          Measure SU3Matrix) (su3ClassCostBall r)) ^ Fintype.card I := by
+    rw [MeasureTheory.Measure.pi_pi]
+    simp only [Finset.prod_const, Finset.card_univ]
+  rw [hmeasure, ENNReal.toReal_pow]
+  exact pow_le_pow_left₀ (by positivity) hball _
+
+def literalSU3CollarChartFloorSource
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    {β r : ℝ} (hβ : 0 ≤ β) (hr : 0 < r) (hr1 : r ≤ (1 : ℝ) / 6)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix) :
+    LiteralSU3ChartLocalDenominatorSource
+      (su3CollarInternalHaar L x₀ R) := by
+  let chart : Set (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) :=
+    Set.univ.pi (fun _ => su3ClassCostBall r)
+  let w : (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) → ℝ :=
+    literalSU3CollarWilsonWeight x₀ R β u_col u_ext
+  let z : ℝ := literalSU3CollarDenominatorFloor L β
+  have hchart : MeasurableSet chart := by
+    dsimp [chart]
+    exact MeasurableSet.univ_pi fun _ =>
+      (isOpen_su3_class_cost_ball r).measurableSet
+  have hmass : 0 < ((su3CollarInternalHaar L x₀ R) chart).toReal := by
+    have hpos : 0 < (su3CollarInternalHaar L x₀ R) chart := by
+      dsimp [su3CollarInternalHaar, chart]
+      exact literalSU3ChartProductMass_pos hr
+    exact ENNReal.toReal_pos (ne_of_gt hpos)
+      (MeasureTheory.measure_ne_top _ _)
+  refine
+    { chart := chart
+      chart_measurable := hchart
+      w := w
+      w_measurable := by
+        exact measurable_literalSU3CollarWilsonWeight x₀ R β u_col u_ext
+      w_integrable := by
+        exact literalSU3CollarWilsonWeight_integrable x₀ R hβ u_col u_ext
+      w_nonneg := by
+        intro u_in
+        exact (su3_wilson_weight_bounded L β hβ
+          (su3CollarInsertOnes x₀ R u_in u_col u_ext)).1.le
+      z := z
+      z_nonneg := (literalSU3CollarDenominatorFloor_pos L β).le
+      z_pos := literalSU3CollarDenominatorFloor_pos L β
+      pointwise_floor := by
+        intro u_in _
+        dsimp [z, w, literalSU3CollarWilsonWeight]
+        have hact := (four_dimensional_class_action_bounds L su3ClassCost
+          su3_class_cost_bounds
+          (su3CollarInsertOnes x₀ R u_in u_col u_ext) β hβ).2
+        have hact' : fourDimensionalClassAction L su3ClassCost
+            (su3CollarInsertOnes x₀ R u_in u_col u_ext) β ≤
+            12 * β * (L ^ 4 : ℝ) := by
+          simpa [su3_four_dimensional_plaquette_set_card, mul_assoc,
+            mul_comm, mul_left_comm] using hact
+        exact Real.exp_le_exp.mpr (neg_le_neg hact')
+      chart_mass_pos := hmass }
+
+theorem literalSU3CollarChartLocalFloor_concrete
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    {β r : ℝ} (hβ : 0 ≤ β) (hr : 0 < r) (hr1 : r ≤ (1 : ℝ) / 6)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix) :
+    0 < literalSU3CollarDenominatorFloor L β *
+        ((su3CollarInternalHaar L x₀ R)
+          (Set.univ.pi (fun _ : SU3CollarInternalNonTreeIndex L x₀ R =>
+            su3ClassCostBall r))).toReal ∧
+      literalSU3CollarDenominatorFloor L β *
+          ((su3CollarInternalHaar L x₀ R)
+            (Set.univ.pi (fun _ : SU3CollarInternalNonTreeIndex L x₀ R =>
+              su3ClassCostBall r))).toReal ≤
+        ∫ u_in, literalSU3CollarWilsonWeight x₀ R β u_col u_ext u_in
+          ∂(su3CollarInternalHaar L x₀ R) := by
+  simpa [literalSU3CollarChartFloorSource, literalSU3ChartLocalDenominatorSource]
+    using (LiteralSU3ChartLocalDenominatorSource.chart_floor
+      (su3CollarInternalHaar L x₀ R)
+      (literalSU3CollarChartFloorSource x₀ R hβ hr hr1 u_col u_ext))
+
 /-! ## 2. Gaussian-weight measurability and integrability -/
 
 theorem literalSU3GaussianWeightMeasurable_of_quadraticAction

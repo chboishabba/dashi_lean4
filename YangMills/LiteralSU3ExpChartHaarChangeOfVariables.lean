@@ -1622,6 +1622,14 @@ private lemma su3_logCoords_indicator_measurable :
   exact ContinuousOn.measurable_piecewise su3_logCoords_continuousOn continuous_zero.continuousOn
     hopen.measurableSet
 
+/-! Public same-object export for downstream chart-weight consumers.  The
+indicator is the measurable representative used on the chart ball; no global
+measurability of the logarithm outside that ball is asserted. -/
+theorem su3_logCoords_indicator_measurable_public :
+    Measurable (letI := Classical.propDecidable;
+      Set.indicator (su3ClassCostBall ((1 : ℝ) / 6)) su3LogCoords) := by
+  exact su3_logCoords_indicator_measurable
+
 private lemma su3_logCoords_aemeasurable_on_ball {r : ℝ} (hr_le : r ≤ 1 / 6)
     (μ : Measure SU3Matrix) :
     AEMeasurable su3LogCoords (μ.restrict (su3ClassCostBall r)) := by

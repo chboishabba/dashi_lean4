@@ -87,6 +87,12 @@ one-step `q < 1` consumer, beta-trajectory telescoping, the infrared tail
 consumer, and same-object E1/D2/N1 transport lemmas.  These theorems do not
 inhabit the physical source fields by themselves.
 
+The chart portion is now stronger: the quantitative SU(3) Haar-ball lower
+bound is lifted to arbitrary finite products, and the actual collar Wilson
+fibre has a concrete positive chart-mass denominator floor.  The remaining
+chart input is the sharper coercive/Jacobian estimate needed for uniform
+trajectory constants.
+
 1. **Normalized local denominator floor.** Replace the crude full-volume floor
    with a source-native lower bound for the same collar fibre, using the
    exponential-chart Haar density and tree-gauge quadratic coercivity. Prove it

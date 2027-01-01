@@ -12,6 +12,12 @@ namespace RequestProject.YangMills
 #check su3WilsonActionDensity_continuous
 #check su3WilsonActionDensityBCF
 #check su3WilsonActionDensityVariance_pos_of_ne
+#check su3FlatLinks
+#check su3OneTemporalDefectLinks
+#check su3_literal_action_density_pair
+#check su3_literal_action_density_pair_of_physical
+#check LiteralSU3FiniteWindowVarianceRegularity
+#check literalSU3_finite_window_source_of_continuity
 #check su3FiniteWindowVarianceTarget
 #check su3NormalizedWilsonResidual
 #check su3NormalizedWilsonResidual_eq_beta_mul_variance
@@ -27,6 +33,9 @@ namespace RequestProject.YangMills
 
 #print axioms su3_exp_neg_action_difference_le
 #print axioms su3WilsonActionDensityVariance_pos_of_ne
+#print axioms su3_literal_action_density_pair
+#print axioms su3_literal_action_density_pair_of_physical
+#print axioms literalSU3_finite_window_source_of_continuity
 #print axioms su3_collar_good_field_weight_error
 #print axioms su3_collar_good_field_integrand_error
 #print axioms literalSU3_l5_from_normalized_residual_floor

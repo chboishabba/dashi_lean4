@@ -179,6 +179,35 @@ theorem literalSU3_residual_same_object
       su3NormalizedWilsonResidual src.observable L β :=
   src.residual_is_wilson L β
 
+/-- The constant source observable has zero centered Wilson response. -/
+def su3ZeroResidualObservable :
+    ∀ L : ℕ, FourDimensionalGroupLinks SU3Matrix L → ℝ :=
+  fun _ _ => 0
+
+theorem su3_zero_observable_residual_eq_zero
+    (L : ℕ) (β : ℝ) :
+    su3NormalizedWilsonResidual su3ZeroResidualObservable L β = 0 := by
+  by_cases hL : 0 < L
+  · simp [su3NormalizedWilsonResidual, su3ZeroResidualObservable, hL]
+  · simp [su3NormalizedWilsonResidual, hL]
+
+/-- A positive all-coupling floor cannot be obtained for an arbitrary source
+observable. This explicit counterexample is why L5 must carry a
+renormalized nonconstant source, not merely a commutator direction. -/
+theorem su3_no_uniform_floor_for_zero_observable
+    {beta₀ δG : ℝ} (hδG : 0 < δG) :
+    ¬ (∀ (L : ℕ) (β : ℝ),
+      su3PhysicalLattice L → beta₀ ≤ β →
+        δG ≤ su3NormalizedWilsonResidual su3ZeroResidualObservable L β) := by
+  intro hfloor
+  have hphys : su3PhysicalLattice 2 := by
+    refine ⟨by norm_num, ?_⟩
+    exact ⟨1, by norm_num⟩
+  have hβ : beta₀ ≤ max beta₀ 0 := le_max_left _ _
+  have h := hfloor 2 (max beta₀ 0) hphys hβ
+  rw [su3_zero_observable_residual_eq_zero] at h
+  linarith
+
 /-- The local non-Abelian commutator direction is not itself a normalized
 floor source. -/
 theorem su3_commutator_witness_is_not_a_normalized_floor

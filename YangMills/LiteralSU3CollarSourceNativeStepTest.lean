@@ -1,4 +1,5 @@
 import YangMills.LiteralSU3CollarSourceNativeStep
+import YangMills.LiteralSU3CollarGibbsFubini
 
 namespace RequestProject.YangMills
 
@@ -6,6 +7,7 @@ namespace RequestProject.YangMills
 #check su3_collar_good_field_weight_error
 #check su3_collar_good_field_integrand_error
 #check su3_collar_weighted_marginal_transport
+#check su3_collar_gibbs_fubini_identity
 #check LiteralSU3NormalizedResidualFloor
 #check literalSU3_l5_from_normalized_residual_floor
 
@@ -13,6 +15,7 @@ namespace RequestProject.YangMills
 #print axioms su3_collar_good_field_weight_error
 #print axioms su3_collar_good_field_integrand_error
 #print axioms su3_collar_weighted_marginal_transport
+#print axioms su3_collar_gibbs_fubini_identity
 #print axioms literalSU3_l5_from_normalized_residual_floor
 
 end RequestProject.YangMills

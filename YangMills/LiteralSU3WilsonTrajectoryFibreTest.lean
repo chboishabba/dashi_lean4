@@ -1,0 +1,13 @@
+import YangMills.LiteralSU3WilsonTrajectoryFibre
+
+namespace RequestProject.YangMills
+
+#check LiteralSU3IndexedWilsonFibre.residual_eq_partial
+#check LiteralSU3IndexedWilsonTrajectoryWeld.fibre_increment_bound
+#check LiteralSU3IndexedWilsonTrajectoryWeld.same_trajectory_readback
+#check LiteralSU3IndexedWilsonTrajectoryWeld.partialResidual_eq_rg
+
+#print axioms LiteralSU3IndexedWilsonFibre.residual_eq_partial
+#print axioms LiteralSU3IndexedWilsonTrajectoryWeld.fibre_increment_bound
+
+end RequestProject.YangMills

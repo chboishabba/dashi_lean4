@@ -98,6 +98,13 @@ identity `literalSU3CollarSmallFieldIndicator_eq_colSet` and a direct
 even-torus probability-to-bad-mass consumer
 `literalSU3CollarWeightedBadMass_from_literal_probability`.
 
+The shared-middle carrier is now explicit in
+`LiteralSU3WilsonTrajectoryFibre.lean`: chart, Wilson/Gaussian weights,
+residual, scale transport, and the E1/D2/N1 readbacks are indexed by the same
+trajectory fibre.  The remaining work is therefore numerical/source-native:
+populate this carrier from the actual running Wilson trajectory and prove the
+uniform estimates listed below.
+
 1. **Normalized local denominator floor.** Replace the crude full-volume floor
    with a source-native lower bound for the same collar fibre, using the
    exponential-chart Haar density and tree-gauge quadratic coercivity. Prove it

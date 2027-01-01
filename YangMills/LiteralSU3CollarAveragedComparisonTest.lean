@@ -1,0 +1,13 @@
+import YangMills.LiteralSU3CollarAveragedComparison
+
+namespace RequestProject.YangMills
+
+#check collar_bad_branch_two_measure_bound
+#check collar_ratio_comparison
+#check collar_ratio_comparison_of_common_error
+
+#print axioms collar_bad_branch_two_measure_bound
+#print axioms collar_ratio_comparison
+#print axioms collar_ratio_comparison_of_common_error
+
+end RequestProject.YangMills

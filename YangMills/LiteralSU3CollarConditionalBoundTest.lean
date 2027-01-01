@@ -3,6 +3,8 @@ import YangMills.LiteralSU3CollarConditionalBound
 namespace RequestProject.YangMills
 
 #check su3_collar_internal_conditional_abs_le
+#check su3_collar_full_conditional_abs_le
 #print axioms su3_collar_internal_conditional_abs_le
+#print axioms su3_collar_full_conditional_abs_le
 
 end RequestProject.YangMills

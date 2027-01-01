@@ -265,6 +265,115 @@ noncomputable def su3WilsonActionDensityBCF
   BoundedContinuousFunction.mkOfCompact
     ⟨su3WilsonActionDensity L, su3WilsonActionDensity_continuous L⟩
 
+private theorem su3_class_action_continuous_pair
+    (L : ℕ) [NeZero L] :
+    Continuous (Function.uncurry
+      (fun (β : ℝ) (links : FourDimensionalGroupLinks SU3Matrix L) =>
+        fourDimensionalClassAction L su3ClassCost links β)) := by
+  unfold fourDimensionalClassAction
+  refine continuous_fst.mul ?_
+  refine continuous_finset_sum (fourDimensionalPlaquetteSet L) ?_
+  intro p hp
+  refine su3_class_cost_continuous.comp ?_
+  unfold fourDimensionalPlaquette
+  have hlink : ∀ x μ,
+      Continuous (fun q : ℝ × FourDimensionalGroupLinks SU3Matrix L =>
+        q.2 x μ) := by
+    intro x μ
+    exact (continuous_apply μ).comp ((continuous_apply x).comp continuous_snd)
+  exact (((hlink p.1 p.2.1).mul
+      (hlink (fourDimensionalShift p.1 p.2.1) p.2.2)).mul
+      (hlink (fourDimensionalShift p.1 p.2.2) p.2.1).inv).mul
+      (hlink p.1 p.2.2).inv
+
+noncomputable def su3WilsonRawMoment
+    (L : ℕ) [NeZero L] (β : ℝ)
+    (F : BoundedContinuousFunction
+      (FourDimensionalGroupLinks SU3Matrix L) ℝ) : ℝ :=
+  ∫ links, F links *
+      Real.exp (-(fourDimensionalClassAction L su3ClassCost links β))
+    ∂((fourDimensionalNativeLinkHaar SU3Matrix L :
+      ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+      Measure (FourDimensionalGroupLinks SU3Matrix L))
+
+private theorem su3WilsonRawMoment_continuous
+    (L : ℕ) [NeZero L]
+    (F : BoundedContinuousFunction
+      (FourDimensionalGroupLinks SU3Matrix L) ℝ) :
+    Continuous (su3WilsonRawMoment L · F) := by
+  let μ : Measure (FourDimensionalGroupLinks SU3Matrix L) :=
+    ((fourDimensionalNativeLinkHaar SU3Matrix L :
+      ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+      Measure (FourDimensionalGroupLinks SU3Matrix L))
+  have hcont : Continuous (Function.uncurry
+      (fun (β : ℝ) (links : FourDimensionalGroupLinks SU3Matrix L) =>
+        F links * Real.exp
+          (-(fourDimensionalClassAction L su3ClassCost links β))) := by
+    exact (F.continuous.comp continuous_snd).mul
+      (Real.continuous_exp.comp
+        (su3_class_action_continuous_pair L).neg)
+  simpa [su3WilsonRawMoment, μ] using
+    continuous_parametric_integral_of_continuous (μ := μ) hcont
+      (isCompact_univ (X := FourDimensionalGroupLinks SU3Matrix L))
+
+theorem su3WilsonExpectation_eq_rawMoment_ratio
+    (L : ℕ) [NeZero L] (β : ℝ) (hβ : 0 ≤ β)
+    (F : BoundedContinuousFunction
+      (FourDimensionalGroupLinks SU3Matrix L) ℝ) :
+    su3WilsonExpectation L β hβ F =
+      su3WilsonRawMoment L β F / su3WilsonPartition L β := by
+  change (∫ links, F links ∂(((fourDimensionalNativeLinkHaar SU3Matrix L :
+      ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+      Measure (FourDimensionalGroupLinks SU3Matrix L)).tilted
+        (fun links => -(fourDimensionalClassAction L su3ClassCost links β)))) = _
+  rw [MeasureTheory.integral_tilted]
+  simp only [smul_eq_mul]
+  simp_rw [div_mul_eq_mul_div]
+  rw [MeasureTheory.integral_div]
+  rfl
+
+theorem su3WilsonActionDensityVariance_continuous_on
+    (L : ℕ) [NeZero L] {beta₀ beta₁ : ℝ} (hβ₀ : 0 < beta₀)
+    (hβ₁ : beta₀ ≤ beta₁) :
+    ContinuousOn (fun β => su3WilsonActionDensityVariance L β)
+      (Set.Icc beta₀ beta₁) := by
+  let A := su3WilsonActionDensityBCF L
+  let A2 := A * A
+  let Z : ℝ → ℝ := fun β => su3WilsonRawMoment L β (1 :
+    BoundedContinuousFunction (FourDimensionalGroupLinks SU3Matrix L) ℝ)
+  have hZ : Continuous Z := by
+    exact su3WilsonRawMoment_continuous L 1
+  have hZeq : ∀ β, Z β = su3WilsonPartition L β := by
+    intro β
+    rfl
+  have hZpos : ∀ β ∈ Set.Icc beta₀ beta₁, 0 < Z β := by
+    intro β hβ
+    rw [hZeq]
+    exact su3_wilson_partition_pos L β
+      (le_trans (le_of_lt hβ₀) hβ.1)
+  have hqA : ContinuousOn (fun β => su3WilsonRawMoment L β A / Z β)
+      (Set.Icc beta₀ beta₁) := by
+    exact (su3WilsonRawMoment_continuous L A).continuousOn.div
+      hZ.continuousOn (fun β hβ => ne_of_gt (hZpos β hβ))
+  have hqA2 : ContinuousOn (fun β => su3WilsonRawMoment L β A2 / Z β)
+      (Set.Icc beta₀ beta₁) := by
+    exact (su3WilsonRawMoment_continuous L A2).continuousOn.div
+      hZ.continuousOn (fun β hβ => ne_of_gt (hZpos β hβ))
+  have hEq : ∀ β ∈ Set.Icc beta₀ beta₁,
+      su3WilsonActionDensityVariance L β =
+        su3WilsonRawMoment L β A2 / Z β -
+          (su3WilsonRawMoment L β A / Z β) ^ 2 := by
+    intro β hβ
+    have hb : 0 ≤ β := le_trans (le_of_lt hβ₀) hβ.1
+    unfold su3WilsonActionDensityVariance
+    simp only [dif_pos (Nat.pos_of_ne_zero (NeZero.ne L)), dif_pos hb]
+    rw [su3WilsonExpectation_eq_rawMoment_ratio L β hb A2,
+      su3WilsonExpectation_eq_rawMoment_ratio L β hb A]
+    rfl
+  apply ContinuousOn.congr (hqA2.sub hqA.pow 2)
+  intro β hβ
+  exact hEq β hβ
+
 private theorem su3_wilson_weight_integrable
     (L : ℕ) [NeZero L] (β : ℝ) (hβ : 0 ≤ β) :
     Integrable
@@ -414,6 +523,23 @@ structure LiteralSU3FiniteWindowVarianceRegularity where
       ContinuousOn (fun β : ℝ => su3WilsonActionDensityVariance L β)
         (Set.Icc beta₀ beta₁)
 
+theorem literalSU3_variance_regularity_of_physical
+    (beta₀ beta₁ : ℝ) (hβ₀ : 0 < beta₀) (hwindow : beta₀ ≤ beta₁)
+    (Lset : Finset ℕ) (hLset : Lset.Nonempty)
+    (hphys : ∀ L : ℕ, L ∈ Lset → su3PhysicalLattice L) :
+    LiteralSU3FiniteWindowVarianceRegularity := by
+  refine
+    { beta₀ := beta₀
+      beta₁ := beta₁
+      beta₀_pos := hβ₀
+      beta_window := hwindow
+      Lset := Lset
+      Lset_nonempty := hLset
+      physical_sizes := hphys
+      variance_continuous := ?_ }
+  intro L hL
+  exact su3WilsonActionDensityVariance_continuous_on L hβ₀ hwindow
+
 theorem su3_literal_action_density_pair_for_lset
     (src : LiteralSU3FiniteWindowVarianceRegularity) :
     ∀ L : ℕ, L ∈ src.Lset →
@@ -523,6 +649,15 @@ theorem literalSU3_finite_window_source_of_continuity
       variance_lower := ?_ }
   intro L hL β hβ₀ hβ₁
   exact (min_le_left _ _).trans (hκ₀_le L hL β hβ₀ hβ₁)
+
+theorem literalSU3_finite_window_source_of_physical
+    (beta₀ beta₁ : ℝ) (hβ₀ : 0 < beta₀) (hwindow : beta₀ ≤ beta₁)
+    (Lset : Finset ℕ) (hLset : Lset.Nonempty)
+    (hphys : ∀ L : ℕ, L ∈ Lset → su3PhysicalLattice L) :
+    LiteralSU3FiniteWindowVarianceSource := by
+  exact literalSU3_finite_window_source_of_continuity
+    (literalSU3_variance_regularity_of_physical beta₀ beta₁ hβ₀ hwindow
+      Lset hLset hphys)
 
 /-- The exact finite-window variance target. This is the sole analytic
 L5 input consumed below: it is a positive constant, uniform over the selected

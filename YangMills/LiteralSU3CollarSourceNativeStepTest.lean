@@ -12,10 +12,12 @@ namespace RequestProject.YangMills
 #check su3WilsonExpectation
 #check su3WilsonActionDensity
 #check su3WilsonActionDensityVariance
+#check su3FiniteWindowVarianceTarget
 #check su3NormalizedWilsonResidual
 #check su3NormalizedWilsonResidual_eq_beta_mul_variance
 #check LiteralSU3NormalizedResidualFloor
 #check LiteralSU3FiniteWindowVarianceSource
+#check literalSU3_variance_source_has_target
 #check literalSU3_floor_of_variance_window
 #check literalSU3_variance_floor_is_the_remaining_L5_input
 #check literalSU3_l5_from_normalized_residual_floor

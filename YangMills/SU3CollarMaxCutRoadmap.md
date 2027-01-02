@@ -113,6 +113,14 @@ Gaussian source to the actual measurable quadratic-action field at each scale;
 the field is intentionally still explicit until that measurability theorem is
 proved from the chart assembly.
 
+The normalized comparison is now also welded to the trajectory increment:
+`LiteralSU3CollarNormalizedSource.toStepDatum_increment_bound` consumes the
+existing ratio estimate, and
+`LiteralSU3NormalizedCollarTrajectoryInput.toRG` converts a per-scale family
+of literal normalized sources plus a concrete geometric majorant into the
+existing summable same-trajectory RG record.  The remaining q-gate is only the
+source-native proof of that geometric majorant, not a carrier-conversion gap.
+
 1. **Normalized local denominator floor.** Replace the crude full-volume floor
    with a source-native lower bound for the same collar fibre, using the
    exponential-chart Haar density and tree-gauge quadratic coercivity. Prove it

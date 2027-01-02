@@ -10,6 +10,8 @@ namespace RequestProject.YangMills
 #check LiteralSU3LiteralCollarTrajectoryInput.ofQuadraticAction
 #check literalSU3IndexedWilsonFibre_of_literalCollar
 #check literalSU3IndexedWilsonFibre_of_literalCollar_denominator_floor
+#check LiteralSU3CollarNormalizedSource.toStepDatum_increment_bound
+#check LiteralSU3NormalizedCollarTrajectoryInput.toRG
 
 #print axioms LiteralSU3IndexedWilsonFibre.residual_eq_partial
 #print axioms LiteralSU3IndexedWilsonTrajectoryWeld.fibre_increment_bound

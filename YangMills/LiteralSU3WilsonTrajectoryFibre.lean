@@ -195,6 +195,98 @@ theorem literalSU3IndexedWilsonFibre_of_literalCollar_denominator_floor
     literalSU3CollarWilsonWeight_denominator_floor x₀ R
       (source.hbeta m) u_col u_ext
 
+/-! ## Normalized Wilson comparison becomes the trajectory increment -/
+
+def LiteralSU3CollarNormalizedSource.toStepDatum
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {β : ℝ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    (source : LiteralSU3CollarNormalizedSource x₀ R β u_col u_ext) :
+    LiteralSU3CollarStepDatum :=
+  { M := source.M
+    δ := source.δ
+    ε := source.ε
+    hM := source.hM
+    hδ := source.hδ
+    hε := source.hε
+    Wbad := source.Wbad
+    Qbad := source.Qbad
+    Wgood := source.Wgood
+    Qgood := source.Qgood
+    hWbad := source.hWbad
+    hQbad := source.hQbad
+    hGood := source.hGood }
+
+theorem LiteralSU3CollarNormalizedSource.toStepDatum_increment_eq
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {β : ℝ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    (source : LiteralSU3CollarNormalizedSource x₀ R β u_col u_ext) :
+    source.toStepDatum.increment =
+      (∫ u_in, source.F u_in *
+        literalSU3CollarWilsonWeight x₀ R β u_col u_ext u_in
+        ∂(su3CollarInternalHaar L x₀ R)) /
+        (∫ u_in, literalSU3CollarWilsonWeight x₀ R β u_col u_ext u_in
+          ∂(su3CollarInternalHaar L x₀ R)) -
+      (∫ u_in, source.F u_in *
+        literalSU3CollarGaussianWeight x₀ R β u_col u_ext u_in
+        ∂(su3CollarInternalHaar L x₀ R)) /
+        (∫ u_in, literalSU3CollarGaussianWeight x₀ R β u_col u_ext u_in
+          ∂(su3CollarInternalHaar L x₀ R)) := by
+  change (source.Wbad + source.Wgood) - (source.Qbad + source.Qgood) = _
+  rw [source.hWdecomp, source.hQdecomp]
+
+theorem LiteralSU3CollarNormalizedSource.toStepDatum_increment_bound
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {β : ℝ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    (source : LiteralSU3CollarNormalizedSource x₀ R β u_col u_ext) :
+    |source.toStepDatum.increment| ≤ source.toStepDatum.bound := by
+  rw [source.toStepDatum_increment_eq]
+  exact LiteralSU3NormalizedWilsonFibreEstimate.ratio_bound_using_floor
+    (su3CollarInternalHaar L x₀ R) source.toFibreEstimate
+
+structure LiteralSU3NormalizedCollarTrajectoryInput
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix) where
+  beta : ℕ → ℝ
+  normalized : ∀ m,
+    LiteralSU3CollarNormalizedSource x₀ R (beta m) u_col u_ext
+  C q : ℝ
+  C_nonneg : 0 ≤ C
+  q_nonneg : 0 ≤ q
+  q_lt_one : q < 1
+  bound : ∀ m,
+    |(normalized m).toStepDatum.increment| ≤ C * q ^ m
+
+def LiteralSU3NormalizedCollarTrajectoryInput.toUniformMajorant
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    (source : LiteralSU3NormalizedCollarTrajectoryInput x₀ R u_col u_ext) :
+    LiteralSU3UniformCollarMajorant :=
+  { increment := fun m => (source.normalized m).toStepDatum.increment
+    C := source.C
+    q := source.q
+    C_nonneg := source.C_nonneg
+    q_nonneg := source.q_nonneg
+    q_lt_one := source.q_lt_one
+    bound := source.bound }
+
+def LiteralSU3NormalizedCollarTrajectoryInput.toRG
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    (source : LiteralSU3NormalizedCollarTrajectoryInput x₀ R u_col u_ext) :
+    LiteralSU3SameTrajectoryRGIncrement :=
+  source.toUniformMajorant.toRG
+    (fun m => (source.normalized m).toStepDatum)
+    (by intro m; rfl)
+
 theorem LiteralSU3IndexedWilsonTrajectoryWeld.fibre_increment_bound
     {F : ℕ → Type*} {Ω Test H : Type*}
     [MeasurableSpace Ω] [NormedAddCommGroup H] [InnerProductSpace ℝ H]

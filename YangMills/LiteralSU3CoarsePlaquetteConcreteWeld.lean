@@ -221,6 +221,118 @@ theorem literalSU3CollarFullGaussianGoodFibreFloor_of_restricted_floor
   · rw [← htrans]
     simpa [μ, G] using hfloor.2
 
+/-! The Bochner layer is now a reusable constructor.  It derives the two
+observable-weight integrals and the Gaussian normalized-numerator bound from
+measurability and boundedness; only the branch estimates themselves remain
+physical inputs. -/
+def literalSU3CollarNormalizedSource_of_bocher_branch_data
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {β : ℝ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    (F : (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) → ℝ)
+    (hFmeas : Measurable F)
+    {r M δ ε : ℝ} (hβ : 0 ≤ β) (hM : 0 ≤ M)
+    (hδ : 0 ≤ δ) (hε : 0 ≤ ε)
+    (hF : ∀ u_in, |F u_in| ≤ M)
+    (gaussianMeasurability :
+      LiteralSU3GaussianWeightMeasurabilitySource x₀ R β u_col u_ext)
+    (hZq : 0 < ∫ u_in,
+      literalSU3CollarGaussianWeight x₀ R β u_col u_ext u_in ∂
+        (su3CollarInternalHaar L x₀ R))
+    (Wbad Wgood Qbad Qgood : ℝ)
+    (hWdecomp :
+      (∫ u_in, F u_in * literalSU3CollarWilsonWeight
+        x₀ R β u_col u_ext u_in ∂(su3CollarInternalHaar L x₀ R)) /
+      (∫ u_in, literalSU3CollarWilsonWeight
+        x₀ R β u_col u_ext u_in ∂(su3CollarInternalHaar L x₀ R)) =
+        Wbad + Wgood)
+    (hQdecomp :
+      (∫ u_in, F u_in * literalSU3CollarGaussianWeight
+        x₀ R β u_col u_ext u_in ∂(su3CollarInternalHaar L x₀ R)) /
+      (∫ u_in, literalSU3CollarGaussianWeight
+        x₀ R β u_col u_ext u_in ∂(su3CollarInternalHaar L x₀ R)) =
+        Qbad + Qgood)
+    (hWbad : |Wbad| ≤ M * δ) (hQbad : |Qbad| ≤ M * δ)
+    (hGood : |Wgood - Qgood| ≤ ε) :
+    LiteralSU3CollarNormalizedSource x₀ R β u_col u_ext := by
+  let μ := su3CollarInternalHaar L x₀ R
+  have hW : Integrable
+      (fun u_in => literalSU3CollarWilsonWeight x₀ R β u_col u_ext u_in) μ :=
+    literalSU3CollarWilsonWeight_integrable x₀ R hβ u_col u_ext
+  have hQ : Integrable
+      (fun u_in => literalSU3CollarGaussianWeight x₀ R β u_col u_ext u_in) μ :=
+    literalSU3CollarGaussianWeight_integrable x₀ R hβ u_col u_ext
+      gaussianMeasurability
+  have hFw : Integrable
+      (fun u_in => F u_in * literalSU3CollarWilsonWeight
+        x₀ R β u_col u_ext u_in) μ := by
+    refine Integrable.of_bound
+      ((hFmeas.mul (measurable_literalSU3CollarWilsonWeight
+        x₀ R β u_col u_ext)).aestronglyMeasurable) M ?_
+    filter_upwards [] with u_in
+    rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg
+      (su3_wilson_weight_bounded L β hβ
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext)).1]
+    exact mul_le_mul (hF u_in)
+      (su3_wilson_weight_bounded L β hβ
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext)).2
+      (by positivity) hM
+  have hFq : Integrable
+      (fun u_in => F u_in * literalSU3CollarGaussianWeight
+        x₀ R β u_col u_ext u_in) μ := by
+    refine Integrable.of_bound
+      ((hFmeas.mul gaussianMeasurability.measurable).aestronglyMeasurable) M ?_
+    filter_upwards [] with u_in
+    rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg
+      (literalSU3CollarGaussianWeight_nonneg x₀ R hβ u_col u_ext u_in)]
+    exact mul_le_mul (hF u_in)
+      (literalSU3CollarGaussianWeight_le_one x₀ R hβ u_col u_ext u_in)
+      (by positivity) hM
+  have hNq : |(
+      (∫ u_in, F u_in * literalSU3CollarGaussianWeight
+        x₀ R β u_col u_ext u_in ∂μ) /
+      (∫ u_in, literalSU3CollarGaussianWeight
+        x₀ R β u_col u_ext u_in ∂μ))| ≤ M := by
+    have hpoint : ∀ u_in, |F u_in *
+        literalSU3CollarGaussianWeight x₀ R β u_col u_ext u_in| ≤
+        M * literalSU3CollarGaussianWeight x₀ R β u_col u_ext u_in := by
+      intro u_in
+      rw [abs_mul, abs_of_nonneg
+        (literalSU3CollarGaussianWeight_nonneg x₀ R hβ u_col u_ext u_in)]
+      exact mul_le_mul (hF u_in) le_rfl (by positivity) hM
+    have habs : |∫ u_in, F u_in * literalSU3CollarGaussianWeight
+        x₀ R β u_col u_ext u_in ∂μ| ≤
+        M * ∫ u_in, literalSU3CollarGaussianWeight
+          x₀ R β u_col u_ext u_in ∂μ := by
+      calc
+        |∫ u_in, F u_in * literalSU3CollarGaussianWeight
+            x₀ R β u_col u_ext u_in ∂μ| ≤
+            ∫ u_in, |F u_in * literalSU3CollarGaussianWeight
+              x₀ R β u_col u_ext u_in| ∂μ :=
+          abs_integral_le_integral_abs _
+        _ ≤ ∫ u_in, M * literalSU3CollarGaussianWeight
+            x₀ R β u_col u_ext u_in ∂μ :=
+          integral_mono hFq.norm (hQ.const_mul M)
+            (Filter.Eventually.of_forall hpoint)
+        _ = M * ∫ u_in, literalSU3CollarGaussianWeight
+            x₀ R β u_col u_ext u_in ∂μ := by
+          rw [integral_const_mul]
+    rw [abs_div, abs_of_pos hZq]
+    exact (div_le_iff₀ hZq).2 (by simpa [mul_comm] using habs)
+  refine {
+    F := F, r := r, M := M, δ := δ, ε := ε,
+    hβ := hβ, hM := hM, hδ := hδ, hε := hε, hF := hF,
+    gaussianMeasurability := gaussianMeasurability,
+    hFw := by simpa [μ] using hFw,
+    hFq := by simpa [μ] using hFq,
+    hZq := by simpa [μ] using hZq,
+    hNq := by simpa [μ] using hNq,
+    Wbad := Wbad, Wgood := Wgood, Qbad := Qbad, Qgood := Qgood,
+    hWdecomp := by simpa [μ] using hWdecomp,
+    hQdecomp := by simpa [μ] using hQdecomp,
+    hWbad := hWbad, hQbad := hQbad, hGood := hGood }
+
 def literalSU3CoarsePlaquetteCollarIntegralData_of_normalized
     {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
     {β : ℝ}

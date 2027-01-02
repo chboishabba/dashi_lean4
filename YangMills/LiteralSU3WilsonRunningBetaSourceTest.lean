@@ -1,0 +1,21 @@
+import YangMills.LiteralSU3WilsonRunningBetaSource
+
+namespace RequestProject.YangMills
+
+#check LiteralSU3WilsonRunningBetaData
+#check literalSU3RunningBetaSource_ofWilsonTrajectory
+#check literalSU3RunningBetaSource_ofWilsonTrajectory_remainder
+#check literalSU3RunningBetaSource_ofWilsonTrajectory_uniform_remainder
+#check literalSU3RunningBetaSource_ofWilsonTrajectory_iterate
+#check LiteralSU3WilsonCollarStepSource.of_error_radius
+#check LiteralSU3WilsonCollarStepSource.q_lt_one
+#check LiteralSU3WilsonAllScaleRGSource.increment_summable
+#check LiteralSU3WilsonAllScaleRGSource.ir_tail_summable
+#check LiteralSU3WilsonAllScaleRGSource.toRG
+
+#print axioms literalSU3RunningBetaSource_ofWilsonTrajectory
+#print axioms literalSU3RunningBetaSource_ofWilsonTrajectory_uniform_remainder
+#print axioms literalSU3WilsonCollarStepSource.q_lt_one
+#print axioms LiteralSU3WilsonAllScaleRGSource.increment_summable
+
+end RequestProject.YangMills

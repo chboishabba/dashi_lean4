@@ -40,7 +40,8 @@ theorem so4_rotational_defect_tendsto_zero
       Tendsto
         (fun a : ℝ => Real.log (1 / a) / (1 / a))
         (𝓝[>] (0 : ℝ)) (𝓝 0) :=
-    hratio.comp tendsto_inv_nhdsGT_zero
+    by
+      simpa [one_div] using hratio.comp tendsto_inv_nhdsGT_zero
   have hmul :
       Tendsto
         (fun a : ℝ => a * Real.log (1 / a))

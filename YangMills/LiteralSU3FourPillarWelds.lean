@@ -178,18 +178,74 @@ structure LiteralSU3TwoPointDecayExtensionSource (H : Type*)
   twoPointDecay : ∀ ψ ∈ denseCore, ∀ n : ℕ,
     |⟪ψ, (T ^ n) ψ⟫_ℝ| ≤
       ‖ψ‖ * ‖ψ‖ * Real.exp (-m₀ * (n : ℝ) * a)
-  core_to_operator_bound : ∀ ψ ∈ denseCore,
-    ‖T ψ‖ ≤ Real.exp (-m₀ * a) * ‖ψ‖
-  extension_bound : ∀ ψ : H,
-    ‖T ψ‖ ≤ Real.exp (-m₀ * a) * ‖ψ‖
+  selfAdjoint_inner : ∀ x y : H, ⟪T x, y⟫_ℝ = ⟪x, T y⟫_ℝ
+  positive_inner : ∀ x : H, 0 ≤ ⟪x, T x⟫_ℝ
+
+theorem core_bound_of_twoPointDecay
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+    (source : LiteralSU3TwoPointDecayExtensionSource H)
+    {ψ : H} (hψ : ψ ∈ source.denseCore) :
+    ‖source.T ψ‖ ≤ Real.exp (-source.m₀ * source.a) * ‖ψ‖ := by
+  have hdecay := source.twoPointDecay ψ hψ 2
+  have hnorm :
+      ‖source.T ψ‖ ^ 2 = ⟪ψ, (source.T ^ 2) ψ⟫_ℝ := by
+    calc
+      ‖source.T ψ‖ ^ 2 = ⟪source.T ψ, source.T ψ⟫_ℝ :=
+        (real_inner_self_eq_norm_sq (source.T ψ)).symm
+      _ = ⟪ψ, source.T (source.T ψ)⟫_ℝ :=
+        source.selfAdjoint_inner ψ (source.T ψ)
+      _ = ⟪ψ, (source.T ^ 2) ψ⟫_ℝ := by
+        simp [pow_two]
+  have hsq :
+      ‖source.T ψ‖ ^ 2 ≤
+        (Real.exp (-source.m₀ * source.a) * ‖ψ‖) ^ 2 := by
+    calc
+      ‖source.T ψ‖ ^ 2 = ⟪ψ, (source.T ^ 2) ψ⟫_ℝ := hnorm
+      _ ≤ |⟪ψ, (source.T ^ 2) ψ⟫_ℝ| := le_abs_self _
+      _ ≤ ‖ψ‖ * ‖ψ‖ *
+          Real.exp (-source.m₀ * (2 : ℝ) * source.a) := hdecay
+      _ = (Real.exp (-source.m₀ * source.a) * ‖ψ‖) ^ 2 := by
+        rw [mul_pow, ← Real.exp_add]
+        ring_nf
+  have hleft : 0 ≤ ‖source.T ψ‖ := norm_nonneg _
+  have hright : 0 ≤ Real.exp (-source.m₀ * source.a) * ‖ψ‖ :=
+    mul_nonneg (le_of_lt (Real.exp_pos _)) (norm_nonneg _)
+  nlinarith
+
+theorem dense_core_bound_extends
+    {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+    (source : LiteralSU3TwoPointDecayExtensionSource H)
+    (hcore : ∀ ψ ∈ source.denseCore,
+      ‖source.T ψ‖ ≤ Real.exp (-source.m₀ * source.a) * ‖ψ‖) :
+    ∀ ψ : H, ‖source.T ψ‖ ≤ Real.exp (-source.m₀ * source.a) * ‖ψ‖ := by
+  let C : Set H :=
+    {ψ | ‖source.T ψ‖ ≤ Real.exp (-source.m₀ * source.a) * ‖ψ‖}
+  have hclosed : IsClosed C := by
+    apply isClosed_le
+    · exact source.T.continuous.norm
+    · exact continuous_const.mul continuous_norm
+  have hclosure : closure source.denseCore ⊆ C := by
+    apply hclosed.closure_subset
+    intro ψ hψ
+    exact hcore ψ hψ
+  intro ψ
+  have hψ : ψ ∈ closure source.denseCore := by
+    rw [source.denseCore_dense.closure_eq]
+    exact Set.mem_univ ψ
+  exact hclosure hψ
 
 theorem opNorm_le_exp_of_twoPoint_exp_decay
     {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
     (source : LiteralSU3TwoPointDecayExtensionSource H) :
     ‖source.T‖ ≤ Real.exp (-source.m₀ * source.a) := by
+  have hcore : ∀ ψ ∈ source.denseCore,
+      ‖source.T ψ‖ ≤ Real.exp (-source.m₀ * source.a) * ‖ψ‖ := by
+    intro ψ hψ
+    exact core_bound_of_twoPointDecay source hψ
+  have hext := dense_core_bound_extends source hcore
   exact transfer_spectral_radius_le_exp_neg_gap_of_clustering source.T
     source.m₀ source.a source.m₀_nonneg source.a_nonneg
-    source.extension_bound
+    hext
 
 /-! ## N1: structure-constant coefficient weld -/
 

@@ -345,6 +345,17 @@ private lemma su3CollarInsertOnes_eq_on_cube
   · simp [ht]
   · simp [ht, hc]
 
+theorem su3CollarInsertOnes_eq_on_cube_public
+    {L : ℕ} (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext u_ext' : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    {x : FourDimensionalTorusSite L} {μ : Fin 4}
+    (hc : IsCubeLink x₀ (R + 2) x μ) :
+    su3CollarInsertOnes x₀ R u_in u_col u_ext x μ =
+      su3CollarInsertOnes x₀ R u_in u_col u_ext' x μ := by
+  exact su3CollarInsertOnes_eq_on_cube x₀ R u_in u_col u_ext u_ext' hc
+
 /-! The inserted Wilson field is independent of the internal fibre on every
 non-internal link.  This public form is used to identify the selected chart
 fibre with a product neighbourhood. -/
@@ -414,11 +425,9 @@ theorem su3_collar_restAction_indep_in
       (hnot _ _ (Or.inr (Or.inr (Or.inr rfl))))]
 
 /-
-The Haar/disintegration/tower scaffold below was drafted but is not activated in
-this verified finite cut; it duplicates active declarations in
-`LiteralSU3CollarConditionalCancellation.lean` / `LiteralSU3CollarGibbsFubini.lean`.
-Keep it commented until a source-native repair is needed and non-duplicative.
--/
+The remainder of this draft contains conditional-measure comparison scaffolding
+that is intentionally retained for later repair, but is not part of this
+verified finite collar/action-split cut.
 
 /-- Product normalized Haar measure on internal non-tree links. -/
 noncomputable def su3CollarInternalHaar
@@ -1035,7 +1044,7 @@ theorem su3_even_L_collar_small_field_prob
     simpa [su3CollarSmallFieldLinkPred, show (R + 2 + 1 : ℝ) = (R + 3 : ℝ) by ring] using hlink
   exact hprob.trans (measureReal_mono hsub (measure_ne_top μ _))
 
-end CollarSmallFieldEvent
+-/
 
 end CollarLinkAndPlaquettePartition
 

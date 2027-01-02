@@ -204,9 +204,14 @@ theorem core_bound_of_twoPointDecay
       _ ≤ |⟪ψ, (source.T ^ 2) ψ⟫_ℝ| := le_abs_self _
       _ ≤ ‖ψ‖ * ‖ψ‖ *
           Real.exp (-source.m₀ * (2 : ℝ) * source.a) := hdecay
+      _ = ‖ψ‖ ^ 2 * Real.exp
+          ((-source.m₀ * source.a) + (-source.m₀ * source.a)) := by
+        rw [show -source.m₀ * (2 : ℝ) * source.a =
+          (-source.m₀ * source.a) + (-source.m₀ * source.a) by ring]
+        ring
       _ = (Real.exp (-source.m₀ * source.a) * ‖ψ‖) ^ 2 := by
-        rw [mul_pow, ← Real.exp_add]
-        ring_nf
+        rw [Real.exp_add]
+        ring
   have hleft : 0 ≤ ‖source.T ψ‖ := norm_nonneg _
   have hright : 0 ≤ Real.exp (-source.m₀ * source.a) * ‖ψ‖ :=
     mul_nonneg (le_of_lt (Real.exp_pos _)) (norm_nonneg _)

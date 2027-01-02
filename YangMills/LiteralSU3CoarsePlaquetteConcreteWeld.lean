@@ -569,6 +569,101 @@ theorem LiteralSU3CoarsePlaquetteCollarIntegralRefData.expectation_difference_bo
   simpa [LiteralSU3CoarsePlaquetteCollarIntegralRefData.wilsonExpectation,
     LiteralSU3CoarsePlaquetteCollarIntegralRefData.refExpectation] using h
 
+/-! The branch-normalization fields used by a truncated reference.  The first
+term is the full-fibre bad Wilson contribution, the second is the correction
+from the full Wilson denominator to the good-fibre denominator, and the third
+is the already-controlled good-fibre ratio error. -/
+
+theorem truncated_reference_good_branch_error_bound
+    {M δ ε : ℝ} (hM : 0 ≤ M) (hδ : 0 ≤ δ) (hε : 0 ≤ ε)
+    {wGood wFull qGood : ℝ}
+    (hNorm : |wFull - wGood| ≤ M * δ)
+    (hGood : |wGood - qGood| ≤ ε) :
+    |wFull - qGood| ≤ 3 * M * δ + ε := by
+  calc
+    |wFull - qGood| ≤ |wFull - wGood| + |wGood - qGood| :=
+      abs_sub_le _ _
+    _ ≤ M * δ + ε := add_le_add hNorm hGood
+    _ ≤ 3 * M * δ + ε := by nlinarith
+
+/-! q-parameterized extraction.  This is the same typed linear extraction as
+the full-Gaussian specialization, but its comparison is supplied by the
+reference carrier above. -/
+
+structure LiteralSU3CoarsePlaquetteCollarExtractionRefSource
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (β : ℝ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (q : LiteralSU3CollarFibre x₀ R → ℝ) where
+  comparison : LiteralSU3CoarsePlaquetteCollarIntegralRefData
+    x₀ R β u_col u_ext q
+  Cproj : ℝ
+  Cproj_nonneg : 0 ≤ Cproj
+  extraction : ℝ →ₗ[ℝ] ℝ
+  extraction_bound : ∀ x, |extraction x| ≤ Cproj * |x|
+
+noncomputable def LiteralSU3CoarsePlaquetteCollarExtractionRefSource.remainder
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {β : ℝ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    {q : LiteralSU3CollarFibre x₀ R → ℝ}
+    (source : LiteralSU3CoarsePlaquetteCollarExtractionRefSource
+      x₀ R β u_col u_ext q) : ℝ :=
+  source.extraction
+    (source.comparison.wilsonExpectation - source.comparison.refExpectation)
+
+theorem LiteralSU3CoarsePlaquetteCollarExtractionRefSource.remainder_bound
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {β : ℝ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    {q : LiteralSU3CollarFibre x₀ R → ℝ}
+    (source : LiteralSU3CoarsePlaquetteCollarExtractionRefSource
+      x₀ R β u_col u_ext q) :
+    |source.remainder| ≤
+      2 * source.Cproj *
+        (source.comparison.normalized.M *
+          source.comparison.normalized.δ * 3 +
+          source.comparison.normalized.ε) := by
+  have hdiff := source.comparison.expectation_difference_bound
+  calc
+    |source.remainder| ≤ source.Cproj *
+        |source.comparison.wilsonExpectation -
+          source.comparison.refExpectation| :=
+      source.extraction_bound _
+    _ ≤ source.Cproj *
+        (2 * source.comparison.normalized.M *
+          source.comparison.normalized.δ +
+          source.comparison.normalized.ε) :=
+      mul_le_mul_of_nonneg_left hdiff source.Cproj_nonneg
+    _ ≤ 2 * source.Cproj *
+        (source.comparison.normalized.M *
+          source.comparison.normalized.δ * 3 +
+          source.comparison.normalized.ε) := by
+      have hMδ : 0 ≤ source.comparison.normalized.M *
+          source.comparison.normalized.δ :=
+        mul_nonneg source.comparison.normalized.hM
+          source.comparison.normalized.hδ
+      nlinarith
+
+def literalSU3CoarsePlaquetteCollarExtractionRefSource.of_comparison
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {β : ℝ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    {q : LiteralSU3CollarFibre x₀ R → ℝ}
+    (comparison : LiteralSU3CoarsePlaquetteCollarIntegralRefData
+      x₀ R β u_col u_ext q) (c_ext : ℝ) :
+    LiteralSU3CoarsePlaquetteCollarExtractionRefSource
+      x₀ R β u_col u_ext q :=
+  { comparison := comparison
+    Cproj := |c_ext|
+    Cproj_nonneg := abs_nonneg _
+    extraction := LinearMap.mulLeft ℝ c_ext
+    extraction_bound := by intro x; simp [abs_mul] }
+
 /-! ## The finite tree-gauge coercivity seam
 
 The collar carrier has a concrete finite index type for internal non-tree

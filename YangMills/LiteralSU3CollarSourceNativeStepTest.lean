@@ -1,0 +1,52 @@
+import YangMills.LiteralSU3CollarSourceNativeStep
+
+namespace RequestProject.YangMills
+
+#check su3_exp_neg_action_difference_le
+#check su3_collar_good_field_weight_error
+#check su3_collar_good_field_integrand_error
+#check su3PhysicalLattice
+#check su3WilsonExpectation
+#check su3WilsonActionDensity
+#check su3WilsonActionDensityVariance
+#check su3WilsonActionDensity_continuous
+#check su3WilsonActionDensityBCF
+#check su3WilsonActionDensityVariance_pos_of_ne
+#check su3FlatLinks
+#check su3OneTemporalDefectLinks
+#check su3_literal_action_density_pair
+#check su3_literal_action_density_pair_of_physical
+#check LiteralSU3FiniteWindowVarianceRegularity
+#check literalSU3_variance_regularity_of_physical
+#check su3_literal_action_density_pair_for_lset
+#check literalSU3_finite_window_source_of_continuity
+#check literalSU3_finite_window_source_of_physical
+#check su3FiniteWindowVarianceTarget
+#check su3NormalizedWilsonResidual
+#check su3NormalizedWilsonResidual_eq_beta_mul_variance
+#check LiteralSU3NormalizedResidualFloor
+#check LiteralSU3FiniteWindowVarianceSource
+#check literalSU3_variance_source_has_target
+#check literalSU3_variance_source_of_target
+#check literalSU3_floor_of_variance_window
+#check literalSU3_variance_floor_is_the_remaining_L5_input
+#check literalSU3_l5_from_normalized_residual_floor
+#check literalSU3_residual_same_object
+#check su3_residual_is_action_density_response
+
+#print axioms su3_exp_neg_action_difference_le
+#print axioms su3WilsonActionDensityVariance_pos_of_ne
+#print axioms su3_literal_action_density_pair
+#print axioms su3_literal_action_density_pair_of_physical
+#print axioms literalSU3_finite_window_source_of_continuity
+#print axioms su3WilsonActionDensityVariance_continuous_on
+#print axioms literalSU3_finite_window_source_of_physical
+#print axioms su3_collar_good_field_weight_error
+#print axioms su3_collar_good_field_integrand_error
+#print axioms literalSU3_l5_from_normalized_residual_floor
+#print axioms literalSU3_variance_source_of_target
+#print axioms literalSU3_floor_of_variance_window
+#print axioms literalSU3_residual_same_object
+#print axioms su3_residual_is_action_density_response
+
+end RequestProject.YangMills

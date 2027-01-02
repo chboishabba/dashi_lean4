@@ -1,0 +1,13 @@
+import YangMills.LiteralSU3CoarsePlaquetteLiteralWeld
+
+namespace RequestProject.YangMills
+
+#check literalSU3CollarPlaquetteHolonomy
+#check literalSU3CoarsePlaquetteCollarIntegralData.of_plaquette
+#check LiteralSU3CoarsePlaquetteCollarExtractionSource.of_plaquette
+#check literalSU3CoarsePlaquetteCollarExtractionSource_of_plaquette_remainder_bound
+
+#print axioms literalSU3CollarPlaquetteHolonomy_apply
+#print axioms literalSU3CoarsePlaquetteCollarExtractionSource_of_plaquette_remainder_bound
+
+end RequestProject.YangMills

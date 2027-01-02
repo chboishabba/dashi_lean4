@@ -1,0 +1,8 @@
+import YangMills.LiteralSU3NormalizedRatioPointwise
+
+namespace RequestProject.YangMills
+
+#check normalized_integral_ratio_of_pointwise_error_source
+#print axioms normalized_integral_ratio_of_pointwise_error_source
+
+end RequestProject.YangMills

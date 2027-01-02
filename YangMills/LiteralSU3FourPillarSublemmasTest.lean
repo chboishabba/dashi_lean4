@@ -1,0 +1,17 @@
+import YangMills.LiteralSU3FourPillarSublemmas
+
+namespace RequestProject.YangMills
+
+#check LiteralSU3UVBetaKPSource.step_lower
+#check uv_multiscale_beta_and_kp_induction
+#check uniform_moments_of_uniform_clustering
+#check transfer_spectral_radius_le_exp_neg_gap_of_clustering
+#check weak_coupling_four_point_cumulant_asymptotic
+
+#print axioms LiteralSU3UVBetaKPSource.step_lower
+#print axioms uv_multiscale_beta_and_kp_induction
+#print axioms uniform_moments_of_uniform_clustering
+#print axioms transfer_spectral_radius_le_exp_neg_gap_of_clustering
+#print axioms weak_coupling_four_point_cumulant_asymptotic
+
+end RequestProject.YangMills

@@ -1,0 +1,13 @@
+import YangMills.LiteralSU3CoarsePlaquetteRunningBetaWeld
+
+namespace RequestProject.YangMills
+
+#check LiteralSU3WeakCouplingStepSource.of_literal_coarse
+#check LiteralSU3WeakCouplingStepSource.of_literal_coarse_remainder
+#check LiteralSU3WeakCouplingStepSource.of_literal_coarse_remainder_bound
+
+#print axioms LiteralSU3WeakCouplingStepSource.of_literal_coarse
+#print axioms LiteralSU3WeakCouplingStepSource.of_literal_coarse_remainder
+#print axioms LiteralSU3WeakCouplingStepSource.of_literal_coarse_remainder_bound
+
+end RequestProject.YangMills

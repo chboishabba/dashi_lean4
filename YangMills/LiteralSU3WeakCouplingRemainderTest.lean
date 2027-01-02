@@ -1,0 +1,13 @@
+import YangMills.LiteralSU3WeakCouplingRemainder
+
+namespace RequestProject.YangMills
+
+#check LiteralSU3WeakCouplingStepSource
+#check LiteralSU3WeakCouplingStepSource.remainder_bound
+#check LiteralSU3WeakCouplingTrajectorySource.toRunningBetaData
+#check LiteralSU3WeakCouplingTrajectorySource.remainder_bound
+
+#print axioms LiteralSU3WeakCouplingStepSource.remainder_bound
+#print axioms LiteralSU3WeakCouplingTrajectorySource.toRunningBetaData
+
+end RequestProject.YangMills

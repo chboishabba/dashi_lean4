@@ -1,0 +1,15 @@
+import YangMills.SU3BidiSharedMiddleWeld
+
+namespace RequestProject.YangMills
+
+#check literalWilsonForwardSource
+#check literalWilsonForwardSource_finite_half_rate
+#check literalWilsonForwardSource_continuum_half_rate
+#check SU3BidiSharedMiddle.shared_middle_accepts_forward_and_backward_edges
+#check SU3BidiSharedMiddle.same_E1_four_point_lower_bound
+#check SU3BidiSharedMiddle.same_E1_four_point_nonzero
+#print axioms SU3BidiSharedMiddle.shared_middle_accepts_forward_and_backward_edges
+#print axioms SU3BidiSharedMiddle.same_E1_four_point_lower_bound
+#print axioms SU3BidiSharedMiddle.same_E1_four_point_nonzero
+
+end RequestProject.YangMills

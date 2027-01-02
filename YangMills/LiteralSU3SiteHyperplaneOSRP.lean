@@ -731,7 +731,7 @@ private theorem su3_haar_isInvInvariant :
     exact ENNReal.coe_injective ((ENNReal.mul_left_inj hpos hne).1 huniv)
   rw [hC, hC1, one_smul]
 
-theorem su3OneLinkHaar_inv_measurePreserving :
+private theorem su3OneLinkHaar_inv_measurePreserving :
     MeasurePreserving (Inv.inv : SU3Matrix → SU3Matrix)
       ((compactGroupNativeHaar SU3Matrix : ProbabilityMeasure SU3Matrix) :
         Measure SU3Matrix)

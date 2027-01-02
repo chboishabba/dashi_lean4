@@ -2,6 +2,7 @@ import Mathlib
 import YangMills.LiteralSU3FourPillarWelds
 import YangMills.LiteralSU3WilsonRunningBetaSource
 import YangMills.SU3BidiSharedMiddleWeld
+import YangMills.LiteralSU3FiniteExpTaylor
 
 /-!
 # Fourteen-item literal SU(3) source chain
@@ -17,6 +18,13 @@ noncomputable section
 namespace RequestProject.YangMills
 
 open Filter
+
+/-- The scalar cubic Boltzmann remainder used by the finite Wilson
+one-step comparison. -/
+theorem literalSU3Wilson_one_step_quadratic_remainder
+    {S : ℝ} (hS : 0 ≤ S) :
+    |Real.exp (-S) - (1 - S + S ^ 2 / 2)| ≤ S ^ 3 / 6 :=
+  real_exp_neg_quadratic_remainder hS
 
 /-! ## Constructive items 1, 3, and 4: UV running data and majorant -/
 

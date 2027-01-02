@@ -3,6 +3,8 @@ import YangMills.LiteralSU3FullFourteenChain
 namespace RequestProject.YangMills
 
 #check LiteralSU3WeakCouplingUVWeldSource.toRunningBetaData
+#check real_exp_neg_quadratic_remainder
+#check literalSU3Wilson_one_step_quadratic_remainder
 #check runningBetaData_of_weakCouplingExtraction_remainder
 #check uv_majorant_of_weakCouplingExtraction
 #check uv_majorant_q_le
@@ -20,6 +22,8 @@ namespace RequestProject.YangMills
 #check literalSU3SameE1ConnectedFourPointNonzero
 #check clayFourDimensionalSU3YangMillsExistenceAndMassGap_of_source_packages
 
+#print axioms real_exp_neg_quadratic_remainder
+#print axioms literalSU3Wilson_one_step_quadratic_remainder
 #print axioms runningBetaData_of_weakCouplingExtraction_remainder
 #print axioms uv_majorant_of_weakCouplingExtraction
 #print axioms literalSU3WilsonE1Tightness_of_plaquette_moments

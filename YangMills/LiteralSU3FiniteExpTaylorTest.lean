@@ -1,0 +1,10 @@
+import YangMills.LiteralSU3FiniteExpTaylor
+
+namespace RequestProject.YangMills
+
+#check real_exp_neg_quadratic_remainder
+#check real_exp_neg_quadratic_remainder_abs
+#print axioms real_exp_neg_quadratic_remainder
+#print axioms real_exp_neg_quadratic_remainder_abs
+
+end RequestProject.YangMills

@@ -71,6 +71,72 @@ theorem literalSU3CollarCoarsePlaquetteHolonomy_observable_abs_le_two
         (literalSU3CollarCoarsePlaquetteHolonomy x₀ R u_col u_ext u_in)| ≤ 2 :=
   literalSU3CoarsePlaquetteObservable_abs_le_two _
 
+/-! A selected exterior fibre and the neutral-exterior fibre have the same
+tree-gauge chart coordinates on the enlarged cube.  This is the missing
+same-object bridge needed to reuse the already proved local Wilson/Gaussian
+weight estimate on the actual fixed fibre. -/
+theorem literalSU3CollarChartGoodFibre_subset_literalSU3CollarGoodFiber
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (hRL : R + 3 ≤ L) {r : ℝ}
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hu : u_in ∈ literalSU3CollarChartGoodFibre x₀ R r u_col u_ext) :
+    u_in ∈ literalSU3CollarGoodFiber x₀ R r u_col := by
+  intro x μ hcube
+  have hfixed := su3_collar_insertOnes_eq_tree_gauge_fixed
+    hRL x₀ u_in u_col u_ext
+  have hfixed' := su3_collar_insertOnes_eq_tree_gauge_fixed
+    hRL x₀ u_in u_col (fun _ => 1)
+  have hraw := su3CollarInsertOnes_eq_on_cube_public
+    x₀ R u_in u_col u_ext (fun _ => 1) hcube
+  have hEq :
+      su3CubeTreeGaugeLinks x₀ (R + 2)
+          (su3CollarInsertOnes x₀ R u_in u_col u_ext) x μ =
+        su3CubeTreeGaugeLinks x₀ (R + 2)
+          (su3CollarInsertOnes x₀ R u_in u_col (fun _ => 1)) x μ := by
+    rw [hfixed, hfixed']
+    exact hraw
+  have h := hu x μ hcube
+  have hball :
+      su3CubeTreeGaugeLinks x₀ (R + 2)
+          (su3CollarInsertOnes x₀ R u_in u_col (fun _ => 1)) x μ ∈
+        su3ClassCostBall ((1 : ℝ) / 6) := by
+    rw [← hEq]
+    exact h.1
+  have hlog : literalSU3ChartLog
+      (su3CubeTreeGaugeLinks x₀ (R + 2)
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) x μ) =
+      su3LogCoords
+        (su3CubeTreeGaugeLinks x₀ (R + 2)
+          (su3CollarInsertOnes x₀ R u_in u_col u_ext) x μ) := by
+    simp [literalSU3ChartLog, Set.indicator_of_mem h.1]
+  have hnorm :
+      ‖su3ToOp (su3HermMatrix (su3LogCoords
+        (su3CubeTreeGaugeLinks x₀ (R + 2)
+          (su3CollarInsertOnes x₀ R u_in u_col (fun _ => 1)) x μ)))‖ ≤ r := by
+    rw [← hEq]
+    simpa [hlog] using h.2
+  exact ⟨hball, hnorm⟩
+
+theorem literalSU3CollarChartGoodFibre_indicator_weight_error
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (hRL : R + 3 ≤ L) {β r : ℝ} (hβ : 0 ≤ β) (hr : 0 ≤ r)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) :
+    |(literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u_in -
+      (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u_in| ≤
+      literalSU3CollarWeightErrorConstant R β r := by
+  by_cases hu : u_in ∈ literalSU3CollarChartGoodFibre x₀ R r u_col u_ext
+  · have hneutral := literalSU3CollarChartGoodFibre_subset_literalSU3CollarGoodFiber
+      x₀ R hRL u_col u_ext u_in hu
+    simpa [Set.indicator_of_mem hu] using
+      literalSU3Collar_good_fiber_pointwise_error x₀ hβ hr u_col u_ext u_in hneutral
+  · simp [Set.indicator_of_notMem hu]
+
 def literalSU3CoarsePlaquetteCollarIntegralData_of_normalized
     {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
     {β : ℝ}
@@ -115,4 +181,3 @@ theorem literalSU3CoarsePlaquetteCollarExtractionSource_of_normalized_remainder_
     source c_ext).remainder_bound
 
 end RequestProject.YangMills
-

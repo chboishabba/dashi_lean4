@@ -222,3 +222,31 @@ absolute-sum bound, and finite-prefix convergence directly.  Thus the
 remaining all-scale input is exactly the numerical source bound supplying
 `C`, `q`, and the beta/IR estimates; summability and scalar trajectory
 convergence are no longer separate weld obligations.
+
+
+## 2027-01-02 chart/branch weld
+
+Added `LiteralSU3CollarChartGoodBad.lean`.
+
+Closed in this cut:
+
+- `literalSU3ChartLog` is the measurable indicator representative on the
+  (1/6) SU(3) chart ball.
+- `literalSU3ChartCubeQuadAction` is a globally measurable quadratic-action
+  representative.
+- Under the explicit four-link chart coverage predicate, the representative
+  equals the original `su3CubeQuadAction`.
+- The actual collar assembly is measurable in the internal Wilson fibre.
+- The original quadratic action is AEMeasurable on any measurable restricted
+  fibre whose points satisfy that coverage predicate.
+- The literal `literalSU3CollarGoodFiber` Wilson/Gaussian pointwise error is
+  exported after zero extension, and the normalized good-branch ratio bound is
+  instantiated on the same fibre.
+
+Still source inputs, not promoted by this cut:
+
+- measurable coverage of the full selected collar fibre;
+- the fixed-fibre Wilson/Gaussian denominator floors for the good branch;
+- the averaged bad-mass-to-normalized-ratio transport;
+- numerical (C,q) with (q<1);
+- beta remainder/IR crossover, E1, D2, and N1 physical sources.

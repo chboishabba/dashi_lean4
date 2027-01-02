@@ -265,6 +265,10 @@ Closed in this cut:
   existing literal cube-localization event, and its points are proved to
   satisfy the four-link chart coverage predicate using the explicit four-edge
   decomposition of every cube plaquette.
+- `literalSU3CollarChartGoodFibre` is a genuinely measurable internal-fibre
+  carrier using the chart-indicator logarithm.  On that carrier the indicator
+  logarithm is converted back to `su3LogCoords`, and the literal Wilson versus
+  quadratic weight error is obtained from the existing Taylor-chain theorem.
 - `LiteralSU3GaussianChartFloorData.denominator_floor` proves the fixed-fibre
   Gaussian denominator floor from a measurable positive chart, its Gaussian
   integrability source, and the local upper bound on the quadratic-plus-rest

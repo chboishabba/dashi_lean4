@@ -141,6 +141,118 @@ theorem literalSU3CollarLocalizedChartFibre_coverage
   all_goals
     simpa [su3CubeTreeGaugeLinks] using hu _ _ ‹_›
 
+/-! A measurable chart carrier for the actual internal fibre.  The logarithm
+is represented by `literalSU3ChartLog`, so measurability is proved on the full
+carrier rather than assumed for an unrestricted `su3LogCoords`. -/
+
+def literalSU3CollarChartGoodFibre
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (r : ℝ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix) :
+    Set (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) :=
+  {u_in | ∀ x μ, IsCubeLink x₀ (R + 2) x μ →
+    su3CubeTreeGaugeLinks x₀ (R + 2)
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) x μ ∈
+        su3ClassCostBall ((1 : ℝ) / 6) ∧
+    ‖su3ToOp (su3HermMatrix (literalSU3ChartLog
+      (su3CubeTreeGaugeLinks x₀ (R + 2)
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) x μ)))‖ ≤ r}
+
+theorem measurableSet_literalSU3CollarChartGoodFibre
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (r : ℝ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix) :
+    MeasurableSet (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext) := by
+  let A : Set (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) :=
+    literalSU3CollarChartGoodFibre x₀ R r u_col u_ext
+  have hfull : Measurable (fun u_in =>
+      su3CubeTreeGaugeLinks x₀ (R + 2)
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext)) := by
+    simpa [su3CubeTreeGaugeLinks] using
+      (su3_cube_tree_gauge_transform_measurable L x₀ (R + 2)).comp
+        (measurable_literalSU3CollarInsertOnes_internal x₀ R u_col u_ext)
+  have heq : A = ⋂ e ∈ su3CubeLinkSet L x₀ (R + 2),
+      {u_in | (su3CubeTreeGaugeLinks x₀ (R + 2)
+          (su3CollarInsertOnes x₀ R u_in u_col u_ext) e.1.1 e.1.2 ∈
+          su3ClassCostBall ((1 : ℝ) / 6)) ∧
+        ‖su3ToOp (su3HermMatrix (literalSU3ChartLog
+          (su3CubeTreeGaugeLinks x₀ (R + 2)
+            (su3CollarInsertOnes x₀ R u_in u_col u_ext) e.1.1 e.1.2)))‖ ≤ r} := by
+    ext u_in
+    simp [A, literalSU3CollarChartGoodFibre, su3CubeLinkSet]
+  rw [heq]
+  apply Finset.measurableSet_biInter
+  intro e _
+  have hlink : Measurable (fun u_in =>
+      su3CubeTreeGaugeLinks x₀ (R + 2)
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) e.1.1 e.1.2) := by
+    exact (measurable_pi_apply e.1.2).comp
+      ((measurable_pi_apply e.1.1).comp hfull)
+  have hball : MeasurableSet {u_in |
+      su3CubeTreeGaugeLinks x₀ (R + 2)
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) e.1.1 e.1.2 ∈
+          su3ClassCostBall ((1 : ℝ) / 6)} :=
+    (isOpen_su3_class_cost_ball (1 / 6)).measurableSet.preimage hlink
+  have hlog : Measurable (fun u_in =>
+      literalSU3ChartLog
+        (su3CubeTreeGaugeLinks x₀ (R + 2)
+          (su3CollarInsertOnes x₀ R u_in u_col u_ext) e.1.1 e.1.2)) :=
+    measurable_literalSU3ChartLog.comp hlink
+  have hop : Measurable (fun u_in =>
+      ‖su3ToOp (su3HermMatrix (literalSU3ChartLog
+        (su3CubeTreeGaugeLinks x₀ (R + 2)
+          (su3CollarInsertOnes x₀ R u_in u_col u_ext) e.1.1 e.1.2)))‖) := by
+    measurability
+  exact hball.inter (measurableSet_Iic.preimage hop)
+
+theorem literalSU3CollarChartGoodFibre_coverage
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (r : ℝ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hu : u_in ∈ literalSU3CollarChartGoodFibre x₀ R r u_col u_ext) :
+    ∀ x μ, IsCubeLink x₀ (R + 2) x μ →
+      su3CubeTreeGaugeLinks x₀ (R + 2)
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) x μ ∈
+          su3ClassCostBall ((1 : ℝ) / 6) ∧
+      ‖su3ToOp (su3HermMatrix (su3LogCoords
+        (su3CubeTreeGaugeLinks x₀ (R + 2)
+          (su3CollarInsertOnes x₀ R u_in u_col u_ext) x μ)))‖ ≤ r := by
+  intro x μ hlink
+  have h := hu x μ hlink
+  refine ⟨h.1, ?_⟩
+  rw [show literalSU3ChartLog
+      (su3CubeTreeGaugeLinks x₀ (R + 2)
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) x μ) =
+      su3LogCoords
+        (su3CubeTreeGaugeLinks x₀ (R + 2)
+          (su3CollarInsertOnes x₀ R u_in u_col u_ext) x μ) by
+    simp [literalSU3ChartLog, Set.indicator_of_mem h.1]] at h
+  exact h.2
+
+theorem literalSU3CollarChartGoodFibre_weight_error
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    {β r : ℝ} (hβ : 0 ≤ β) (hr : 0 ≤ r)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hu : u_in ∈ literalSU3CollarChartGoodFibre x₀ R r u_col u_ext) :
+    |Real.exp (-(su3CollarInAction L x₀ R
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) β)) -
+      Real.exp (-(su3CubeQuadAction L x₀ (R + 2)
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) β))| ≤
+      6 * (R + 3 : ℝ) ^ 4 * β *
+        (su3FourFactorProdConst r * r ^ 3) := by
+  apply su3_collar_good_field_weight_error
+    (x₀ := x₀)
+    (links := su3CollarInsertOnes x₀ R u_in u_col u_ext)
+    hβ hr
+  exact literalSU3CollarChartGoodFibre_coverage
+    x₀ R r u_col u_ext u_in hu
+
 /-! ## 2. Fixed-fibre Gaussian denominator floor -/
 
 structure LiteralSU3GaussianChartFloorData

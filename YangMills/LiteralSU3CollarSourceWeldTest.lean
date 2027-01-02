@@ -9,6 +9,10 @@ namespace RequestProject.YangMills
 #check literalSU3CollarLocalizedChartFibre
 #check measurableSet_literalSU3CollarLocalizedChartFibre
 #check literalSU3CollarLocalizedChartFibre_coverage
+#check literalSU3CollarChartGoodFibre
+#check measurableSet_literalSU3CollarChartGoodFibre
+#check literalSU3CollarChartGoodFibre_coverage
+#check literalSU3CollarChartGoodFibre_weight_error
 #check LiteralSU3GaussianChartFloorData.denominator_floor
 #check normalized_bad_branch_bound
 #check normalized_bad_branch_from_probability

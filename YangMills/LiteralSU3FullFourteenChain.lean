@@ -255,6 +255,37 @@ theorem literalSU3FullFourteenChain_item13
   exact literalSU3N1_finite_tree_lower_bound
     source C₅ betaStar tree remainder hC₅ hβ htree hrem hlarge
 
+/-! ## The actual zero-axiom same-E1 four-point transport -/
+
+theorem literalSU3SameE1ConnectedFourPointLowerBound
+    (source : LiteralSU3SameE1RenormalizedFourPointSource) :
+    0 < source.κ₄ ∧ source.κ₄ ≤ |source.continuumCumulant4| := by
+  exact source.nonGaussian
+
+theorem literalSU3SameE1ConnectedFourPointNonzero
+    (source : LiteralSU3SameE1RenormalizedFourPointSource) :
+    source.continuumCumulant4 ≠ 0 := by
+  intro hzero
+  have h := source.continuum_lower
+  rw [hzero, abs_zero] at h
+  linarith [source.κ₄_pos]
+
+/-! ## Pure package construction for the conditional terminal record -/
+
+def clayFourDimensionalSU3YangMillsExistenceAndMassGap_of_source_packages
+    (B2 : Prop) (D1 : LiteralSU3D1InfraredSource)
+    (E1 : LiteralSU3E1WilsonSource)
+    (D2 : LiteralSU3D2SameE1Source)
+    (N1 : LiteralSU3N1SameE1Source) :
+    LiteralSU3ConditionalClayCertificate :=
+  { B2_UV_extraction := B2
+    D1 := D1
+    E1 := E1
+    D2 := D2
+    N1 := N1
+    clayYangMillsPromoted := false
+    not_promoted := rfl }
+
 def literalSU3FullFourteenClayPromotion : Bool := false
 
 theorem literalSU3FullFourteenClayPromotion_false :

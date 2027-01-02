@@ -16,6 +16,9 @@ namespace RequestProject.YangMills
 #check literalSU3FullFourteenChain_item06
 #check literalSU3FullFourteenChain_item11
 #check literalSU3FullFourteenChain_item13
+#check literalSU3SameE1ConnectedFourPointLowerBound
+#check literalSU3SameE1ConnectedFourPointNonzero
+#check clayFourDimensionalSU3YangMillsExistenceAndMassGap_of_source_packages
 
 #print axioms runningBetaData_of_weakCouplingExtraction_remainder
 #print axioms uv_majorant_of_weakCouplingExtraction
@@ -29,6 +32,9 @@ namespace RequestProject.YangMills
 #print axioms literalSU3FullFourteenChain_item06
 #print axioms literalSU3FullFourteenChain_item11
 #print axioms literalSU3FullFourteenChain_item13
+#print axioms literalSU3SameE1ConnectedFourPointLowerBound
+#print axioms literalSU3SameE1ConnectedFourPointNonzero
+#print axioms clayFourDimensionalSU3YangMillsExistenceAndMassGap_of_source_packages
 
 #print axioms literalSU3CoarsePlaquetteCoefficientExtraction_axiom
 #print axioms literalSU3InfraredCrossover_axiom

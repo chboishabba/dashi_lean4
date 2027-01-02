@@ -398,7 +398,11 @@ theorem literalSU3_integral_add_compl_indicator
     · simp [Set.indicator_of_mem hx, Set.indicator_of_notMem hx]
     · have hxc : x ∈ Gᶜ := hx
       simp [Set.indicator_of_notMem hx, Set.indicator_of_mem hxc]
-  rw [hfun, integral_add (hf.indicator hG) (hf.indicator hG.compl)]
+  calc
+    ∫ x, f x ∂μ = ∫ x, (G.indicator f + Gᶜ.indicator f) x ∂μ := by
+      rw [hfun]
+    _ = ∫ x, G.indicator f x ∂μ + ∫ x, Gᶜ.indicator f x ∂μ :=
+      integral_add (hf.indicator hG) (hf.indicator hG.compl)
 
 theorem literalSU3CollarFullGaussianFixedFibreBadBound_of_gap
     {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)

@@ -49,6 +49,20 @@ namespace RequestProject.YangMills
 #print axioms literalSU3SameE1RenormalizedObservable_axiom
 
 #check LiteralSU3CoarsePlaquetteComparisonData
+#check realLinearMap_eq_mul_one
+#check realLinearMap_abs_bound
+#check so4_rotational_defect_tendsto_zero
+#check rg_pinned_fourPoint_lower_bound
+#check rg_pinned_fourPoint_lower_bound_eventually
+#check os4_clustering_implies_unique_vacuum
+#check semigroup_gap_of_discrete_power_decay
+
+#print axioms realLinearMap_abs_bound
+#print axioms so4_rotational_defect_tendsto_zero
+#print axioms rg_pinned_fourPoint_lower_bound
+#print axioms rg_pinned_fourPoint_lower_bound_eventually
+#print axioms os4_clustering_implies_unique_vacuum
+#print axioms semigroup_gap_of_discrete_power_decay
 #check literalSU3CoarsePlaquetteExtractionSource_of_comparison
 #check literalSU3CoarsePlaquetteExtractionSource_of_comparison_remainder_bound
 #print axioms literalSU3CoarsePlaquetteExtractionSource_of_comparison_remainder_bound

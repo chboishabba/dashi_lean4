@@ -4,6 +4,7 @@ import YangMills.LiteralSU3WilsonRunningBetaSource
 import YangMills.SU3BidiSharedMiddleWeld
 import YangMills.LiteralSU3FiniteExpTaylor
 import YangMills.LiteralSU3CoarsePlaquetteExtractionAdapter
+import YangMills.LiteralSU3NonperturbativeBridges
 
 /-!
 # Fourteen-item literal SU(3) source chain

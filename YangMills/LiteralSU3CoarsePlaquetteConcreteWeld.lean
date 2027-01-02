@@ -376,6 +376,28 @@ theorem literalSU3CoarsePlaquetteCollarExtractionSource_of_normalized_remainder_
   exact (literalSU3CoarsePlaquetteCollarExtractionSource_of_normalized
     source c_ext).remainder_bound
 
+/-! The already-proved cube coverage theorem has a useful exported
+contrapositive on the actual assembled collar field.  This is a Wilson/action
+gap, not yet a quadratic-action gap: the latter needs a separate comparison
+between class cost and the logarithmic plaquette curvature. -/
+
+theorem literalSU3CollarChartGoodFibre_not_mem_imp_bad_plaquette
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (hRL : R + 3 ≤ L) {r : ℝ} (hr : 0 < r)
+    (u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hnot : u_in ∉ literalSU3CollarChartGoodFibre x₀ R r u_col u_ext) :
+    ∃ p ∈ su3CubePlaquetteSet L x₀ (R + 2),
+      su3CollarCubeEpsilon R r ≤
+        su3ClassCost (fourDimensionalPlaquette
+          (su3CollarInsertOnes x₀ R u_in u_col u_ext)
+          p.1 p.2.1 p.2.2) := by
+  by_contra hnone
+  push_neg at hnone
+  exact hnot (su3CollarChartGoodFibre_of_all_cube_plaquettes_small
+    x₀ R hRL hr u_in u_col u_ext hnone)
+
 /-! ## The finite tree-gauge coercivity seam
 
 The collar carrier has a concrete finite index type for internal non-tree

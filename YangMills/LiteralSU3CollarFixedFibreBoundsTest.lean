@@ -1,0 +1,16 @@
+import YangMills.LiteralSU3CollarFixedFibreBounds
+
+namespace RequestProject.YangMills
+
+#check su3CollarCubeEpsilon
+#check su3CollarChartGoodFibre_of_all_cube_plaquettes_small
+#check su3CollarInAction_ge_of_not_mem_chartGoodFibre
+#check su3CollarInAction_ge_of_not_mem_chartGoodFibre_of_bad_plaquette
+#check literalSU3CollarWilsonGoodFibreDenominatorFloor
+#check literalSU3CollarFixedFibreBadPartitionBound
+
+#print axioms su3CollarChartGoodFibre_of_all_cube_plaquettes_small
+#print axioms literalSU3CollarWilsonGoodFibreDenominatorFloor
+#print axioms literalSU3CollarFixedFibreBadPartitionBound
+
+end RequestProject.YangMills

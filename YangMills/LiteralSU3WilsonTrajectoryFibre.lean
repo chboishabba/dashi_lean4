@@ -62,6 +62,139 @@ structure LiteralSU3IndexedWilsonTrajectoryWeld
   d2_same_e1 : d2.rg = e1.rg
   n1_same_e1 : n1.rg = e1.rg
 
+/-! ## Literal restricted-collar instantiation
+
+The next record is the concrete same-object entry point.  Its fibre is the
+actual internal non-tree Wilson collar carrier at every scale.  The only
+scale-dependent data are the running beta value and the supplied Gaussian
+measurability witness; the chart itself is the literal exponential-chart
+ball used by the finite collar source. -/
+
+structure LiteralSU3LiteralCollarTrajectoryInput
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix) where
+  beta : ℕ → ℝ
+  hbeta : ∀ m, 0 ≤ beta m
+  rg : LiteralSU3SameTrajectoryRGIncrement
+  gaussianSource : ∀ m,
+    LiteralSU3GaussianWeightMeasurabilitySource x₀ R (beta m) u_col u_ext
+
+def LiteralSU3LiteralCollarTrajectoryInput.ofQuadraticAction
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (beta : ℕ → ℝ) (hbeta : ∀ m, 0 ≤ beta m)
+    (rg : LiteralSU3SameTrajectoryRGIncrement)
+    (hquad : ∀ m, Measurable (fun u_in =>
+      su3CubeQuadAction L x₀ (R + 2)
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) (beta m))) :
+    LiteralSU3LiteralCollarTrajectoryInput x₀ R u_col u_ext :=
+  { beta := beta
+    hbeta := hbeta
+    rg := rg
+    gaussianSource := fun m =>
+      LiteralSU3GaussianWeightMeasurabilitySource.ofQuadraticAction
+        x₀ R (beta m) u_col u_ext (hquad m) }
+
+def literalSU3CollarTrajectoryCarrier
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ) :
+    ℕ → Type :=
+  fun _ => SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix
+
+def literalSU3CollarChart
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ) :
+    Set (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) :=
+  Set.univ.pi (fun _ => su3ClassCostBall ((1 : ℝ) / 6))
+
+theorem measurableSet_literalSU3CollarChart
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ) :
+    MeasurableSet (literalSU3CollarChart x₀ R) := by
+  unfold literalSU3CollarChart
+  exact MeasurableSet.univ_pi fun _ =>
+    (isOpen_su3_class_cost_ball ((1 : ℝ) / 6)).measurableSet
+
+def literalSU3IndexedWilsonFibre_of_literalCollar
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (source : LiteralSU3LiteralCollarTrajectoryInput x₀ R u_col u_ext) :
+    LiteralSU3IndexedWilsonFibre (literalSU3CollarTrajectoryCarrier x₀ R) := by
+  let residual : ℕ → ℝ := sameTrajectoryPartialValue source.rg
+  refine
+    { chart := fun _ => literalSU3CollarChart x₀ R
+      wilsonWeight := fun m u_in =>
+        literalSU3CollarWilsonWeight x₀ R (source.beta m) u_col u_ext u_in
+      gaussianWeight := fun m u_in =>
+        literalSU3CollarGaussianWeight x₀ R (source.beta m) u_col u_ext u_in
+      residual := residual
+      increment := source.rg.increment
+      residual_step := by
+        intro m
+        dsimp [residual, sameTrajectoryPartialValue]
+        rw [Finset.sum_range_succ]
+        ring
+      transport := fun _ u_in => u_in
+      transport_chart := by
+        intro m u_in hu
+        simpa using hu
+      same_wilson_source :=
+        ∀ m u_in, literalSU3CollarWilsonWeight x₀ R (source.beta m)
+          u_col u_ext u_in = literalSU3CollarWilsonWeight x₀ R
+            (source.beta m) u_col u_ext u_in
+      same_gaussian_source :=
+        ∀ m u_in, literalSU3CollarGaussianWeight x₀ R (source.beta m)
+          u_col u_ext u_in = literalSU3CollarGaussianWeight x₀ R
+            (source.beta m) u_col u_ext u_in }
+
+theorem literalSU3IndexedWilsonFibre_of_literalCollar_wilsonWeight
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (source : LiteralSU3LiteralCollarTrajectoryInput x₀ R u_col u_ext)
+    (m : ℕ) (u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) :
+    (literalSU3IndexedWilsonFibre_of_literalCollar x₀ R u_col u_ext source)
+        .wilsonWeight m u_in =
+      literalSU3CollarWilsonWeight x₀ R (source.beta m) u_col u_ext u_in := rfl
+
+theorem literalSU3IndexedWilsonFibre_of_literalCollar_gaussianWeight
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (source : LiteralSU3LiteralCollarTrajectoryInput x₀ R u_col u_ext)
+    (m : ℕ) (u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) :
+    (literalSU3IndexedWilsonFibre_of_literalCollar x₀ R u_col u_ext source)
+        .gaussianWeight m u_in =
+      literalSU3CollarGaussianWeight x₀ R (source.beta m) u_col u_ext u_in := rfl
+
+theorem literalSU3IndexedWilsonFibre_of_literalCollar_gaussian_measurable
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (source : LiteralSU3LiteralCollarTrajectoryInput x₀ R u_col u_ext)
+    (m : ℕ) :
+    Measurable (fun u_in =>
+      (literalSU3IndexedWilsonFibre_of_literalCollar x₀ R u_col u_ext source)
+        .gaussianWeight m u_in) := by
+  simpa [literalSU3IndexedWilsonFibre_of_literalCollar] using
+    (source.gaussianSource m).measurable
+
+theorem literalSU3IndexedWilsonFibre_of_literalCollar_denominator_floor
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (source : LiteralSU3LiteralCollarTrajectoryInput x₀ R u_col u_ext)
+    (m : ℕ) :
+    0 < literalSU3CollarDenominatorFloor L (source.beta m) ∧
+      literalSU3CollarDenominatorFloor L (source.beta m) ≤
+        ∫ u_in,
+          (literalSU3IndexedWilsonFibre_of_literalCollar x₀ R u_col u_ext source)
+            .wilsonWeight m u_in
+          ∂(su3CollarInternalHaar L x₀ R) := by
+  simpa [literalSU3IndexedWilsonFibre_of_literalCollar] using
+    literalSU3CollarWilsonWeight_denominator_floor x₀ R
+      (source.hbeta m) u_col u_ext
+
 theorem LiteralSU3IndexedWilsonTrajectoryWeld.fibre_increment_bound
     {F : ℕ → Type*} {Ω Test H : Type*}
     [MeasurableSpace Ω] [NormedAddCommGroup H] [InnerProductSpace ℝ H]

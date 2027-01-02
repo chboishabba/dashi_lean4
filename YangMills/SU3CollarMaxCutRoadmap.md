@@ -105,6 +105,14 @@ trajectory fibre.  The remaining work is therefore numerical/source-native:
 populate this carrier from the actual running Wilson trajectory and prove the
 uniform estimates listed below.
 
+The concrete constructor
+`literalSU3IndexedWilsonFibre_of_literalCollar` now instantiates that carrier
+with the literal restricted Wilson and quadratic collar weights.  The helper
+`LiteralSU3LiteralCollarTrajectoryInput.ofQuadraticAction` reduces the
+Gaussian source to the actual measurable quadratic-action field at each scale;
+the field is intentionally still explicit until that measurability theorem is
+proved from the chart assembly.
+
 1. **Normalized local denominator floor.** Replace the crude full-volume floor
    with a source-native lower bound for the same collar fibre, using the
    exponential-chart Haar density and tree-gauge quadratic coercivity. Prove it

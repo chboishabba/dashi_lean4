@@ -1,0 +1,17 @@
+import YangMills.ClaySU3YangMillsMassGapComplete
+
+namespace RequestProject.YangMills
+
+#check clayFourDimensionalSU3YangMillsExistenceAndMassGap
+#check clayFourDimensionalSU3YangMillsMassGap
+#check clayFourDimensionalSU3YangMillsInteracting
+#check literalSU3UniformWilsonContourClustering
+#check literalSU3ChangingCutoffContinuumOSLimit
+#check literalSU3SameContinuumHamiltonianReconstruction
+#check literalSU3RenormalizedNonGaussianLowerBound
+
+#print axioms clayFourDimensionalSU3YangMillsExistenceAndMassGap
+#print axioms clayFourDimensionalSU3YangMillsMassGap
+#print axioms clayFourDimensionalSU3YangMillsInteracting
+
+end RequestProject.YangMills

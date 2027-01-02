@@ -381,7 +381,11 @@ theorem literalSU3CollarFixedFibreBadPartitionBound
   have hratio : Real.exp (-ε) ≤ Real.exp (-ε) / z *
       ∫ u, w u ∂μ := by
     apply (le_div_iff₀ hz).2
-    nlinarith [hfloor]
+    calc
+      Real.exp (-ε) * z ≤ Real.exp (-ε) * ∫ u, w u ∂μ :=
+        mul_le_mul_of_nonneg_left hfloor (Real.exp_nonneg _)
+      _ = Real.exp (-ε) / z * (∫ u, w u ∂μ) * z := by
+        field_simp [ne_of_gt hz]
   calc
     ∫ u_in, Gᶜ.indicator w u_in ∂μ ≤ Real.exp (-ε) := hbad
     _ ≤ Real.exp (-ε) / z * ∫ u, w u ∂μ := hratio

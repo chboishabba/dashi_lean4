@@ -149,7 +149,6 @@ theorem su3WilsonActionDensity_continuous
     (L : ℕ) [NeZero L] :
     Continuous (su3WilsonActionDensity L) := by
   unfold su3WilsonActionDensity fourDimensionalClassAction
-  rw [one_mul]
   have hlink : ∀ x μ,
       Continuous (fun links : FourDimensionalGroupLinks SU3Matrix L => links x μ) :=
     fun x μ => (continuous_apply μ).comp (continuous_apply x)
@@ -159,11 +158,13 @@ theorem su3WilsonActionDensity_continuous
     intro p hp
     unfold fourDimensionalPlaquette
     exact su3_class_cost_continuous.comp
-      (((hlink p.1 p.2.1).mul
+      ((((hlink p.1 p.2.1).mul
         (hlink (fourDimensionalShift p.1 p.2.1) p.2.2)).mul
         (hlink (fourDimensionalShift p.1 p.2.2) p.2.1).inv).mul
-        (hlink p.1 p.2.2).inv
-  exact (continuous_finset_sum (fourDimensionalPlaquetteSet L) hplaq).div_const _
+        (hlink p.1 p.2.2).inv)
+  simpa [one_mul] using
+    (continuous_finset_sum (fourDimensionalPlaquetteSet L) hplaq).div_const
+      (L ^ 4 : ℝ)
 
 /-! ### A literal two-configuration witness
 
@@ -217,46 +218,68 @@ private theorem su3_one_temporal_defect_cost_pos
   have hcost := (su3_class_cost_bounds su3DiagSignMatrix).1
   linarith
 
+set_option maxHeartbeats 4000000 in
+private theorem su3_flat_action_density_zero
+    (L : ℕ) [NeZero L] :
+    su3WilsonActionDensity L (su3FlatLinks L) = 0 := by
+  unfold su3WilsonActionDensity fourDimensionalClassAction
+  have hplaq : ∀ p ∈ fourDimensionalPlaquetteSet L,
+      su3ClassCost (fourDimensionalPlaquette (su3FlatLinks L)
+        p.1 p.2.1 p.2.2) = 0 := by
+    intro p hp
+    change su3ClassCost
+      ((1 : SU3Matrix) * 1 * (1 : SU3Matrix)⁻¹ * (1 : SU3Matrix)⁻¹) = 0
+    simpa only [one_mul, mul_one, inv_one] using su3_class_cost_one
+  have hsum : (∑ p ∈ fourDimensionalPlaquetteSet L,
+      su3ClassCost (fourDimensionalPlaquette (su3FlatLinks L)
+        p.1 p.2.1 p.2.2)) = 0 := by
+    apply Finset.sum_eq_zero
+    intro p hp
+    exact hplaq p hp
+  rw [hsum]
+  simp
+
+set_option maxHeartbeats 4000000 in
+private theorem su3_defect_action_density_pos
+    (L : ℕ) [NeZero L] (hL : 1 < L) :
+    0 < su3WilsonActionDensity L (su3OneTemporalDefectLinks L) := by
+  have hp : ((fun _ => 0 : FourDimensionalTorusSite L), (0 : Fin 4),
+      (1 : Fin 4)) ∈ fourDimensionalPlaquetteSet L := by
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, by norm_num⟩
+  have hpos :
+      0 < su3ClassCost (fourDimensionalPlaquette (su3OneTemporalDefectLinks L)
+        (fun _ => 0 : FourDimensionalTorusSite L) 0 1) :=
+    su3_one_temporal_defect_cost_pos hL
+  have hden : 0 < (L ^ 4 : ℝ) := by positivity
+  unfold su3WilsonActionDensity fourDimensionalClassAction
+  have hsum' : 0 < ∑ p ∈ fourDimensionalPlaquetteSet L,
+      su3ClassCost (fourDimensionalPlaquette (su3OneTemporalDefectLinks L)
+        p.1 p.2.1 p.2.2) :=
+    Finset.sum_pos' (fun p _ => (su3_class_cost_bounds _).1)
+      ⟨((fun _ => 0 : FourDimensionalTorusSite L), (0 : Fin 4), (1 : Fin 4)), hp, hpos⟩
+  exact div_pos (by simpa using hsum') hden
+
+set_option maxHeartbeats 4000000 in
 theorem su3_literal_action_density_pair
-    (L : ℕ) (hL : 0 < L) (hEven : Even L) :
-    letI : NeZero L := ⟨Nat.ne_of_gt hL⟩
+    (L : ℕ) [NeZero L] (hL : 0 < L) (hEven : Even L) :
     ∃ U V : FourDimensionalGroupLinks SU3Matrix L,
       su3WilsonActionDensity L U ≠ su3WilsonActionDensity L V := by
-  letI : NeZero L := ⟨Nat.ne_of_gt hL⟩
   have hL2 : 1 < L := by
     rcases hEven with ⟨k, hk⟩
     omega
   let U := su3FlatLinks L
   let V := su3OneTemporalDefectLinks L
   refine ⟨U, V, ?_⟩
-  have hflat : su3WilsonActionDensity L U = 0 := by
-    unfold U su3FlatLinks su3WilsonActionDensity
-    simp [fourDimensionalClassAction, fourDimensionalPlaquette,
-      su3_class_cost_one]
-  have hp : ((fun _ => 0 : FourDimensionalTorusSite L), (0 : Fin 4),
-      (1 : Fin 4)) ∈ fourDimensionalPlaquetteSet L := by
-    simp [fourDimensionalPlaquetteSet]
-  have hsum : (4 : ℝ) / 3 ≤
-      ∑ p ∈ fourDimensionalPlaquetteSet L,
-        su3ClassCost (fourDimensionalPlaquette V p.1 p.2.1 p.2.2) := by
-    apply Finset.single_le_sum (fun p hp => (su3_class_cost_bounds _).1) hp
-    simpa [V] using su3_one_temporal_defect_cost_pos hL2
-  have hden : 0 < (L ^ 4 : ℝ) := by positivity
-  have hdef : 0 < su3WilsonActionDensity L V := by
-    unfold su3WilsonActionDensity fourDimensionalClassAction
-    dsimp [V]
-    have hsum' : 0 < ∑ p ∈ fourDimensionalPlaquetteSet L,
-        su3ClassCost (fourDimensionalPlaquette (su3OneTemporalDefectLinks L)
-          p.1 p.2.1 p.2.2) := by linarith
-    exact div_pos (by simpa using hsum') hden
-  rw [hflat]
-  exact ne_of_lt hdef
+  dsimp [U, V]
+  rw [su3_flat_action_density_zero L]
+  exact ne_of_lt (su3_defect_action_density_pos L hL2)
 
 theorem su3_literal_action_density_pair_of_physical
     (L : ℕ) (hphys : su3PhysicalLattice L) :
     letI : NeZero L := ⟨Nat.ne_of_gt hphys.1⟩
     ∃ U V : FourDimensionalGroupLinks SU3Matrix L,
       su3WilsonActionDensity L U ≠ su3WilsonActionDensity L V := by
+  letI : NeZero L := ⟨Nat.ne_of_gt hphys.1⟩
   exact su3_literal_action_density_pair L hphys.1 hphys.2
 
 noncomputable def su3WilsonActionDensityBCF
@@ -300,7 +323,7 @@ private theorem su3WilsonRawMoment_continuous
     (L : ℕ) [NeZero L]
     (F : BoundedContinuousFunction
       (FourDimensionalGroupLinks SU3Matrix L) ℝ) :
-    Continuous (su3WilsonRawMoment L · F) := by
+    Continuous (fun β => su3WilsonRawMoment L β F) := by
   let μ : Measure (FourDimensionalGroupLinks SU3Matrix L) :=
     ((fourDimensionalNativeLinkHaar SU3Matrix L :
       ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
@@ -308,7 +331,7 @@ private theorem su3WilsonRawMoment_continuous
   have hcont : Continuous (Function.uncurry
       (fun (β : ℝ) (links : FourDimensionalGroupLinks SU3Matrix L) =>
         F links * Real.exp
-          (-(fourDimensionalClassAction L su3ClassCost links β))) := by
+          (-(fourDimensionalClassAction L su3ClassCost links β)))) := by
     exact (F.continuous.comp continuous_snd).mul
       (Real.continuous_exp.comp
         (su3_class_action_continuous_pair L).neg)
@@ -330,7 +353,7 @@ theorem su3WilsonExpectation_eq_rawMoment_ratio
   simp only [smul_eq_mul]
   simp_rw [div_mul_eq_mul_div]
   rw [MeasureTheory.integral_div]
-  rfl
+  simp [su3WilsonRawMoment, su3WilsonPartition, mul_comm]
 
 theorem su3WilsonActionDensityVariance_continuous_on
     (L : ℕ) [NeZero L] {beta₀ beta₁ : ℝ} (hβ₀ : 0 < beta₀)
@@ -345,7 +368,7 @@ theorem su3WilsonActionDensityVariance_continuous_on
     exact su3WilsonRawMoment_continuous L 1
   have hZeq : ∀ β, Z β = su3WilsonPartition L β := by
     intro β
-    rfl
+    simp [Z, su3WilsonRawMoment, su3WilsonPartition]
   have hZpos : ∀ β ∈ Set.Icc beta₀ beta₁, 0 < Z β := by
     intro β hβ
     rw [hZeq]
@@ -359,6 +382,22 @@ theorem su3WilsonActionDensityVariance_continuous_on
       (Set.Icc beta₀ beta₁) := by
     exact (su3WilsonRawMoment_continuous L A2).continuousOn.div
       hZ.continuousOn (fun β hβ => ne_of_gt (hZpos β hβ))
+  have hA : (fun U : FourDimensionalGroupLinks SU3Matrix L =>
+      su3WilsonActionDensity L U) =
+      (A : FourDimensionalGroupLinks SU3Matrix L → ℝ) := by
+    funext U
+    rfl
+  have hAfun : su3WilsonActionDensity L =
+      (A : FourDimensionalGroupLinks SU3Matrix L → ℝ) := by
+    funext U
+    rfl
+  have hA2 : (fun U : FourDimensionalGroupLinks SU3Matrix L =>
+      su3WilsonActionDensity L U ^ 2) =
+      (A2 : FourDimensionalGroupLinks SU3Matrix L → ℝ) := by
+    funext U
+    rw [hAfun]
+    change A U ^ 2 = A U * A U
+    ring
   have hEq : ∀ β ∈ Set.Icc beta₀ beta₁,
       su3WilsonActionDensityVariance L β =
         su3WilsonRawMoment L β A2 / Z β -
@@ -367,10 +406,12 @@ theorem su3WilsonActionDensityVariance_continuous_on
     have hb : 0 ≤ β := le_trans (le_of_lt hβ₀) hβ.1
     unfold su3WilsonActionDensityVariance
     simp only [dif_pos (Nat.pos_of_ne_zero (NeZero.ne L)), dif_pos hb]
+    rw [hA2, hAfun]
     rw [su3WilsonExpectation_eq_rawMoment_ratio L β hb A2,
       su3WilsonExpectation_eq_rawMoment_ratio L β hb A]
-    rfl
-  apply ContinuousOn.congr (hqA2.sub hqA.pow 2)
+    simp only [A2, A, BoundedContinuousFunction.coe_mul, Pi.mul_apply, sq]
+    rw [← hZeq β]
+  apply ContinuousOn.congr (hqA2.sub (hqA.pow 2))
   intro β hβ
   exact hEq β hβ
 
@@ -392,6 +433,7 @@ private theorem su3_wilson_weight_integrable
     (su3_four_dimensional_class_action_measurable L β).aestronglyMeasurable
     1 ?_
   refine ae_of_all _ fun links => ?_
+  rw [Real.norm_eq_abs, abs_of_pos (su3_wilson_weight_bounded L β hβ links).1]
   exact (su3_wilson_weight_bounded L β hβ links).2
 
 private theorem su3_wilson_gibbs_open_pos
@@ -412,7 +454,7 @@ private theorem su3_wilson_gibbs_open_pos
       hU.measure_pos Measure.haar hne
     have hFin : (Measure.haar :
         Measure (FourDimensionalGroupLinks SU3Matrix L)) Set.univ ≠ ⊤ :=
-      Measure.measure_ne_top Measure.haar Set.univ
+      MeasureTheory.measure_ne_top Measure.haar Set.univ
     have hMass :
         FiniteMeasure.mass
           (⟨Measure.haar, inferInstance⟩ :
@@ -471,6 +513,7 @@ theorem su3WilsonActionDensityVariance_pos_of_ne
         integral_const_mul, integral_const]
       simp only [Measure.real, measure_univ, ENNReal.toReal_one,
         smul_eq_mul, one_mul]
+      dsimp [m]
       ring
     · exact (hf2_int.sub (hf_int.const_mul (2 * m)))
     · exact integrable_const _
@@ -485,7 +528,7 @@ theorem su3WilsonActionDensityVariance_pos_of_ne
     by_cases h1 : f links₁ = m
     · refine ⟨links₂, sq_pos_of_ne_zero ?_⟩
       intro h2
-      exact hne_f (h1.trans h2.symm)
+      exact hne_f (h1.trans (sub_eq_zero.mp h2).symm)
     · exact ⟨links₁, sq_pos_of_ne_zero (sub_ne_zero.mpr h1)⟩
   rcases h_exists with ⟨x₀, hx₀⟩
   have hg_cont : Continuous (fun x => (f x - m) ^ 2) :=
@@ -501,7 +544,7 @@ theorem su3WilsonActionDensityVariance_pos_of_ne
     exact su3_wilson_gibbs_open_pos L β hβ hOpen
       ⟨x₀, ne_of_gt hx₀⟩)
 
-+/-! ### Finite closed-window uniformization
+/-! ### Finite closed-window uniformization
 
 The two-configuration witness gives strict variance at each positive beta.
 The only regularity needed to turn pointwise strictness into one constant is
@@ -519,11 +562,11 @@ structure LiteralSU3FiniteWindowVarianceRegularity where
   Lset_nonempty : Lset.Nonempty
   physical_sizes : ∀ L : ℕ, L ∈ Lset → su3PhysicalLattice L
   variance_continuous :
-    ∀ L : ℕ, L ∈ Lset,
+    ∀ L : ℕ, L ∈ Lset →
       ContinuousOn (fun β : ℝ => su3WilsonActionDensityVariance L β)
         (Set.Icc beta₀ beta₁)
 
-theorem literalSU3_variance_regularity_of_physical
+noncomputable def literalSU3_variance_regularity_of_physical
     (beta₀ beta₁ : ℝ) (hβ₀ : 0 < beta₀) (hwindow : beta₀ ≤ beta₁)
     (Lset : Finset ℕ) (hLset : Lset.Nonempty)
     (hphys : ∀ L : ℕ, L ∈ Lset → su3PhysicalLattice L) :
@@ -538,16 +581,21 @@ theorem literalSU3_variance_regularity_of_physical
       physical_sizes := hphys
       variance_continuous := ?_ }
   intro L hL
+  have hphysL := hphys L hL
+  letI : NeZero L := ⟨Nat.ne_of_gt hphysL.1⟩
   exact su3WilsonActionDensityVariance_continuous_on L hβ₀ hwindow
 
 theorem su3_literal_action_density_pair_for_lset
     (src : LiteralSU3FiniteWindowVarianceRegularity) :
-    ∀ L : ℕ, L ∈ src.Lset →
+    ∀ L : ℕ, ∀ hL : L ∈ src.Lset,
+      letI : NeZero L :=
+        ⟨Nat.ne_of_gt (src.physical_sizes L hL).1⟩
       ∃ U V : FourDimensionalGroupLinks SU3Matrix L,
         su3WilsonActionDensity L U ≠ su3WilsonActionDensity L V := by
   intro L hL
-  exact su3_literal_action_density_pair_of_physical L
-    (src.physical_sizes L hL)
+  have hphysL := src.physical_sizes L hL
+  letI : NeZero L := ⟨Nat.ne_of_gt hphysL.1⟩
+  exact su3_literal_action_density_pair_of_physical L hphysL
 
 private theorem su3_variance_pos_on_physical_window
     (src : LiteralSU3FiniteWindowVarianceRegularity)
@@ -614,17 +662,44 @@ private theorem su3_finite_set_positive_floor
       · exact (min_le_left _ _).trans (hκa_le β hβ₀ hβ₁)
       · exact (min_le_right _ _).trans (hκs_le L hL β hβ₀ hβ₁)
 
-theorem literalSU3_finite_window_source_of_continuity
+/-- A finite-window source that supplies the variance lower bound from
+which the normalized residual floor is constructed. -/
+structure LiteralSU3FiniteWindowVarianceSource where
+  beta₀ : ℝ
+  beta₁ : ℝ
+  beta₀_pos : 0 < beta₀
+  beta_window : beta₀ ≤ beta₁
+  κVar : ℝ
+  κVar_pos : 0 < κVar
+  floor_upper : beta₀ * κVar < 1
+  Lset : Finset ℕ
+  Lset_nonempty : Lset.Nonempty
+  physical_sizes : ∀ L, L ∈ Lset → su3PhysicalLattice L
+  variance_lower :
+    ∀ (L : ℕ), L ∈ Lset →
+      ∀ β : ℝ, beta₀ ≤ β → β ≤ beta₁ →
+        κVar ≤ su3WilsonActionDensityVariance L β
+
+noncomputable def literalSU3_finite_window_source_of_continuity
     (src : LiteralSU3FiniteWindowVarianceRegularity) :
     LiteralSU3FiniteWindowVarianceSource := by
-  obtain ⟨κ₀, hκ₀, hκ₀_le⟩ :=
+  let hfloor :=
     su3_finite_set_positive_floor src src.Lset
       (fun L hL => su3_variance_floor_for_one_lattice src L hL)
+  let κ₀ : ℝ := Classical.choose hfloor
+  have hκ₀ : 0 < κ₀ := by
+    dsimp [κ₀]
+    exact (Classical.choose_spec hfloor).1
+  have hκ₀_le : ∀ L : ℕ, L ∈ src.Lset → ∀ β : ℝ,
+      src.beta₀ ≤ β → β ≤ src.beta₁ →
+        κ₀ ≤ su3WilsonActionDensityVariance L β := by
+    dsimp [κ₀]
+    exact (Classical.choose_spec hfloor).2
   let κcap : ℝ := (2 * src.beta₀)⁻¹
   let κVar : ℝ := min κ₀ κcap
   have hκcap : 0 < κcap := by
     dsimp [κcap]
-    positivity
+    exact inv_pos.mpr (mul_pos (by norm_num) src.beta₀_pos)
   have hκVar : 0 < κVar := lt_min hκ₀ hκcap
   have hupper : src.beta₀ * κVar < 1 := by
     have hβ0nonneg : 0 ≤ src.beta₀ := le_of_lt src.beta₀_pos
@@ -650,7 +725,7 @@ theorem literalSU3_finite_window_source_of_continuity
   intro L hL β hβ₀ hβ₁
   exact (min_le_left _ _).trans (hκ₀_le L hL β hβ₀ hβ₁)
 
-theorem literalSU3_finite_window_source_of_physical
+noncomputable def literalSU3_finite_window_source_of_physical
     (beta₀ beta₁ : ℝ) (hβ₀ : 0 < beta₀) (hwindow : beta₀ ≤ beta₁)
     (Lset : Finset ℕ) (hLset : Lset.Nonempty)
     (hphys : ∀ L : ℕ, L ∈ Lset → su3PhysicalLattice L) :
@@ -713,24 +788,6 @@ structure LiteralSU3NormalizedResidualFloor where
   uniform :
     ∀ (L : ℕ), L ∈ Lset →
       ∀ β : ℝ, beta₀ ≤ β → β ≤ beta₁ → δG ≤ residual L β
-
-/-- A finite-window source that supplies the variance lower bound from
-which the normalized residual floor is constructed. -/
-structure LiteralSU3FiniteWindowVarianceSource where
-  beta₀ : ℝ
-  beta₁ : ℝ
-  beta₀_pos : 0 < beta₀
-  beta_window : beta₀ ≤ beta₁
-  κVar : ℝ
-  κVar_pos : 0 < κVar
-  floor_upper : beta₀ * κVar < 1
-  Lset : Finset ℕ
-  Lset_nonempty : Lset.Nonempty
-  physical_sizes : ∀ L, L ∈ Lset → su3PhysicalLattice L
-  variance_lower :
-    ∀ (L : ℕ), L ∈ Lset →
-      ∀ β : ℝ, beta₀ ≤ β → β ≤ beta₁ →
-        κVar ≤ su3WilsonActionDensityVariance L β
 
 /-- The typed source exposes exactly the requested finite-window target. -/
 theorem literalSU3_variance_source_has_target

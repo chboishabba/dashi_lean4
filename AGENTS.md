@@ -1,5 +1,12 @@
 # Lean proof-work instructions
 
+## T3 worktree policy
+
+Use the shared checkout for delegated T3 work by default. Delegations must
+pass `isolation: "shared"`; do not create private worktrees unless the task
+explicitly requires isolation. Before removing a worktree, preserve any
+uncommitted changes and verify that its committed branch is merged or pushed.
+
 ## Project-directory working rule
 
 Always work from the active project/repository directory and keep generated
@@ -34,3 +41,35 @@ module or a conditional carrier that just renames the unpaid proposition.
 Preserve attribution and original signed-cell multiplicities. Newly added
 numbered modules require a concrete source/semantic necessity, not another
 scheduler or proof-status wrapper.
+
+## Focused Lean checks
+
+Use the repository runner for focused Lean 4.28 checks:
+
+```bash
+scripts/run_lean428_local.sh YangMills/Path/To/Target.lean
+```
+
+The runner prefers an already-installed Nix Lean 4.28 release when it finds
+one, because the repository's existing Mathlib OLean cache was produced by
+that compatible release. It uses the repository's existing dependency
+artifacts and never builds Mathlib. Do not invoke an ad-hoc Lean/Nix binary,
+copy a runner from a temporary directory into the repository, or rebuild
+Mathlib merely to perform a focused check. If the required cached dependency
+artifacts are absent, report that as the verification blocker. Use `#print
+axioms` on the target declarations when auditing a new proof.
+
+When the runner has selected the existing Nix v4.28.0 release build, it
+automatically uses the supported direct-launch compatibility mode. The explicit
+form remains available when a particular store path must be selected:
+
+```bash
+LEAN428_TOOLCHAIN=/nix/store/<lean4-4.28.0-store-path> \
+LEAN428_DIRECT=1 \
+scripts/run_lean428_local.sh YangMills/Path/To/Target.lean
+```
+
+`LEAN428_DIRECT=1` is only for a toolchain whose OLean headers match the cache;
+the store path must resolve to Lean 4.28.0. The runner still supplies the
+repository and prebuilt dependency search paths, and this mode never invokes a
+Mathlib build.

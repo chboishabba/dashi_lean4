@@ -8,6 +8,9 @@ namespace RequestProject.YangMills
 #check literalSU3RunningBetaSource_ofWilsonTrajectory_uniform_remainder
 #check literalSU3RunningBetaSource_ofWilsonTrajectory_iterate
 #check LiteralSU3WilsonCollarStepSource.of_error_radius
+#check LiteralSU3WilsonSelectedCollarBadMass
+#check LiteralSU3WilsonCollarStepSource.of_even_wilson
+#check LiteralSU3WilsonCollarStepSource.of_even_wilson_q_lt_one
 #check LiteralSU3WilsonCollarStepSource.q_lt_one
 #check LiteralSU3WilsonAllScaleRGSource.increment_summable
 #check LiteralSU3WilsonAllScaleRGSource.ir_tail_summable
@@ -15,6 +18,8 @@ namespace RequestProject.YangMills
 
 #print axioms literalSU3RunningBetaSource_ofWilsonTrajectory
 #print axioms literalSU3RunningBetaSource_ofWilsonTrajectory_uniform_remainder
+#print axioms LiteralSU3WilsonSelectedCollarBadMass
+#print axioms LiteralSU3WilsonCollarStepSource.of_even_wilson_q_lt_one
 #print axioms literalSU3WilsonCollarStepSource.q_lt_one
 #print axioms LiteralSU3WilsonAllScaleRGSource.increment_summable
 

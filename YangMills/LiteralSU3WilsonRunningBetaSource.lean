@@ -151,6 +151,55 @@ theorem LiteralSU3WilsonCollarStepSource.q_nonneg
     (literalSU3CollarErrorRadius_pos source.R source.beta_pos
       source.M_nonneg source.z_pos).le
 
+theorem literalSU3WilsonSelectedCollarBadMass
+    (L : ℕ) [NeZero L] {R : ℕ} (hRL : R + 3 ≤ L)
+    (hEven : Even L) (x₀ : FourDimensionalTorusSite L)
+    {delta beta : ℝ} (hdelta : 0 < delta)
+    (hbeta : su3GaussianCubeBeta (R + 2) delta ≤ beta)
+    (hE : MeasurableSet (su3CollarSmallFieldEvent L x₀ R beta)) :
+    (((su3FiniteWilsonProbability L beta
+        (by linarith [su3_gaussian_cube_beta_ge_one (R + 2) delta]) :
+      ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+      Measure (FourDimensionalGroupLinks SU3Matrix L)).real
+        (su3CollarSmallFieldEvent L x₀ R beta)ᶜ) ≤ delta := by
+  exact literalSU3CollarWeightedBadMass_from_literal_probability
+    L hRL hEven x₀ hdelta hbeta hE
+
+def LiteralSU3WilsonCollarStepSource.of_even_wilson
+    (L : ℕ) [NeZero L] {R : ℕ} (hRL : R + 3 ≤ L)
+    (hEven : Even L) (x₀ : FourDimensionalTorusSite L)
+    {delta beta M : ℝ} (hdelta : 0 < delta)
+    (hbeta : su3GaussianCubeBeta (R + 2) delta ≤ beta)
+    (hE : MeasurableSet (su3CollarSmallFieldEvent L x₀ R beta))
+    (hM : 0 ≤ M) (hdeltaSmall : delta ≤ 1 / (8 * max M 1)) :
+    LiteralSU3WilsonCollarStepSource := by
+  have hbeta_pos : 0 < beta := by
+    have htwo : 2 ≤ beta :=
+      (su3_gaussian_cube_beta_ge_two (R + 2) delta).trans hbeta
+    linarith
+  have hbad := literalSU3WilsonSelectedCollarBadMass
+    L hRL hEven x₀ hdelta hbeta hE
+  let z : ℝ := literalSU3CollarDenominatorFloor L beta
+  have hz : 0 < z := by
+    dsimp [z]
+    exact literalSU3CollarDenominatorFloor_pos L beta
+  refine LiteralSU3WilsonCollarStepSource.of_error_radius
+    L R hbeta_pos hM hdelta.le hz le_rfl hdeltaSmall
+
+theorem LiteralSU3WilsonCollarStepSource.of_even_wilson_q_lt_one
+    (L : ℕ) [NeZero L] {R : ℕ} (hRL : R + 3 ≤ L)
+    (hEven : Even L) (x₀ : FourDimensionalTorusSite L)
+    {delta beta M : ℝ} (hdelta : 0 < delta)
+    (hbeta : su3GaussianCubeBeta (R + 2) delta ≤ beta)
+    (hE : MeasurableSet (su3CollarSmallFieldEvent L x₀ R beta))
+    (hM : 0 ≤ M) (hdeltaSmall : delta ≤ 1 / (8 * max M 1)) :
+    literalSU3CollarNormalizedErrorConstant L R beta
+        (literalSU3CollarErrorRadius R beta M
+          (literalSU3CollarDenominatorFloor L beta)) M delta < 1 := by
+  let source := LiteralSU3WilsonCollarStepSource.of_even_wilson
+    L hRL hEven x₀ hdelta hbeta hE hM hdeltaSmall
+  exact source.normalized_q
+
 /-! ## Same-object all-scale weld -/
 
 structure LiteralSU3WilsonAllScaleRGSource where

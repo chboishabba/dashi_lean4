@@ -390,3 +390,25 @@ tail remain explicit fields until proved from the literal RG calculation.
    four-point lower bound `κ₄ > 0` for N1.
 6. Wire those five inhabited source packages into the terminal theorem; keep
    `clayYangMillsPromoted = false` until then.
+
+
+## Weak-coupling remainder extraction consumer (2027-01-02)
+
+Added `LiteralSU3WeakCouplingRemainder.lean`.
+
+The new shared-middle record is `LiteralSU3WeakCouplingStepSource`.  It
+requires the exact same-object coefficient extraction inequality
+`|remainder| ≤ Cstep * collarError` and an explicit weak-coupling bound
+`collarError ≤ Cerror / beta`.  From those fields it proves
+`|remainder| ≤ (Cstep*Cerror) / beta` with no new axiom.
+
+`LiteralSU3WeakCouplingTrajectorySource.toRunningBetaData` then fills the
+existing `LiteralSU3WilsonRunningBetaData.remainder_bound` field from a
+family of those extracted steps, while preserving the beta recurrence and
+same trajectory.
+
+The exact unpaid physical lemma is now isolated: construct the coarse
+plaquette coefficient extraction map from the normalized Wilson collar
+expectation and prove its `Cstep` inequality.  The local `q < 1` theorem
+alone does not provide that coefficient identity.  Infrared crossover,
+all-scale KP, E1, D2, and N1 remain downstream source obligations.

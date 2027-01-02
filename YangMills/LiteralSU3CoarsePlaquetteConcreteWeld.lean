@@ -610,6 +610,55 @@ theorem literalSU3CollarNormalizedSource_of_trivial_branch_data
     F hFmeas hβ hM (by norm_num) (by linarith) hF gaussianMeasurability hZq
     Wbad Wgood Qbad Qgood hWdecomp hQdecomp hWbad hQbad hGood
 
+/-! The sharp reparameterisation is independent of how the two branch bounds
+were obtained.  In particular it consumes the literal Wilson/Gaussian bad
+mass estimates and the good-branch ratio estimate without weakening them to
+the boundedness-only `δ = 1, ε = 2M` fallback above. -/
+theorem literalSU3CollarNormalizedSource_sharp_of_branch_data
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {β : ℝ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    (F : (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) → ℝ)
+    (hFmeas : Measurable F) {r M δW δG err zW : ℝ}
+    (hβ : 0 ≤ β) (hM : 0 ≤ M) (hδW : 0 ≤ δW) (hδG : 0 ≤ δG)
+    (hzW : 0 < zW) (herr : 0 ≤ err)
+    (hF : ∀ u_in, |F u_in| ≤ M)
+    (gaussianMeasurability :
+      LiteralSU3GaussianWeightMeasurabilitySource x₀ R β u_col u_ext)
+    (hZq : 0 < ∫ u_in,
+      literalSU3CollarGaussianWeight x₀ R β u_col u_ext u_in ∂
+        (su3CollarInternalHaar L x₀ R))
+    (Wbad Wgood Qbad Qgood : ℝ)
+    (hWdecomp :
+      (∫ u_in, F u_in * literalSU3CollarWilsonWeight
+        x₀ R β u_col u_ext u_in ∂(su3CollarInternalHaar L x₀ R)) /
+      (∫ u_in, literalSU3CollarWilsonWeight
+        x₀ R β u_col u_ext u_in ∂(su3CollarInternalHaar L x₀ R)) =
+        Wbad + Wgood)
+    (hQdecomp :
+      (∫ u_in, F u_in * literalSU3CollarGaussianWeight
+        x₀ R β u_col u_ext u_in ∂(su3CollarInternalHaar L x₀ R)) /
+      (∫ u_in, literalSU3CollarGaussianWeight
+        x₀ R β u_col u_ext u_in ∂(su3CollarInternalHaar L x₀ R)) =
+        Qbad + Qgood)
+    (hWbad : |Wbad| ≤ M * δW) (hQbad : |Qbad| ≤ M * δG)
+    (hGood : |Wgood - Qgood| ≤ 2 * M * (err / zW)) :
+    LiteralSU3CollarNormalizedSource x₀ R β u_col u_ext := by
+  let δ : ℝ := max δW δG
+  let ε : ℝ := 2 * M * (err / zW)
+  have hδ : 0 ≤ δ := le_trans hδW (le_max_left _ _)
+  have hε : 0 ≤ ε := by
+    dsimp [ε]
+    positivity
+  have hWbad' : |Wbad| ≤ M * δ := by
+    exact hWbad.trans (mul_le_mul_of_nonneg_left (le_max_left _ _) hM)
+  have hQbad' : |Qbad| ≤ M * δ := by
+    exact hQbad.trans (mul_le_mul_of_nonneg_left (le_max_right _ _) hM)
+  exact literalSU3CollarNormalizedSource_of_bocher_branch_data
+    F hFmeas hβ hM hδ hε hF gaussianMeasurability hZq
+    Wbad Wgood Qbad Qgood hWdecomp hQdecomp hWbad' hQbad' hGood
+
 theorem literalSU3CoarsePlaquetteCollarIntegralData_of_trivial_branch_data
     {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
     {β : ℝ}

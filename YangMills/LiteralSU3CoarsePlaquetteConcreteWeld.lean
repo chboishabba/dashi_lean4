@@ -1228,6 +1228,34 @@ theorem literalSU3CoarsePlaquetteCollarExtractionRefSource_of_selected_chart_col
     normalized (literalSU3CollarCoarsePlaquetteHolonomy x₀ R u_col u_ext)
     (by intro u_in; rfl) (by intro u_in; rfl) c_ext
 
+theorem literalSU3CoarsePlaquetteCollarExtractionRefSource_of_even_small_field_collar
+    {L : ℕ} [NeZero L] (hEven : Even L)
+    (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (hRL : R + 3 ≤ L) {δ β : ℝ} (hδ : 0 < δ)
+    (hβ : su3GaussianCubeBeta (R + 2) δ ≤ β)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hcol : u_col ∈ su3CollarSmallFieldColSet L x₀ R β)
+    (gaussianMeasurability :
+      LiteralSU3GaussianWeightMeasurabilitySource x₀ R β u_col u_ext)
+    (c_ext : ℝ) :
+    LiteralSU3CoarsePlaquetteCollarExtractionRefSource x₀ R β u_col u_ext
+      (fun u_in => literalSU3CollarChartTruncatedGaussianWeight
+        x₀ R β u_col u_ext (su3GaussianScaleRadius (R + 2) β) u_in) := by
+  let r := su3GaussianScaleRadius (R + 2) β
+  have hr : 0 < r := by
+    dsimp [r]
+    exact su3_gaussian_scale_radius_pos (R + 2)
+      ((su3_gaussian_cube_beta_ge_two (R + 2) δ).trans hβ)
+  have hmass : 0 <
+      ((su3CollarInternalHaar L x₀ R)
+        (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext)).toReal := by
+    dsimp [r]
+    exact literalSU3CollarChartGoodFibre_gaussian_mass_pos
+      hEven x₀ R hRL hδ hβ hcol u_col u_ext
+  exact literalSU3CoarsePlaquetteCollarExtractionRefSource_of_selected_chart_collar
+    x₀ R hRL hβ hr u_col u_ext hmass gaussianMeasurability c_ext
+
 /-! A constructor that makes the chart-specific carrier explicit.  The
 normalised estimate is the only place where the branch integrals live; the
 coarse holonomy and the reference-weight equality are then recorded in the

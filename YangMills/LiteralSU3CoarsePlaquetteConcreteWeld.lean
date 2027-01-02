@@ -586,6 +586,29 @@ theorem truncated_reference_good_branch_error_bound
     _ ≤ M * δ + ε := add_le_add hNorm hGood
     _ ≤ 3 * M * δ + ε := by nlinarith
 
+theorem truncated_reference_bad_normalized_numerator_bound
+    {M δ zBad zFull n : ℝ}
+    (hM : 0 ≤ M) (hδ : 0 ≤ δ) (hz : 0 < zFull)
+    (hnum : |n| ≤ M * zBad)
+    (hbad : zBad ≤ δ * zFull) :
+    |n / zFull| ≤ M * δ := by
+  rw [abs_div]
+  have h := div_le_iff₀ hz
+  apply h.mpr
+  calc
+    |n| ≤ M * zBad := hnum
+    _ ≤ M * (δ * zFull) :=
+      mul_le_mul_of_nonneg_left hbad hM
+    _ = (M * δ) * zFull := by ring
+
+theorem truncated_reference_corrected_good_branch_error_bound
+    {M δ ε wFull wGood qGood : ℝ}
+    (hM : 0 ≤ M) (hδ : 0 ≤ δ) (hε : 0 ≤ ε)
+    (hnorm : |wFull - wGood| ≤ M * δ)
+    (hgood : |wGood - qGood| ≤ ε) :
+    |wFull - qGood| ≤ M * δ + ε := by
+  exact (abs_sub_le _ _).trans (add_le_add hnorm hgood)
+
 /-! q-parameterized extraction.  This is the same typed linear extraction as
 the full-Gaussian specialization, but its comparison is supplied by the
 reference carrier above. -/

@@ -1256,6 +1256,109 @@ theorem literalSU3CoarsePlaquetteCollarExtractionRefSource_of_even_small_field_c
   exact literalSU3CoarsePlaquetteCollarExtractionRefSource_of_selected_chart_collar
     x₀ R hRL hβ hr u_col u_ext hmass gaussianMeasurability c_ext
 
+/-! ## Measurability and the honest UV-prefix carrier
+
+The raw quadratic action is globally measurable only when its quadratic-action
+measurability source is supplied; the repository proves the corresponding
+chart-restricted a.e. statement, but does not identify raw `su3LogCoords` with
+a globally measurable map.  This adapter therefore consumes the actual
+quadratic-action witness without weakening it to a chart identity.
+-/
+
+def literalSU3GaussianWeightMeasurabilitySource_of_quadraticAction_concrete
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (β : ℝ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hquad : Measurable (fun u_in =>
+      su3CubeQuadAction L x₀ (R + 2)
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) β)) :
+    LiteralSU3GaussianWeightMeasurabilitySource x₀ R β u_col u_ext :=
+  LiteralSU3GaussianWeightMeasurabilitySource.ofQuadraticAction
+    x₀ R β u_col u_ext hquad
+
+def literalSU3GaussianWeightMeasurabilitySource_of_quadraticAction_trajectory
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (beta : ℕ → ℝ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hquad : ∀ m, Measurable (fun u_in =>
+      su3CubeQuadAction L x₀ (R + 2)
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) (beta m))) :
+    ∀ m, LiteralSU3GaussianWeightMeasurabilitySource
+      x₀ R (beta m) u_col u_ext := by
+  intro m
+  exact literalSU3GaussianWeightMeasurabilitySource_of_quadraticAction_concrete
+    x₀ R (beta m) u_col u_ext (hquad m)
+
+structure LiteralSU3UVNormalizedCollarExtractionPrefix
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix) where
+  beta : ℕ → ℝ
+  mStar : ℕ
+  betaStar qStar C : ℝ
+  betaStar_pos : 0 < betaStar
+  qStar_nonneg : 0 ≤ qStar
+  qStar_lt_one : qStar < 1
+  C_nonneg : 0 ≤ C
+  beta_ge_star : ∀ (m : ℕ) (hm : m ≤ mStar), betaStar ≤ beta m
+  q : ℕ → ℝ
+  q_bound : ∀ (m : ℕ) (hm : m ≤ mStar), q m ≤ qStar
+  extraction : ∀ (m : ℕ) (hm : m ≤ mStar),
+    LiteralSU3CoarsePlaquetteCollarExtractionRefSource
+      x₀ R (beta m) u_col u_ext
+        (fun u_in => literalSU3CollarChartTruncatedGaussianWeight
+          x₀ R (beta m) u_col u_ext
+            (su3GaussianScaleRadius (R + 2) (beta m)) u_in)
+  increment_bound : ∀ (m : ℕ) (hm : m ≤ mStar),
+    |((extraction m hm).toStepDatum).increment| ≤ C * q m
+
+theorem LiteralSU3UVNormalizedCollarExtractionPrefix.increment_bound
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    (source : LiteralSU3UVNormalizedCollarExtractionPrefix
+      x₀ R u_col u_ext) {m : ℕ} (hm : m ≤ source.mStar) :
+    |((source.extraction m hm).toStepDatum).increment| ≤ source.C * source.q m := by
+  exact source.increment_bound m
+
+def literalSU3UVNormalizedCollarExtractionPrefix_of_weld_source
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    (source : LiteralSU3WeakCouplingUVWeldSource) (mStar : ℕ)
+    (hbudget : source.betaStar ≤
+      source.beta0 - 2 * source.b₀ * (mStar : ℝ))
+    (extraction : ∀ m, m ≤ mStar,
+      LiteralSU3CoarsePlaquetteCollarExtractionRefSource
+        x₀ R (source.beta m) u_col u_ext
+          (fun u_in => literalSU3CollarChartTruncatedGaussianWeight
+            x₀ R (source.beta m) u_col u_ext
+              (su3GaussianScaleRadius (R + 2) (source.beta m)) u_in))
+    (C : ℝ) (hC : 0 ≤ C)
+    (hbound : ∀ (m : ℕ) (hm : m ≤ mStar),
+      |((extraction m hm).toStepDatum).increment| ≤ C * source.q m) :
+    LiteralSU3UVNormalizedCollarExtractionPrefix x₀ R u_col u_ext := by
+  have huv := uv_multiscale_of_weakCouplingExtraction source mStar hbudget
+  refine {
+    beta := source.beta
+    mStar := mStar
+    betaStar := source.betaStar
+    qStar := source.qStar
+    C := C
+    betaStar_pos := source.betaStar_pos
+    qStar_nonneg := source.qStar_nonneg
+    qStar_lt_one := source.qStar_lt_one
+    C_nonneg := hC
+    beta_ge_star := fun m hm => (huv m hm).1
+    q := source.q
+    q_bound := fun m hm => (huv m hm).2.2
+    extraction := extraction
+    increment_bound := ?_ }
+  intro m hm
+  exact hbound m hm
+
 /-! A constructor that makes the chart-specific carrier explicit.  The
 normalised estimate is the only place where the branch integrals live; the
 coarse holonomy and the reference-weight equality are then recorded in the

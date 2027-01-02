@@ -1,0 +1,11 @@
+import YangMills.LiteralSU3CoarsePlaquetteErrorScaleWeld
+
+namespace RequestProject.YangMills
+
+#check literalSU3CoarsePlaquette_errorConstant_le_normalizedError
+#check literalSU3CoarsePlaquette_remainder_bound_of_component_scale
+
+#print axioms literalSU3CoarsePlaquette_errorConstant_le_normalizedError
+#print axioms literalSU3CoarsePlaquette_remainder_bound_of_component_scale
+
+end RequestProject.YangMills

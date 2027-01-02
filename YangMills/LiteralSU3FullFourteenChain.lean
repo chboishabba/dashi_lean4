@@ -1,6 +1,7 @@
 import Mathlib
 import YangMills.LiteralSU3FourPillarWelds
 import YangMills.LiteralSU3WilsonRunningBetaSource
+import YangMills.SU3BidiSharedMiddleWeld
 
 /-!
 # Fourteen-item literal SU(3) source chain
@@ -290,5 +291,69 @@ def literalSU3FullFourteenClayPromotion : Bool := false
 
 theorem literalSU3FullFourteenClayPromotion_false :
     literalSU3FullFourteenClayPromotion = false := rfl
+
+
+/-! ## Typed BIDI weld for the full conditional chain -/
+
+/--
+The finite/UV certificate and the forward/backward BIDI construction are
+recorded on one object.  The source identity is retained as a field, so this
+weld cannot silently substitute a different E1 carrier.
+-/
+structure LiteralSU3FourteenBidiWeld
+    (State Obs Cluster : Type*)
+    [MeasurableSpace State] [TopologicalSpace State]
+    [OpensMeasurableSpace State]
+    [AddCommGroup Obs] [Module ℝ Obs]
+    [DecidableEq Cluster] where
+  certificate : LiteralSU3ConditionalClayCertificate
+  marked : CMP116WilsonMarkedExpansionLocalizationSource
+    State Obs Cluster
+  middle : SU3BidiSharedMiddle State Obs
+  source_identity :
+    literalWilsonForwardSource marked = middle.sameFamily.source
+  shared_edges :
+    Dense
+        (Submodule.span ℝ
+          (Set.range middle.sameFamily.centeredExcitationVector) :
+          Set middle.H) ∧
+      (¬ Nonempty
+        (SameHSubgapTransferWindow middle.sameFamily
+          middle.physicalTime))
+
+/--
+Construct the typed same-object weld from the conditional source packages and
+the BIDI source identity.  No continuum or infrared premise is manufactured
+here: those remain fields of LiteralSU3ConditionalClayCertificate.
+-/
+def clayFourDimensionalSU3YangMillsExistenceAndMassGap_of_source_packages_and_bidi
+    (B2 : Prop) (D1 : LiteralSU3D1InfraredSource)
+    (E1 : LiteralSU3E1WilsonSource)
+    (D2 : LiteralSU3D2SameE1Source)
+    (N1 : LiteralSU3N1SameE1Source)
+    {State Obs Cluster : Type*}
+    [MeasurableSpace State] [TopologicalSpace State]
+    [OpensMeasurableSpace State]
+    [AddCommGroup Obs] [Module ℝ Obs]
+    [DecidableEq Cluster]
+    (marked : CMP116WilsonMarkedExpansionLocalizationSource
+      State Obs Cluster)
+    (sameFamily : SameHOSCenteredMixedHalfRateWeld State Obs)
+    (hSameSource : literalWilsonForwardSource marked = sameFamily.source)
+    (physicalTime : WilsonPhysicalTimeStep) :
+    LiteralSU3FourteenBidiWeld State Obs Cluster := by
+  let certificate :=
+    clayFourDimensionalSU3YangMillsExistenceAndMassGap_of_source_packages
+      B2 D1 E1 D2 N1
+  let middle :=
+    SU3BidiSharedMiddle.fromMarkedLocalization
+      marked sameFamily hSameSource physicalTime
+  refine
+    { certificate := certificate
+      marked := marked
+      middle := middle
+      source_identity := hSameSource
+      shared_edges := ?_ }
+  exact middle.shared_middle_accepts_forward_and_backward_edges
 
 end RequestProject.YangMills

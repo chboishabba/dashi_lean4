@@ -1,0 +1,28 @@
+import YangMills.LiteralSU3ExpChartHaarTransport
+
+namespace RequestProject.YangMills
+
+#check su3NormalizedHaar_left_translation_map
+#check su3NormalizedHaar_left_translation_measurePreserving
+#check su3BackgroundChart_map_factorization
+#check su3BackgroundChart_pushforward_of_haar
+#check su3BackgroundChart_integral_reduction
+#check su3Chart_inverse_on_cost_ball
+#check LiteralSU3ExpChartHaarTransportData
+#check literalSU3ExpChartHaarTransportSource
+#check su3_expChart_haar_transport_background
+#check literalSU3BlockExpChartHaarTransport
+#check literalSU3BlockExpChartHaarTransport_has_136_modes
+#check su3_euclidean_chart_image_change_of_variables
+#check LiteralSU3HaarCoordinateDensitySource
+#check literalSU3HaarCoordinateDensitySource
+
+#print axioms su3NormalizedHaar_left_translation_map
+#print axioms su3BackgroundChart_pushforward_of_haar
+#print axioms literalSU3ExpChartHaarTransportSource
+#print axioms su3_expChart_haar_transport_background
+#print axioms literalSU3BlockExpChartHaarTransport
+#print axioms su3_euclidean_chart_image_change_of_variables
+#print axioms literalSU3HaarCoordinateDensitySource
+
+end RequestProject.YangMills

@@ -44,4 +44,8 @@ namespace RequestProject.YangMills
 #print axioms literalSU3SameE1MoscoRecovery_axiom
 #print axioms literalSU3SameE1RenormalizedObservable_axiom
 
+#check LiteralSU3FourteenBidiWeld
+#check clayFourDimensionalSU3YangMillsExistenceAndMassGap_of_source_packages_and_bidi
+#print axioms clayFourDimensionalSU3YangMillsExistenceAndMassGap_of_source_packages_and_bidi
+
 end RequestProject.YangMills

@@ -1,0 +1,11 @@
+import YangMills.LiteralSU3CoarsePlaquetteExactNormalizedSource
+
+namespace RequestProject.YangMills
+
+#check LiteralSU3CollarNormalizedSource.of_coarse_plaquette
+#check LiteralSU3CollarNormalizedSource.of_coarse_plaquette_F
+
+#print axioms LiteralSU3CollarNormalizedSource.of_coarse_plaquette
+#print axioms LiteralSU3CollarNormalizedSource.of_coarse_plaquette_F
+
+end RequestProject.YangMills

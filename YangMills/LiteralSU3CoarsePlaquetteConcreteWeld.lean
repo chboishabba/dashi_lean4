@@ -1512,6 +1512,27 @@ theorem LiteralSU3CoarsePlaquetteCollarExtractionRefSource.toStepDatum_increment
     |source.toStepDatum.increment| ≤ source.toStepDatum.bound := by
   exact literalSU3CollarStepDatum_increment_bound source.toStepDatum
 
+theorem LiteralSU3CoarsePlaquetteCollarExtractionRefSource.toStepDatum_increment_bound_of_error_scale
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {β : ℝ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    {q : LiteralSU3CollarFibre x₀ R → ℝ}
+    (source : LiteralSU3CoarsePlaquetteCollarExtractionRefSource
+      x₀ R β u_col u_ext q)
+    (scale : LiteralSU3WeakCouplingErrorScaleSource)
+    (hβ : scale.betaStar ≤ β)
+    (hscale : 2 * source.comparison.normalized.M *
+        source.comparison.normalized.δ +
+        source.comparison.normalized.ε ≤ scale.normalizedError β) :
+    |source.toStepDatum.increment| ≤ scale.Cerror / β := by
+  have hstep := source.toStepDatum_increment_bound
+  change |source.toStepDatum.increment| ≤
+    2 * source.comparison.normalized.M *
+        source.comparison.normalized.δ +
+      source.comparison.normalized.ε at hstep
+  exact hstep.trans ((scale.normalizedError_bound hβ))
+
 
 /-! ## The finite tree-gauge coercivity seam
 

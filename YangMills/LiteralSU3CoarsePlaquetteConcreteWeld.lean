@@ -453,6 +453,122 @@ theorem literalSU3CollarChartTruncatedGaussianWeight_bad_integral_eq_zero
   rw [literalSU3CollarChartTruncatedGaussianWeight_bad_indicator_eq_zero]
   simp
 
+/-! The normalization correction used when the Wilson denominator is over the
+whole fibre but the truncated reference denominator is over the good fibre. -/
+
+theorem abs_good_full_div_sub_good_div_le
+    {a zGood zBad M δ : ℝ}
+    (hGood : 0 < zGood) (hBad : 0 ≤ zBad) (hM : 0 ≤ M)
+    (hδ : 0 ≤ δ) (hNum : |a| ≤ M * zGood)
+    (hBadMass : zBad ≤ δ * (zGood + zBad)) :
+    |a / (zGood + zBad) - a / zGood| ≤ M * δ := by
+  have hFull : 0 < zGood + zBad := lt_of_lt_of_le hGood (le_add_of_nonneg_right hBad)
+  have hfrac : zBad / (zGood + zBad) ≤ δ := by
+    exact (div_le_iff₀ hFull).2 hBadMass
+  rw [div_sub_div, abs_div, abs_mul, abs_of_pos hGood]
+  have hden : 0 ≤ zGood + zBad := hFull.le
+  have hmain : |a| * zBad / ((zGood + zBad) * zGood) ≤ M * δ := by
+    calc
+      |a| * zBad / ((zGood + zBad) * zGood) =
+          (|a| / zGood) * (zBad / (zGood + zBad)) := by
+            field_simp [ne_of_gt hGood, ne_of_gt hFull]
+            ring
+      _ ≤ M * (zBad / (zGood + zBad)) := by
+        exact mul_le_mul_of_nonneg_right
+          (div_le_iff₀ hGood |>.2 hNum) (div_nonneg hBad hFull.le)
+      _ ≤ M * δ := mul_le_mul_of_nonneg_left hfrac hM
+  simpa [abs_sub_comm, sub_eq_add_neg, mul_comm, mul_left_comm, mul_assoc,
+    abs_of_nonneg hden] using hmain
+
+theorem truncated_reference_ratio_bound_of_branch_data
+    {M δ ε : ℝ} (hM : 0 ≤ M) (hδ : 0 ≤ δ) (hε : 0 ≤ ε)
+    {zGood zBad a b q : ℝ}
+    (hGood : 0 < zGood) (hBad : 0 ≤ zBad)
+    (hBadMass : zBad ≤ δ * (zGood + zBad))
+    (hNum : |a| ≤ M * zGood)
+    (hBadNumerator : |b / (zGood + zBad)| ≤ M * δ)
+    (hGoodRatio : |a / zGood - q| ≤ ε) :
+    |b / (zGood + zBad) + a / (zGood + zBad) - q| ≤
+      3 * M * δ + ε := by
+  have hnorm := abs_good_full_div_sub_good_div_le
+    hGood hBad hM hδ hNum hBadMass
+  calc
+    |b / (zGood + zBad) + a / (zGood + zBad) - q| =
+        |b / (zGood + zBad) +
+          (a / (zGood + zBad) - a / zGood) +
+          (a / zGood - q)| := by ring_nf
+    _ ≤ |b / (zGood + zBad)| +
+        |a / (zGood + zBad) - a / zGood| + |a / zGood - q| := by
+      calc
+        _ ≤ |b / (zGood + zBad) +
+            (a / (zGood + zBad) - a / zGood)| +
+              |a / zGood - q| := abs_add _ _
+        _ ≤ (|b / (zGood + zBad)| +
+            |a / (zGood + zBad) - a / zGood|) +
+              |a / zGood - q| := by
+          gcongr
+    _ ≤ M * δ + M * δ + ε := by
+      gcongr
+    _ = 2 * M * δ + ε := by ring
+    _ ≤ 3 * M * δ + ε := by nlinarith
+
+/-! A q-parameterized version of the coarse integral carrier.  The original
+`LiteralSU3CoarsePlaquetteCollarIntegralData` remains the specialization for
+the full quadratic Gaussian. -/
+
+structure LiteralSU3CoarsePlaquetteCollarIntegralRefData
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (β : ℝ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (q : LiteralSU3CollarFibre x₀ R → ℝ) where
+  W_coarse : LiteralSU3CollarFibre x₀ R → SU3Matrix
+  normalized : LiteralSU3NormalizedWilsonFibreEstimate
+    (su3CollarInternalHaar L x₀ R)
+  q_eq : ∀ u_in, normalized.q u_in = q u_in
+  observable_eq : ∀ u_in,
+    normalized.F u_in = literalSU3CoarsePlaquetteObservable
+      (W_coarse u_in)
+
+noncomputable def LiteralSU3CoarsePlaquetteCollarIntegralRefData.wilsonExpectation
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {β : ℝ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    {q : LiteralSU3CollarFibre x₀ R → ℝ}
+    (source : LiteralSU3CoarsePlaquetteCollarIntegralRefData
+      x₀ R β u_col u_ext q) : ℝ :=
+  (∫ u_in, source.normalized.F u_in * source.normalized.w u_in ∂
+    (su3CollarInternalHaar L x₀ R)) /
+  (∫ u_in, source.normalized.w u_in ∂(su3CollarInternalHaar L x₀ R))
+
+noncomputable def LiteralSU3CoarsePlaquetteCollarIntegralRefData.refExpectation
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {β : ℝ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    {q : LiteralSU3CollarFibre x₀ R → ℝ}
+    (source : LiteralSU3CoarsePlaquetteCollarIntegralRefData
+      x₀ R β u_col u_ext q) : ℝ :=
+  (∫ u_in, source.normalized.F u_in * source.normalized.q u_in ∂
+    (su3CollarInternalHaar L x₀ R)) /
+  (∫ u_in, source.normalized.q u_in ∂(su3CollarInternalHaar L x₀ R))
+
+theorem LiteralSU3CoarsePlaquetteCollarIntegralRefData.expectation_difference_bound
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {β : ℝ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    {q : LiteralSU3CollarFibre x₀ R → ℝ}
+    (source : LiteralSU3CoarsePlaquetteCollarIntegralRefData
+      x₀ R β u_col u_ext q) :
+    |source.wilsonExpectation - source.refExpectation| ≤
+      2 * source.normalized.M * source.normalized.δ +
+        source.normalized.ε := by
+  have h := source.normalized.ratio_bound (su3CollarInternalHaar L x₀ R)
+  simpa [LiteralSU3CoarsePlaquetteCollarIntegralRefData.wilsonExpectation,
+    LiteralSU3CoarsePlaquetteCollarIntegralRefData.refExpectation] using h
+
 /-! ## The finite tree-gauge coercivity seam
 
 The collar carrier has a concrete finite index type for internal non-tree

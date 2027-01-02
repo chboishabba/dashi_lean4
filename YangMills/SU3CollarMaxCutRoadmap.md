@@ -250,3 +250,35 @@ Still source inputs, not promoted by this cut:
 - the averaged bad-mass-to-normalized-ratio transport;
 - numerical (C,q) with (q<1);
 - beta remainder/IR crossover, E1, D2, and N1 physical sources.
+
+## 2027-01-02 selected-fibre source weld
+
+Added `LiteralSU3CollarSourceWeld.lean`.
+
+Closed in this cut:
+
+- `literalSU3CollarFullChartFibre` is the selected internal Wilson fibre whose
+  membership is exactly the four-link chart coverage predicate.
+- Membership transports directly to the chart/quadratic-action equality on the
+  assembled full Wilson configuration.
+- `literalSU3CollarLocalizedChartFibre` is the measurable preimage of the
+  existing literal cube-localization event, and its points are proved to
+  satisfy the four-link chart coverage predicate using the explicit four-edge
+  decomposition of every cube plaquette.
+- `LiteralSU3GaussianChartFloorData.denominator_floor` proves the fixed-fibre
+  Gaussian denominator floor from a measurable positive chart, its Gaussian
+  integrability source, and the local upper bound on the quadratic-plus-rest
+  action.
+- `normalized_bad_branch_bound` transports a weighted bad mass estimate into a
+  normalized observable ratio on the same probability measure.
+- `normalized_bad_branch_from_probability` specializes that transport to a
+  literal probability bad-event bound.
+- `LiteralSU3UniformNumericalSource.toMajorant` welds any proved numerical
+  `(C,q)` source into the existing trajectory majorant without changing the
+  indexed fibre.
+
+The remaining inputs are now isolated at the source boundary rather than
+hidden in a wrapper: a measurable full-fibre coverage/mass theorem, a concrete
+local action upper bound for the Gaussian chart floor, the Wilson-versus-
+Gaussian numerical inequality `q < 1`, and then the literal running-coupling,
+continuum OS, same-E1 Mosco/gap, and same-E1 renormalized cumulant sources.

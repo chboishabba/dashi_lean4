@@ -349,3 +349,44 @@ hidden in a wrapper: a measurable full-fibre coverage/mass theorem, a concrete
 local action upper bound for the Gaussian chart floor, the Wilson-versus-
 Gaussian numerical inequality `q < 1`, and then the literal running-coupling,
 continuum OS, same-E1 Mosco/gap, and same-E1 renormalized cumulant sources.
+
+
+## Running-beta/all-scale source weld (2027-01-02)
+
+Added `LiteralSU3WilsonRunningBetaSource.lean` and its audit test.
+
+This weld consumes the local normalized collar result without changing the
+Wilson carrier:
+
+- `LiteralSU3WilsonRunningBetaData` carries the literal beta recurrence,
+  weak-coupling floor, `Cβ / β` remainder estimate, and the legacy summable
+  remainder bound used by the existing trajectory consumer.
+- `literalSU3RunningBetaSource_ofWilsonTrajectory` proves the recurrence
+  iterate and the uniform remainder consequence from `β ≥ beta_star`.
+- `LiteralSU3WilsonCollarStepSource.of_error_radius` consumes the checked
+  local `q < 1` theorem.  `of_even_wilson` also transports the even-torus
+  weighted bad-mass theorem into that same finite Wilson step.
+- `LiteralSU3WilsonAllScaleRGSource` binds the per-scale collar q values,
+  beta trajectory, geometric majorant, and infrared tail on one source object,
+  and derives summability plus conversion to
+  `LiteralSU3SameTrajectoryRGIncrement`.
+
+These are source-native consumers, not fabricated physical inhabitants.  The
+actual `Cβ / β` Wilson remainder, uniform geometric majorant, and infrared
+tail remain explicit fields until proved from the literal RG calculation.
+
+### Exact next source obligations
+
+1. Inhabit `LiteralSU3WilsonRunningBetaData.remainder_bound` and prove its
+   crossover-domain validity from the normalized Wilson activity.
+2. Inhabit `LiteralSU3WilsonAllScaleRGSource.majorantC`,
+   `majorantQ`, `increment_bound`, and the tail fields for D1/KP.
+3. Prove changing-cutoff Wilson tightness, projective consistency, and
+   OS0/OS1/OS3/OS4/OS5 transport for E1.
+4. Identify the same-E1 OS Hilbert space and finite transfer operators; prove
+   Mosco/strong-resolvent recovery, vacuum projection continuity, and the
+   positive vacuum-orthogonal gap for D2.
+5. Define the same-E1 renormalized observable and prove the connected
+   four-point lower bound `κ₄ > 0` for N1.
+6. Wire those five inhabited source packages into the terminal theorem; keep
+   `clayYangMillsPromoted = false` until then.

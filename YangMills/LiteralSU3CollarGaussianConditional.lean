@@ -345,7 +345,10 @@ private lemma su3CollarInsertOnes_eq_on_cube
   · simp [ht]
   · simp [ht, hc]
 
-private lemma su3CollarInsertOnes_eq_on_nonInternal
+/-! The inserted Wilson field is independent of the internal fibre on every
+non-internal link.  This public form is used to identify the selected chart
+fibre with a product neighbourhood. -/
+theorem su3CollarInsertOnes_eq_on_nonInternal
     {L : ℕ} (x₀ : FourDimensionalTorusSite L) (R : ℕ)
     (u_in u_in' : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix)
     (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
@@ -472,7 +475,11 @@ private lemma su3_collar_insertOnes_measurable
         exact (measurable_pi_apply ⟨⟨(x, μ), ht⟩, h_cube⟩).comp
           (measurable_snd.comp measurable_snd)
 
-private lemma su3_collar_insertOnes_eq_tree_gauge_fixed
+/-! The collar insertion is already in the enlarged-cube tree gauge.  This is
+the public same-object lemma used by the chart-restricted source.  It is
+important that this is an identity of the actual Wilson carrier, rather than
+an assumed coordinatewise translation of an arbitrary gauge-fixed fibre. -/
+theorem su3_collar_insertOnes_eq_tree_gauge_fixed
     {L R : ℕ} [NeZero L] (hRL : R + 3 ≤ L) (x₀ : FourDimensionalTorusSite L)
     (u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix)
     (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)

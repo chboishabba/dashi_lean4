@@ -380,4 +380,137 @@ theorem literalSU3CollarContractionQ_lt_one_of_local_floor
     (literalSU3CollarNormalizedErrorConstant_lt_one_of_local_floor
       L R hM hδ hβ hr hz hfloor herr hε hgate)
 
+/-! ## Selected-fibre mass and the numerical scalar gate
+
+The chart-good fibre is not a product ball for arbitrary collar data: a bad
+boundary link makes the fibre empty.  The source below therefore takes the
+selected Wilson collar witness as an explicit subset inclusion.  This is the
+same-object condition needed by the physical trajectory and avoids replacing
+the gauge-fixed fibre by an unrelated unconstrained product chart.
+-/
+
+noncomputable def literalSU3CollarProductChartBall
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (s : ℝ) : Set (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) :=
+  Set.univ.pi (fun _ => su3ClassCostBall s)
+
+theorem literalSU3CollarProductChartBall_mass_pos
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    {s : ℝ} (hs : 0 < s) :
+    0 < ((su3CollarInternalHaar L x₀ R)
+      (literalSU3CollarProductChartBall x₀ R s)).toReal := by
+  classical
+  let μ : Measure SU3Matrix :=
+    (compactGroupNativeHaar SU3Matrix : Measure SU3Matrix)
+  have hball : 0 < μ (su3ClassCostBall s) := by
+    simpa [μ] using su3_class_cost_ball_haar_pos hs
+  have hball_real : 0 < (μ (su3ClassCostBall s)).toReal := by
+    simpa [μ] using su3_class_cost_ball_haar_toReal_pos hs
+  have hprod_ne_top :
+      (∏ _ : SU3CollarInternalNonTreeIndex L x₀ R,
+        μ (su3ClassCostBall s)) ≠ ⊤ := by
+    exact ENNReal.prod_ne_top (fun _ _ => MeasureTheory.measure_ne_top μ _)
+  unfold literalSU3CollarProductChartBall su3CollarInternalHaar
+  rw [MeasureTheory.Measure.pi_pi]
+  rw [ENNReal.toReal_prod]
+  simp only [Finset.prod_const]
+  exact pow_pos hball_real (Fintype.card (SU3CollarInternalNonTreeIndex L x₀ R))
+
+theorem literalSU3CollarChartGoodFibre_mass_lower_bound
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    {r s : ℝ} (hs : 0 < s)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hselected :
+      literalSU3CollarProductChartBall x₀ R s ⊆
+        literalSU3CollarChartGoodFibre x₀ R r u_col u_ext) :
+    0 < ((su3CollarInternalHaar L x₀ R)
+      (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext)).toReal := by
+  have hball := literalSU3CollarProductChartBall_mass_pos x₀ R hs
+  have hmono :
+      (su3CollarInternalHaar L x₀ R)
+          (literalSU3CollarProductChartBall x₀ R s) ≤
+        (su3CollarInternalHaar L x₀ R)
+          (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext) :=
+    MeasureTheory.measure_mono hselected
+  have hreal := ENNReal.toReal_mono
+    (MeasureTheory.measure_ne_top (su3CollarInternalHaar L x₀ R) _) hmono
+  exact lt_of_lt_of_le hball hreal
+
+/- A boundary failure is a genuine obstruction, not a missing Haar argument. -/
+theorem literalSU3CollarChartGoodFibre_empty_of_bad_boundary
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (hRL : R + 3 ≤ L) (r : ℝ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hbad : ∃ x μ, IsCubeLink x₀ (R + 2) x μ ∧
+      ¬ IsCollarInternalCubeLink x₀ R x μ ∧
+      ¬ (su3CubeTreeGaugeLinks x₀ (R + 2)
+          (su3CollarInsertOnes x₀ R (fun _ => 1) u_col u_ext) x μ ∈
+            su3ClassCostBall ((1 : ℝ) / 6) ∧
+        ‖su3ToOp (su3HermMatrix (literalSU3ChartLog
+          (su3CubeTreeGaugeLinks x₀ (R + 2)
+            (su3CollarInsertOnes x₀ R (fun _ => 1) u_col u_ext) x μ)))‖ ≤ r)) :
+    literalSU3CollarChartGoodFibre x₀ R r u_col u_ext = ∅ := by
+  ext u_in
+  constructor
+  · intro hu
+    obtain ⟨x, μ, hcube, hnot, hbad'⟩ := hbad
+    have hfixed := su3_collar_insertOnes_eq_tree_gauge_fixed
+      hRL x₀ u_in u_col u_ext
+    have hfixed' := su3_collar_insertOnes_eq_tree_gauge_fixed
+      hRL x₀ (fun _ => 1) u_col u_ext
+    have hsame := su3CollarInsertOnes_eq_on_nonInternal
+      x₀ R u_in (fun _ => 1) u_col u_ext hnot
+    have hEq :
+        su3CubeTreeGaugeLinks x₀ (R + 2)
+            (su3CollarInsertOnes x₀ R u_in u_col u_ext) x μ =
+          su3CubeTreeGaugeLinks x₀ (R + 2)
+            (su3CollarInsertOnes x₀ R (fun _ => 1) u_col u_ext) x μ := by
+      rw [hfixed, hfixed', hsame]
+    apply (hbad' (by
+      rw [← hEq]
+      exact hu x μ hcube)).elim
+  · intro hu
+    exact hu.elim
+
+theorem literalSU3CollarNormalizedErrorConstant_uniform_lt_one
+    (L R : ℕ) {β r M δ ε z : ℝ}
+    (hM : 0 ≤ M) (hδ : 0 ≤ δ) (hβ : 0 ≤ β) (hr : 0 ≤ r)
+    (hz : 0 < z)
+    (hfloor : z ≤ literalSU3CollarDenominatorFloor L β)
+    (herr : literalSU3CollarWeightErrorConstant R β r ≤ ε)
+    (hε : 0 ≤ ε)
+    (hδsmall : δ ≤ 1 / (8 * max M 1))
+    (hεsmall : ε ≤ z / (8 * max M 1)) :
+    literalSU3CollarNormalizedErrorConstant L R β r M δ < 1 := by
+  have hB : 0 < max M 1 := lt_of_lt_of_le zero_lt_one (le_max_right M 1)
+  have hMle : M ≤ max M 1 := le_max_left M 1
+  have hδterm : 2 * M * δ ≤ (1 : ℝ) / 4 := by
+    have h1 : M * δ ≤ max M 1 * δ :=
+      mul_le_mul_of_nonneg_right hMle hδ
+    have h2 : max M 1 * δ ≤ max M 1 * (1 / (8 * max M 1)) :=
+      mul_le_mul_of_nonneg_left hδsmall hB.le
+    have h3 : max M 1 * (1 / (8 * max M 1)) = (1 : ℝ) / 8 := by
+      field_simp [ne_of_gt hB]
+    nlinarith
+  have hquot : ε / z ≤ (1 : ℝ) / (8 * max M 1) := by
+    apply (div_le_iff₀ hz).2
+    have h1 : ε ≤ z / (8 * max M 1) := hεsmall
+    have h2 : z * ((1 : ℝ) / (8 * max M 1)) = z / (8 * max M 1) := by ring
+    rw [← h2]
+    exact h1
+  have hεterm : 2 * M * ε / z ≤ (1 : ℝ) / 4 := by
+    have h1 : M * (ε / z) ≤ max M 1 * (ε / z) :=
+      mul_le_mul_of_nonneg_right hMle (div_nonneg hε hz.le)
+    have h2 : max M 1 * (ε / z) ≤
+        max M 1 * (1 / (8 * max M 1)) :=
+      mul_le_mul_of_nonneg_left hquot hB.le
+    have h3 : max M 1 * (1 / (8 * max M 1)) = (1 : ℝ) / 8 := by
+      field_simp [ne_of_gt hB]
+    nlinarith
+  apply literalSU3CollarNormalizedErrorConstant_lt_one_of_local_floor
+    L R hM hδ hβ hr hz hfloor herr hε
+  nlinarith
+
 end RequestProject.YangMills

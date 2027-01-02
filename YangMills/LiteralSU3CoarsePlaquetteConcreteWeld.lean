@@ -398,6 +398,61 @@ theorem literalSU3CollarChartGoodFibre_not_mem_imp_bad_plaquette
   exact hnot (su3CollarChartGoodFibre_of_all_cube_plaquettes_small
     x₀ R hRL hr u_in u_col u_ext hnone)
 
+/-! ## Chart-truncated Gaussian reference
+
+The literal Gaussian density is positive on the whole compact fibre.  The
+following reference therefore keeps the chart restriction explicit instead
+of silently identifying it with the full Gaussian density used by
+`LiteralSU3CollarNormalizedSource`. -/
+
+noncomputable def literalSU3CollarChartTruncatedGaussianWeight
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (β : ℝ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (r : ℝ)
+    (u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) : ℝ :=
+  (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+    (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u_in
+
+theorem literalSU3CollarChartTruncatedGaussianWeight_bad_indicator_eq_zero
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (β r : ℝ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix) :
+    ((literalSU3CollarChartGoodFibre x₀ R r u_col u_ext)ᶜ).indicator
+        (literalSU3CollarChartTruncatedGaussianWeight x₀ R β u_col u_ext r) =
+      0 := by
+  funext u_in
+  by_cases hu : u_in ∈ literalSU3CollarChartGoodFibre x₀ R r u_col u_ext
+  · simp [Set.indicator_of_notMem hu, literalSU3CollarChartTruncatedGaussianWeight]
+  · simp [Set.indicator_of_mem hu, literalSU3CollarChartTruncatedGaussianWeight]
+
+theorem literalSU3CollarChartTruncatedGaussianWeight_good_indicator_eq
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (β r : ℝ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix) :
+    (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarChartTruncatedGaussianWeight x₀ R β u_col u_ext r) =
+      (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) := by
+  funext u_in
+  by_cases hu : u_in ∈ literalSU3CollarChartGoodFibre x₀ R r u_col u_ext
+  · simp [Set.indicator_of_mem hu, literalSU3CollarChartTruncatedGaussianWeight]
+  · simp [Set.indicator_of_notMem hu, literalSU3CollarChartTruncatedGaussianWeight]
+
+theorem literalSU3CollarChartTruncatedGaussianWeight_bad_integral_eq_zero
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (β r : ℝ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix) :
+    ∫ u_in, ((literalSU3CollarChartGoodFibre x₀ R r u_col u_ext)ᶜ).indicator
+        (literalSU3CollarChartTruncatedGaussianWeight x₀ R β u_col u_ext r) u_in ∂
+      (su3CollarInternalHaar L x₀ R) = 0 := by
+  rw [literalSU3CollarChartTruncatedGaussianWeight_bad_indicator_eq_zero]
+  simp
+
 /-! ## The finite tree-gauge coercivity seam
 
 The collar carrier has a concrete finite index type for internal non-tree

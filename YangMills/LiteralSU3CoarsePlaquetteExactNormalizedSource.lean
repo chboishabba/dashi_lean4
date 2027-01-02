@@ -15,6 +15,9 @@ noncomputable section
 
 namespace RequestProject.YangMills
 
+open MeasureTheory Set
+open scoped BigOperators
+
 def LiteralSU3CollarNormalizedSource.of_coarse_plaquette
     {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
     (β : ℝ)

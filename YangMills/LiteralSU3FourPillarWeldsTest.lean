@@ -1,0 +1,18 @@
+import YangMills.LiteralSU3FourPillarWelds
+
+namespace RequestProject.YangMills
+
+#check LiteralSU3WeakCouplingUVWeldSource.toUVSource
+#check uv_multiscale_of_weakCouplingExtraction
+#check literalSU3Wilson_uniform_plaquette_moments
+#check opNorm_le_exp_of_twoPoint_exp_decay
+#check su3_tree_fourPoint_c4_pos
+#check su3_tree_fourPoint_lower_bound
+
+#print axioms uv_multiscale_of_weakCouplingExtraction
+#print axioms literalSU3Wilson_uniform_plaquette_moments
+#print axioms opNorm_le_exp_of_twoPoint_exp_decay
+#print axioms su3_tree_fourPoint_c4_pos
+#print axioms su3_tree_fourPoint_lower_bound
+
+end RequestProject.YangMills

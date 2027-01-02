@@ -1,4 +1,5 @@
 import YangMills.LiteralSU3FullFourteenChain
+import YangMills.LiteralSU3CoarsePlaquetteExtractionAdapter
 
 namespace RequestProject.YangMills
 
@@ -40,13 +41,17 @@ namespace RequestProject.YangMills
 #print axioms literalSU3SameE1ConnectedFourPointNonzero
 #print axioms clayFourDimensionalSU3YangMillsExistenceAndMassGap_of_source_packages
 
-#print axioms literalSU3CoarsePlaquetteCoefficientExtraction_axiom
 #print axioms literalSU3InfraredCrossover_axiom
 #print axioms literalSU3WilsonE1ProjectiveLimit_axiom
 #print axioms literalSU3WilsonOS0OS1OS3OS4OS5_axiom
 #print axioms literalSU3SameE1HilbertIdentification_axiom
 #print axioms literalSU3SameE1MoscoRecovery_axiom
 #print axioms literalSU3SameE1RenormalizedObservable_axiom
+
+#check LiteralSU3CoarsePlaquetteComparisonData
+#check literalSU3CoarsePlaquetteExtractionSource_of_comparison
+#check literalSU3CoarsePlaquetteExtractionSource_of_comparison_remainder_bound
+#print axioms literalSU3CoarsePlaquetteExtractionSource_of_comparison_remainder_bound
 
 #check LiteralSU3FourteenBidiWeld
 #check clayFourDimensionalSU3YangMillsExistenceAndMassGap_of_source_packages_and_bidi

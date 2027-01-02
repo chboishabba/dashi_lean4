@@ -3,6 +3,7 @@ import YangMills.LiteralSU3FourPillarWelds
 import YangMills.LiteralSU3WilsonRunningBetaSource
 import YangMills.SU3BidiSharedMiddleWeld
 import YangMills.LiteralSU3FiniteExpTaylor
+import YangMills.LiteralSU3CoarsePlaquetteExtractionAdapter
 
 /-!
 # Fourteen-item literal SU(3) source chain
@@ -118,7 +119,6 @@ structure LiteralSU3FullFourteenPhysicalSource where
   same_e1_mosco_recovery : Prop
   same_e1_renormalized_observable : Prop
 
-axiom literalSU3CoarsePlaquetteCoefficientExtraction_axiom : Prop
 axiom literalSU3InfraredCrossover_axiom : Prop
 axiom literalSU3WilsonE1ProjectiveLimit_axiom : Prop
 axiom literalSU3WilsonOS0OS1OS3OS4OS5_axiom : Prop
@@ -126,10 +126,11 @@ axiom literalSU3SameE1HilbertIdentification_axiom : Prop
 axiom literalSU3SameE1MoscoRecovery_axiom : Prop
 axiom literalSU3SameE1RenormalizedObservable_axiom : Prop
 
-def literalSU3FullFourteenPhysicalSource :
+def literalSU3FullFourteenPhysicalSource
+    (coarse : LiteralSU3CoarsePlaquetteExtractionSource) :
     LiteralSU3FullFourteenPhysicalSource :=
   { coefficient_extraction :=
-      literalSU3CoarsePlaquetteCoefficientExtraction_axiom
+      coarse.remainder_bound
     infrared_crossover := literalSU3InfraredCrossover_axiom
     projective_continuum_limit := literalSU3WilsonE1ProjectiveLimit_axiom
     os0_os1_os3_os4_os5 := literalSU3WilsonOS0OS1OS3OS4OS5_axiom
@@ -161,6 +162,7 @@ structure LiteralSU3FullFourteenCertificate where
 
 def literalSU3FullFourteenChain
     (uv : LiteralSU3WeakCouplingUVWeldSource)
+    (coarse : LiteralSU3CoarsePlaquetteExtractionSource)
     (mStar : ℕ)
     (hbudget : uv.betaStar ≤ uv.beta0 - 2 * uv.b₀ * (mStar : ℝ))
     (legacy_bound : ∀ m, |uv.remainder m| ≤ 1 / (m + 1 : ℝ) ^ 2)
@@ -183,7 +185,7 @@ def literalSU3FullFourteenChain
   refine
     { item01_running_beta := ∀ m, running.beta m = uv.beta m
       item02_coefficient_extraction :=
-        literalSU3CoarsePlaquetteCoefficientExtraction_axiom
+        coarse.remainder_bound
       item03_uv_remainder := ∀ m, |running.remainder m| ≤ running.Cβ / running.beta m
       item04_uv_majorant := ∀ m ≤ mStar, uv.q m ≤ uv.qStar
       item05_ir_crossover := literalSU3InfraredCrossover_axiom
@@ -205,7 +207,7 @@ def literalSU3FullFourteenChain
         n1_source.c₄ / (2 * β) ≤ |tree β + remainder β| ∧
           0 < n1_source.c₄ / (2 * β)
       item14_terminal_weld :=
-        literalSU3CoarsePlaquetteCoefficientExtraction_axiom ∧
+        coarse.remainder_bound ∧
           literalSU3InfraredCrossover_axiom ∧
           literalSU3WilsonE1ProjectiveLimit_axiom ∧
           literalSU3WilsonOS0OS1OS3OS4OS5_axiom ∧

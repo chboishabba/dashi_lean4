@@ -1,0 +1,40 @@
+import YangMills.LiteralSU3NormalizedWilsonFullChain
+
+namespace RequestProject.YangMills
+
+#check literalSU3CollarWilsonWeight_integrable
+#check literalSU3CollarGaussianWeight_integrable
+#check literalSU3Collar_local_denominator_floor
+#check LiteralSU3NormalizedWilsonFibreEstimate.ratio_bound
+#check LiteralSU3NormalizedWilsonFibreEstimate.ratio_bound_using_floor
+#check LiteralSU3UniformCollarMajorant.toRG
+#check LiteralSU3UniformCollarMajorant.tsum_bound
+#check LiteralSU3InfraredCrossoverMajorant.tail_summable
+#check literalSU3FullChain_e1_converges
+#check literalSU3FullChain_same_object
+#check literalSU3FullChain_d2_gap_source
+#check literalSU3FullChain_n1_nonGaussian
+#check literalSU3FullChainClayPromotion_false
+#check LiteralSU3ContinuumOSSource.continuumMeasure
+#check LiteralSU3ContinuumOSSource.marginal_tight
+#check LiteralSU3ContinuumOSSource.projective_prefix
+#check LiteralSU3ContinuumOSSource.os2
+#check literalSU3SameE1MoscoGapSource_same_value
+#check literalSU3SameE1RenormalizedUrsellSource_nonGaussian
+
+#print axioms literalSU3CollarWilsonWeight_integrable
+#print axioms literalSU3CollarGaussianWeight_integrable
+#print axioms literalSU3Collar_local_denominator_floor
+#print axioms LiteralSU3NormalizedWilsonFibreEstimate.ratio_bound
+#print axioms LiteralSU3UniformCollarMajorant.toRG
+#print axioms literalSU3FullChain_e1_converges
+#print axioms literalSU3FullChain_d2_gap_source
+#print axioms literalSU3FullChain_n1_nonGaussian
+#print axioms LiteralSU3ContinuumOSSource.marginal_tight
+#print axioms LiteralSU3ContinuumOSSource.projective_prefix
+#print axioms LiteralSU3ContinuumOSSource.os2
+
+-- The terminal audit remains fail-closed by construction.
+#eval literalSU3FullChainClayPromotion
+
+end RequestProject.YangMills

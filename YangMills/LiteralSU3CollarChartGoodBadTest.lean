@@ -1,0 +1,16 @@
+import YangMills.LiteralSU3CollarChartGoodBad
+
+namespace RequestProject.YangMills
+
+#check literalSU3ChartLog
+#check measurable_literalSU3ChartCubeQuadAction
+#check literalSU3ChartCubeQuadAction_eq_of_coverage
+#check literalSU3CollarQuadAction_aemeasurable_on_chart
+#check literalSU3CollarGoodFiber_indicator_error
+#check literalSU3CollarGoodBranch_ratio_bound
+
+#print axioms measurable_literalSU3ChartCubeQuadAction
+#print axioms literalSU3CollarGoodFiber_indicator_error
+#print axioms literalSU3CollarGoodBranch_ratio_bound
+
+end RequestProject.YangMills

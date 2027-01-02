@@ -12,6 +12,7 @@ namespace RequestProject.YangMills
 #check LiteralSU3GaussianChartFloorData.denominator_floor
 #check normalized_bad_branch_bound
 #check normalized_bad_branch_from_probability
+#check literalSU3CollarBadObservable_from_literal_probability
 #check LiteralSU3UniformNumericalSource.toMajorant
 
 #print axioms literalSU3CollarFullChartFibre_chart_action_eq
@@ -21,5 +22,6 @@ namespace RequestProject.YangMills
 #print axioms LiteralSU3GaussianChartFloorData.denominator_floor
 #print axioms normalized_bad_branch_bound
 #print axioms normalized_bad_branch_from_probability
+#print axioms literalSU3CollarBadObservable_from_literal_probability
 
 end RequestProject.YangMills

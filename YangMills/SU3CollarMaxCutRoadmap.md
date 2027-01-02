@@ -273,6 +273,10 @@ Closed in this cut:
   normalized observable ratio on the same probability measure.
 - `normalized_bad_branch_from_probability` specializes that transport to a
   literal probability bad-event bound.
+- `literalSU3CollarBadObservable_from_literal_probability` consumes the
+  existing even-torus Wilson small-field probability theorem and produces the
+  normalized bad-observable mass estimate on the literal Wilson probability
+  measure.
 - `LiteralSU3UniformNumericalSource.toMajorant` welds any proved numerical
   `(C,q)` source into the existing trajectory majorant without changing the
   indexed fibre.

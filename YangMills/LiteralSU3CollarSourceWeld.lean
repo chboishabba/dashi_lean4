@@ -288,6 +288,39 @@ theorem normalized_bad_branch_from_probability
     (integrable_const _) (fun _ => by norm_num) hFbad' hmass
   simpa using h
 
+theorem literalSU3CollarBadObservable_from_literal_probability
+    (L : ℕ) [NeZero L] {R : ℕ} (hRL : R + 3 ≤ L)
+    (hEven : Even L) (x₀ : FourDimensionalTorusSite L)
+    {β δ M : ℝ} (hδ : 0 < δ)
+    (hβ : su3GaussianCubeBeta (R + 2) δ ≤ β)
+    (hE : MeasurableSet (su3CollarSmallFieldEvent L x₀ R β))
+    (F : FourDimensionalGroupLinks SU3Matrix L → ℝ)
+    (hM : 0 ≤ M) (hF : ∀ links, |F links| ≤ M)
+    (hFbad : Integrable
+      ((su3CollarSmallFieldEvent L x₀ R β)ᶜ.indicator F)
+      ((su3FiniteWilsonProbability L β
+        (by linarith [su3_gaussian_cube_beta_ge_one (R + 2) δ]) :
+        ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+        Measure (FourDimensionalGroupLinks SU3Matrix L))) :
+    |∫ links,
+        (su3CollarSmallFieldEvent L x₀ R β)ᶜ.indicator F links
+        ∂((su3FiniteWilsonProbability L β
+          (by linarith [su3_gaussian_cube_beta_ge_one (R + 2) δ]) :
+          ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L)) :
+          Measure (FourDimensionalGroupLinks SU3Matrix L))| ≤ M * δ := by
+  let hβ0 : 0 ≤ β := by
+    linarith [su3_gaussian_cube_beta_ge_one (R + 2) δ]
+  let μ : Measure (FourDimensionalGroupLinks SU3Matrix L) :=
+    (su3FiniteWilsonProbability L β hβ0 :
+      ProbabilityMeasure (FourDimensionalGroupLinks SU3Matrix L))
+  have hbad : (μ (su3CollarSmallFieldEvent L x₀ R β)ᶜ).toReal ≤ δ := by
+    dsimp [μ, hβ0]
+    exact literalSU3CollarWeightedBadMass_from_literal_probability
+      L hRL hEven x₀ hδ hβ hE
+  exact normalized_bad_branch_from_probability μ F
+    (su3CollarSmallFieldEvent L x₀ R β)ᶜ hM (by linarith)
+    hE.compl hF hFbad hbad
+
 /-! ## 4. Uniform numerical source interface -/
 
 structure LiteralSU3UniformNumericalSource where

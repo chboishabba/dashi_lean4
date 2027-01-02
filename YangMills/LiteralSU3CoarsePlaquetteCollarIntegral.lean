@@ -1,5 +1,6 @@
 import Mathlib
-import YangMills.LiteralSU3CoarsePlaquetteExtractionAdapter
+import YangMills.LiteralSU3NormalizedWilsonFullChain
+import YangMills.LiteralSU3WeakCouplingExtractionAndClayInputs
 import YangMills.LiteralSU3NormalizedWilsonFullChain
 
 /-!
@@ -144,3 +145,4 @@ theorem LiteralSU3CoarsePlaquetteCollarIntegralData.expectation_difference_bound
   nlinarith
 
 end RequestProject.YangMills
+

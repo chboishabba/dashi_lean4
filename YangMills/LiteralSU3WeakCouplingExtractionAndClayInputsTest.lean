@@ -1,0 +1,16 @@
+import YangMills.LiteralSU3WeakCouplingExtractionAndClayInputs
+
+namespace RequestProject.YangMills
+
+#check literalSU3CoarsePlaquetteObservable_abs_le_two
+#check LiteralSU3CoarsePlaquetteExtractionSource.remainder_bound
+#check LiteralSU3WeakCouplingErrorScaleSource.normalizedError_bound
+#check LiteralSU3CoarsePlaquetteExtractionSource.remainder_bound_of_error_scale
+#check clayFourDimensionalSU3YangMillsExistenceAndMassGap
+
+#print axioms literalSU3CoarsePlaquetteObservable_abs_le_two
+#print axioms LiteralSU3CoarsePlaquetteExtractionSource.remainder_bound
+#print axioms LiteralSU3WeakCouplingErrorScaleSource.normalizedError_bound
+#print axioms clayFourDimensionalSU3YangMillsExistenceAndMassGap
+
+end RequestProject.YangMills

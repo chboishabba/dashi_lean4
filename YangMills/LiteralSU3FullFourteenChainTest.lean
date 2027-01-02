@@ -1,0 +1,41 @@
+import YangMills.LiteralSU3FullFourteenChain
+
+namespace RequestProject.YangMills
+
+#check LiteralSU3WeakCouplingUVWeldSource.toRunningBetaData
+#check runningBetaData_of_weakCouplingExtraction_remainder
+#check uv_majorant_of_weakCouplingExtraction
+#check uv_majorant_q_le
+#check literalSU3WilsonE1Tightness_of_plaquette_moments
+#check literalSU3D2_finite_transfer_bound
+#check literalSU3N1_finite_tree_lower_bound
+#check literalSU3FullFourteenChain
+#check literalSU3FullFourteenChain_item01
+#check literalSU3FullFourteenChain_item03
+#check literalSU3FullFourteenChain_item04
+#check literalSU3FullFourteenChain_item06
+#check literalSU3FullFourteenChain_item11
+#check literalSU3FullFourteenChain_item13
+
+#print axioms runningBetaData_of_weakCouplingExtraction_remainder
+#print axioms uv_majorant_of_weakCouplingExtraction
+#print axioms literalSU3WilsonE1Tightness_of_plaquette_moments
+#print axioms literalSU3D2_finite_transfer_bound
+#print axioms literalSU3N1_finite_tree_lower_bound
+#print axioms literalSU3FullFourteenChain
+#print axioms literalSU3FullFourteenChain_item01
+#print axioms literalSU3FullFourteenChain_item03
+#print axioms literalSU3FullFourteenChain_item04
+#print axioms literalSU3FullFourteenChain_item06
+#print axioms literalSU3FullFourteenChain_item11
+#print axioms literalSU3FullFourteenChain_item13
+
+#print axioms literalSU3CoarsePlaquetteCoefficientExtraction_axiom
+#print axioms literalSU3InfraredCrossover_axiom
+#print axioms literalSU3WilsonE1ProjectiveLimit_axiom
+#print axioms literalSU3WilsonOS0OS1OS3OS4OS5_axiom
+#print axioms literalSU3SameE1HilbertIdentification_axiom
+#print axioms literalSU3SameE1MoscoRecovery_axiom
+#print axioms literalSU3SameE1RenormalizedObservable_axiom
+
+end RequestProject.YangMills

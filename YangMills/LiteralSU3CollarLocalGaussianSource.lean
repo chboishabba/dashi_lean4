@@ -474,6 +474,183 @@ theorem literalSU3CollarChartGoodFibre_empty_of_bad_boundary
   · intro hu
     exact hu.elim
 
+private theorem literalSU3ChartLog_one_eq_zero :
+    literalSU3ChartLog (1 : SU3Matrix) = 0 := by
+  have hball : (1 : SU3Matrix) ∈ su3ClassCostBall ((1 : ℝ) / 6) := by
+    change su3ClassCost (1 : SU3Matrix) < 1 / 6
+    rw [su3_class_cost_one]
+    norm_num
+  have hlog : su3LogCoords (1 : SU3Matrix) = 0 := by
+    have h0_chart : su3ExpChart (0 : Fin 8 → ℝ) = 1 := by
+      apply Subtype.ext
+      apply su3ToOp.injective
+      have h0 : Complex.I • su3ToOp (su3HermMatrix (0 : Fin 8 → ℝ)) = 0 := by
+        rw [map_zero, map_zero]
+        ext x
+        simp
+      change su3ToOp (su3ToOp.symm
+        (NormedSpace.exp (Complex.I • su3ToOp (su3HermMatrix 0)))) =
+        su3ToOp (1 : Matrix (Fin 3) (Fin 3) ℂ)
+      rw [StarAlgEquiv.apply_symm_apply, h0, NormedSpace.exp_zero, map_one]
+    have hnorm0 : ‖su3ToOp (su3HermMatrix (0 : Fin 8 → ℝ))‖ < Real.pi := by
+      rw [map_zero, map_zero, norm_zero]
+      exact Real.pi_pos
+    simpa [h0_chart] using su3_logCoords_su3ExpChart_eq hnorm0
+  simp [literalSU3ChartLog, hball, hlog]
+
+/-! The selected collar event is a source-native boundary condition.  It is
+strong enough to control every non-internal link, while the product ball
+controls the internal links.  No fixed arbitrary exterior fibre is used. -/
+theorem goodCollar_productBall_subset_chartFibre
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (hRL : R + 3 ≤ L) {β r s : ℝ}
+    (hs : 0 < s) (hsle : s ≤ 1 / 6) (hr : 0 ≤ r)
+    (hlog : (Real.pi / 2) * Real.sqrt (6 * s) ≤ r)
+    (hboundary : su3GaussianScaleRadius (R + 2) β ≤ r)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hcol : u_col ∈ su3CollarSmallFieldColSet L x₀ R β) :
+    literalSU3CollarProductChartBall x₀ R s ⊆
+      literalSU3CollarChartGoodFibre x₀ R r u_col u_ext := by
+  intro u_in hu_in x μ hcube
+  have hfixed := su3_collar_insertOnes_eq_tree_gauge_fixed
+    hRL x₀ u_in u_col u_ext
+  by_cases hinternal : IsCollarInternalCubeLink x₀ R x μ
+  · by_cases htree : IsCubeTreeEdge x₀ (R + 2) x μ
+    · have hvalue :
+          su3CollarInsertOnes x₀ R u_in u_col u_ext x μ = 1 := by
+        dsimp [su3CollarInsertOnes, su3CubeTreeGaugeInsertOnes]
+        simp [htree]
+      rw [hfixed]
+      rw [hvalue]
+      refine ⟨?_, ?_⟩
+      · exact by
+          change su3ClassCost (1 : SU3Matrix) < 1 / 6
+          rw [su3_class_cost_one]
+          norm_num
+      · rw [literalSU3ChartLog_one_eq_zero]
+        simp [hr]
+    · let e : SU3CubeNonTreeIndex L x₀ (R + 2) := ⟨(x, μ), htree⟩
+      let ei : SU3CollarInternalNonTreeIndex L x₀ R := ⟨e, hinternal⟩
+      have hvalue :
+          su3CollarInsertOnes x₀ R u_in u_col u_ext x μ = u_in ei := by
+        dsimp [ei, e, su3CollarInsertOnes, su3CubeTreeGaugeInsertOnes,
+          su3CollarSplitCombine]
+        simp [htree, hinternal]
+      have hball : u_in ei ∈ su3ClassCostBall s := (Set.mem_pi.mp hu_in) ei
+      have hop := (su3_logCoords_op_norm_bounds_of_ball hball).2
+      rw [hfixed, hvalue]
+      refine ⟨lt_of_lt_of_le hball hsle, ?_⟩
+      · rw [show literalSU3ChartLog (u_in ei) = su3LogCoords (u_in ei) by
+          simp [literalSU3ChartLog, hball]]
+        exact hop.trans hlog
+  · have hsame := su3CollarInsertOnes_eq_on_nonInternal
+      x₀ R u_in (fun _ => 1) u_col u_ext hinternal
+    have hfixed_one := su3_collar_insertOnes_eq_tree_gauge_fixed
+      hRL x₀ (fun _ => 1) u_col u_ext
+    rw [hfixed, hsame, hfixed_one]
+    by_cases htree : IsCubeTreeEdge x₀ (R + 2) x μ
+    · simp [su3CollarInsertOnes, su3CubeTreeGaugeInsertOnes, htree,
+        literalSU3ChartLog_one_eq_zero, hr]
+    · have hcol_idx :
+          (⟨⟨(x, μ), htree⟩, hcube, hinternal⟩ :
+            SU3CollarBoundaryNonTreeIndex L x₀ R) := by
+        exact ⟨⟨(x, μ), htree⟩, hcube, hinternal⟩
+      have hpred := (Set.mem_pi.mp hcol) hcol_idx
+      dsimp [su3CollarSmallFieldLinkPred] at hpred
+      have hball :
+          su3CollarInsertOnes x₀ R (fun _ => 1) u_col u_ext x μ ∈
+            su3ClassCostBall ((1 : ℝ) / 6) := by
+        dsimp [su3CollarInsertOnes, su3CubeTreeGaugeInsertOnes,
+          su3CollarSplitCombine]
+        simp [htree, hcube, hinternal]
+        exact hpred.1
+      refine ⟨hball, ?_⟩
+      have hnorm :
+          ‖su3ToOp (su3HermMatrix
+            (su3LogCoords (su3CollarInsertOnes x₀ R (fun _ => 1)
+              u_col u_ext x μ)))‖ ≤
+            su3GaussianScaleRadius (R + 2) β := by
+        dsimp [su3CollarInsertOnes, su3CubeTreeGaugeInsertOnes,
+          su3CollarSplitCombine]
+        simp [htree, hcube, hinternal]
+        exact hpred.2.1
+      have hlog_eq :
+          literalSU3ChartLog
+            (su3CollarInsertOnes x₀ R (fun _ => 1) u_col u_ext x μ) =
+          su3LogCoords
+            (su3CollarInsertOnes x₀ R (fun _ => 1) u_col u_ext x μ) := by
+        simp [literalSU3ChartLog, hball]
+      rw [hlog_eq]
+      exact hnorm.trans hboundary
+
+theorem goodCollar_productBall_subset_chartFibre_gaussian
+    {L : ℕ} [NeZero L] (hEven : Even L)
+    (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (hRL : R + 3 ≤ L) {δ β : ℝ} (hδ : 0 < δ)
+    (hβ : su3GaussianCubeBeta (R + 2) δ ≤ β)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hcol : u_col ∈ su3CollarSmallFieldColSet L x₀ R β) :
+    let r := su3GaussianScaleRadius (R + 2) β
+    let s := min (1 / 6 : ℝ) ((2 * r / Real.pi) ^ 2 / 6)
+    literalSU3CollarProductChartBall x₀ R s ⊆
+      literalSU3CollarChartGoodFibre x₀ R r u_col u_ext := by
+  let r : ℝ := su3GaussianScaleRadius (R + 2) β
+  let s : ℝ := min (1 / 6 : ℝ) ((2 * r / Real.pi) ^ 2 / 6)
+  have hr : 0 < r := by
+    dsimp [r]
+    exact su3_gaussian_scale_radius_pos (R + 2)
+      ((su3_gaussian_cube_beta_ge_two (R + 2) δ).trans hβ)
+  have hs : 0 < s := by
+    dsimp [s]
+    apply lt_min (by norm_num)
+    positivity
+  have hsle : s ≤ 1 / 6 := by dsimp [s]; exact min_le_left _ _
+  have hlog : (Real.pi / 2) * Real.sqrt (6 * s) ≤ r := by
+    have hpi : 0 < Real.pi := Real.pi_pos
+    have hs2 : s ≤ (2 * r / Real.pi) ^ 2 / 6 := by
+      dsimp [s]
+      exact min_le_right _ _
+    have hnonneg : 0 ≤ 2 * r / Real.pi := by positivity
+    have hsroot : Real.sqrt (6 * s) ≤ 2 * r / Real.pi := by
+      apply (Real.sqrt_le_iff).2
+      constructor
+      · positivity
+      · nlinarith
+    dsimp [r]
+    calc
+      (Real.pi / 2) * Real.sqrt (6 * s) ≤
+          (Real.pi / 2) * (2 * r / Real.pi) :=
+        mul_le_mul_of_nonneg_left hsroot (by positivity)
+      _ = r := by field_simp [ne_of_gt Real.pi_pos]
+  exact goodCollar_productBall_subset_chartFibre x₀ R hRL hs hsle hr.le hlog
+    (le_rfl) u_col u_ext hcol
+
+theorem literalSU3CollarChartGoodFibre_gaussian_mass_pos
+    {L : ℕ} [NeZero L] (hEven : Even L)
+    (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (hRL : R + 3 ≤ L) {δ β : ℝ} (hδ : 0 < δ)
+    (hβ : su3GaussianCubeBeta (R + 2) δ ≤ β)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hcol : u_col ∈ su3CollarSmallFieldColSet L x₀ R β) :
+    0 < ((su3CollarInternalHaar L x₀ R)
+      (literalSU3CollarChartGoodFibre x₀ R
+        (su3GaussianScaleRadius (R + 2) β) u_col u_ext)).toReal := by
+  have hr : 0 < su3GaussianScaleRadius (R + 2) β :=
+    su3_gaussian_scale_radius_pos (R + 2)
+      ((su3_gaussian_cube_beta_ge_two (R + 2) δ).trans hβ)
+  let s : ℝ := min (1 / 6 : ℝ)
+    ((2 * su3GaussianScaleRadius (R + 2) β / Real.pi) ^ 2 / 6)
+  have hs : 0 < s := by
+    dsimp [s]
+    apply lt_min (by norm_num)
+    positivity
+  apply literalSU3CollarChartGoodFibre_mass_lower_bound x₀ R hs u_col u_ext
+  simpa [s] using goodCollar_productBall_subset_chartFibre_gaussian
+    hEven x₀ R hRL hδ hβ u_col u_ext hcol
+
 theorem literalSU3CollarNormalizedErrorConstant_uniform_lt_one
     (L R : ℕ) {β r M δ ε z : ℝ}
     (hM : 0 ≤ M) (hδ : 0 ≤ δ) (hβ : 0 ≤ β) (hr : 0 ≤ r)
@@ -511,5 +688,104 @@ theorem literalSU3CollarNormalizedErrorConstant_uniform_lt_one
   apply literalSU3CollarNormalizedErrorConstant_lt_one_of_local_floor
     L R hM hδ hβ hr hz hfloor herr hε
   nlinarith
+
+/-! ## An explicit finite Wilson/Gaussian error scale
+
+The radius below is chosen from the already available local denominator
+floor.  Thus the cubic Wilson remainder is made small by ordered-field
+arithmetic; no arbitrary fixed boundary fibre is identified with a product
+chart.  The selected-collar inclusion above supplies that separate
+same-object hypothesis. -/
+
+noncomputable def literalSU3CollarErrorRadius
+    (R : ℕ) (β M z : ℝ) : ℝ :=
+  min 1 (z / (48 * max M 1 * (R + 3 : ℝ) ^ 4 * β *
+    su3FourFactorProdConst 1))
+
+theorem literalSU3CollarErrorRadius_pos
+    (R : ℕ) {β M z : ℝ} (hβ : 0 < β) (hM : 0 ≤ M) (hz : 0 < z) :
+    0 < literalSU3CollarErrorRadius R β M z := by
+  unfold literalSU3CollarErrorRadius
+  apply lt_min (by norm_num)
+  have hC : 0 < su3FourFactorProdConst 1 := by
+    unfold su3FourFactorProdConst
+    positivity
+  positivity
+
+theorem literalSU3CollarWeightErrorConstant_at_errorRadius
+    (R : ℕ) {β M z : ℝ} (hβ : 0 < β) (hM : 0 ≤ M) (hz : 0 < z) :
+    literalSU3CollarWeightErrorConstant R β
+        (literalSU3CollarErrorRadius R β M z) ≤
+      z / (8 * max M 1) := by
+  let A : ℝ := z / (48 * max M 1 * (R + 3 : ℝ) ^ 4 * β *
+    su3FourFactorProdConst 1)
+  let r : ℝ := literalSU3CollarErrorRadius R β M z
+  have hC : 0 < su3FourFactorProdConst 1 := by
+    unfold su3FourFactorProdConst
+    positivity
+  have hB : 0 < max M 1 := lt_of_lt_of_le zero_lt_one (le_max_right M 1)
+  have hR : 0 < (R + 3 : ℝ) ^ 4 := by positivity
+  have hA : 0 < A := by
+    dsimp [A]
+    positivity
+  have hr0 : 0 ≤ r := (literalSU3CollarErrorRadius_pos R hβ hM hz).le
+  have hr1 : r ≤ 1 := by
+    dsimp [r, literalSU3CollarErrorRadius]
+    exact min_le_left _ _
+  have hrA : r ≤ A := by
+    dsimp [r, literalSU3CollarErrorRadius, A]
+    exact min_le_right _ _
+  have hr3 : r ^ 3 ≤ A := by
+    by_cases hA1 : A ≤ 1
+    · have hre : r = A := by
+        dsimp [r, literalSU3CollarErrorRadius]
+        exact min_eq_right hA1
+      rw [hre]
+      have h1mA : 0 ≤ 1 - A := sub_nonneg.mpr hA1
+      have h1pA : 0 ≤ 1 + A := by linarith
+      have hprod : 0 ≤ A * (1 - A) * (1 + A) :=
+        mul_nonneg (mul_nonneg hA.le h1mA) h1pA
+      nlinarith
+    · have h1A : 1 ≤ A := le_of_not_ge hA1
+      have hre : r = 1 := by
+        dsimp [r, literalSU3CollarErrorRadius]
+        exact min_eq_left h1A
+      rw [hre]
+      exact h1A
+  have hCmono : su3FourFactorProdConst r ≤ su3FourFactorProdConst 1 :=
+    su3_fourFactorProdConst_mono hr0 hr1
+  unfold literalSU3CollarWeightErrorConstant
+  have hcoef : 0 ≤ 6 * (R + 3 : ℝ) ^ 4 * β := by positivity
+  calc
+    6 * (R + 3 : ℝ) ^ 4 * β *
+        (su3FourFactorProdConst r * r ^ 3) ≤
+      6 * (R + 3 : ℝ) ^ 4 * β *
+        (su3FourFactorProdConst 1 * r ^ 3) := by
+          gcongr
+    _ ≤ 6 * (R + 3 : ℝ) ^ 4 * β *
+        (su3FourFactorProdConst 1 * A) := by
+          gcongr
+    _ = z / (8 * max M 1) := by
+      dsimp [A]
+      field_simp [ne_of_gt hB, ne_of_gt hR, ne_of_gt hβ, ne_of_gt hC] <;> ring
+
+theorem literalSU3CollarNormalizedErrorConstant_at_errorRadius_lt_one
+    (L R : ℕ) {β M δ z : ℝ}
+    (hβ : 0 < β) (hM : 0 ≤ M) (hδ : 0 ≤ δ) (hz : 0 < z)
+    (hfloor : z ≤ literalSU3CollarDenominatorFloor L β)
+    (hδsmall : δ ≤ 1 / (8 * max M 1)) :
+    literalSU3CollarNormalizedErrorConstant L R β
+        (literalSU3CollarErrorRadius R β M z) M δ < 1 := by
+  have hr : 0 ≤ literalSU3CollarErrorRadius R β M z :=
+    (literalSU3CollarErrorRadius_pos R hβ hM hz).le
+  have herr : literalSU3CollarWeightErrorConstant R β
+      (literalSU3CollarErrorRadius R β M z) ≤
+      z / (8 * max M 1) :=
+    literalSU3CollarWeightErrorConstant_at_errorRadius R hβ hM hz
+  apply literalSU3CollarNormalizedErrorConstant_uniform_lt_one
+    L R hM hδ hβ.le hr hz hfloor herr
+  · positivity
+  · exact hδsmall
+  · exact le_rfl
 
 end RequestProject.YangMills

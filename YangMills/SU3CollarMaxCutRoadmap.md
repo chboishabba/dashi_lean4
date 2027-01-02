@@ -216,6 +216,65 @@ The divergent chart branch and PR #133 remain unmerged. The collar branch contai
 
 `clayYangMillsPromoted` remains `false`.
 
+## Local Gaussian source cut landed
+
+`LiteralSU3CollarLocalGaussianSource.lean` now exposes the source-native
+restricted target that was missing from the previous weld:
+
+- explicit finite upper bound for the collar rest action;
+- explicit `48 * β * (R + 3)^4 * r^2` upper bound for the quadratic cube
+  action on the measurable chart-good fibre;
+- Gaussian weight `AEMeasurable` and integrability on that restricted fibre;
+- a restricted Gaussian denominator floor retaining the chart mass;
+- the ordered-field theorem reducing the concrete normalized `q < 1` gate to
+  one displayed local-floor/error inequality.
+
+The theorem is deliberately restricted to the chart-good fibre.  It does not
+assert global `su3LogCoords` measurability or turn the local scalar gate into
+a uniform RG theorem.
+
+The constructor `LiteralSU3RestrictedGaussianFloorData.of_good_fibre` now
+packages the explicit finite action upper bound and a supplied positive chart
+mass into the denominator-floor source.  The next phase is therefore not a
+carrier weld.  Its exact source obligations are:
+
+1. prove a uniform lower bound for that chart mass along the selected Wilson
+   trajectory;
+2. instantiate the scalar gate
+   `2 * M * δ + 2 * M * ε / z < 1` and obtain numerical `C` and `q < 1`;
+3. prove the literal running-coupling remainder and infrared crossover;
+4. prove the actual Wilson E1 tightness/cylinder source and OS0, OS1, OS3,
+   OS4, OS5 on the same changing-cutoff law;
+5. identify the same E1 OS Hilbert space, prove Mosco/strong-resolvent
+   recovery, and transfer a positive vacuum-orthogonal gap;
+6. define the same-E1 renormalized observable and prove a surviving connected
+   four-point lower bound `κ₄ > 0`.
+
+The final five items remain physical source inputs.  This branch does not
+replace them with terminal axioms or promote `clayYangMillsPromoted`.
+
+## Next phase exact lemmas after this cut
+
+1. Prove a same-trajectory lower bound for the **mass** of the chart-good
+   fibre, uniform in the selected collar/exterior data; the current floor
+   consumes that positive mass explicitly.
+2. Instantiate the local error ratio
+   `2 * M * δ + 2 * M * ε / z < 1` with the Gaussian radius and the literal
+   Wilson trajectory, yielding numerical `C` and `q` rather than a supplied
+   scalar inequality.
+3. Prove the running-coupling remainder and the post-crossover majorant for
+   that same trajectory.
+4. Supply the actual Wilson cylinder moment/tightness source and transport
+   OS0, OS1, OS3, OS4, and OS5 on the same E1 limit.
+5. Supply same-E1 transfer-operator identification, Mosco/strong-resolvent
+   recovery, vacuum projection continuity, and a positive vacuum-orthogonal
+   gap.
+6. Supply the same-E1 renormalized observable and a uniform surviving
+   connected four-point lower bound `κ₄ > 0`.
+
+Items 3--6 remain physical source inputs.  No terminal theorem is promoted by
+this roadmap update.
+
 
 The trajectory source now exposes its concrete normalized increment bound,
 absolute-sum bound, and finite-prefix convergence directly.  Thus the

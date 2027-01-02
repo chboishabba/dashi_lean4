@@ -376,6 +376,141 @@ theorem literalSU3CoarsePlaquetteCollarExtractionSource_of_normalized_remainder_
   exact (literalSU3CoarsePlaquetteCollarExtractionSource_of_normalized
     source c_ext).remainder_bound
 
+/-! ## The finite tree-gauge coercivity seam
+
+The collar carrier has a concrete finite index type for internal non-tree
+links, but it does not identify that type with `Fin 136`, nor does it expose a
+public fundamental-cycle decomposition.  The following definitions keep that
+geometry on the literal carrier.  The witness record is the exact finite
+geometric input needed by the Gaussian bad-branch estimate; the consumer below
+is axiom-free and reduces the gap to the cycle-to-plaquette and quadratic-form
+fields of the witness.
+-/
+
+noncomputable def literalSU3CollarTreeGaugeCoordinateNorm
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix)
+    (e : SU3CollarInternalNonTreeIndex L x₀ R) : ℝ :=
+  ‖su3ToOp (su3HermMatrix (su3LogCoords
+    (su3CubeTreeGaugeLinks x₀ (R + 2)
+      (su3CollarInsertOnes x₀ R u_in u_col u_ext) e.1.1 e.1.2)))‖
+
+noncomputable def literalSU3CollarTreeGaugePlaquetteCost
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix)
+    (p : FourDimensionalTorusSite L × Fin 4 × Fin 4) : ℝ :=
+  su3ClassCost (fourDimensionalPlaquette
+    (su3CollarInsertOnes x₀ R u_in u_col u_ext) p.1 p.2.1 p.2.2)
+
+structure LiteralSU3CollarTreeGaugeQuadraticGapData
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (β r : ℝ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix) where
+  Ktree : ℝ
+  cquad : ℝ
+  Ktree_pos : 0 < Ktree
+  cquad_pos : 0 < cquad
+  radius_nonneg : 0 ≤ r
+  outside_coordinate :
+    ∀ u_in, u_in ∉ literalSU3CollarChartGoodFibre x₀ R r u_col u_ext,
+      ∃ e, r ≤ literalSU3CollarTreeGaugeCoordinateNorm
+        x₀ R u_col u_ext u_in e
+  cycle_to_plaquette :
+    ∀ u_in e, ∃ p ∈ su3CollarInPlaquetteSet L x₀ R,
+      literalSU3CollarTreeGaugeCoordinateNorm
+          x₀ R u_col u_ext u_in e ≤
+        Ktree * literalSU3CollarTreeGaugePlaquetteCost
+          x₀ R u_col u_ext u_in p
+  plaquette_quadratic_lower :
+    ∀ u_in p, p ∈ su3CollarInPlaquetteSet L x₀ R,
+      cquad * (literalSU3CollarTreeGaugePlaquetteCost
+        x₀ R u_col u_ext u_in p) ^ 2 ≤
+        su3CubeQuadAction L x₀ (R + 2)
+          (su3CollarInsertOnes x₀ R u_in u_col u_ext) β
+
+theorem nonTreeLink_norm_le_sum_plaquette_dist
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    {β r : ℝ}
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (data : LiteralSU3CollarTreeGaugeQuadraticGapData
+      x₀ R β r u_col u_ext)
+    (u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix)
+    (e : SU3CollarInternalNonTreeIndex L x₀ R) :
+    ∃ p ∈ su3CollarInPlaquetteSet L x₀ R,
+      literalSU3CollarTreeGaugeCoordinateNorm
+          x₀ R u_col u_ext u_in e ≤
+        data.Ktree * literalSU3CollarTreeGaugePlaquetteCost
+          x₀ R u_col u_ext u_in p := by
+  exact data.cycle_to_plaquette u_in e
+
+theorem su3CollarQuadAction_ge_of_not_mem_chartGoodFibre
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    {β r : ℝ}
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (data : LiteralSU3CollarTreeGaugeQuadraticGapData
+      x₀ R β r u_col u_ext)
+    (u_in : SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hnot : u_in ∉ literalSU3CollarChartGoodFibre x₀ R r u_col u_ext) :
+    data.cquad * (r / data.Ktree) ^ 2 ≤
+      su3CubeQuadAction L x₀ (R + 2)
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) β := by
+  rcases data.outside_coordinate u_in hnot with ⟨e, he⟩
+  rcases nonTreeLink_norm_le_sum_plaquette_dist
+    x₀ R u_col u_ext data u_in e with ⟨p, hp, hcycle⟩
+  let d := literalSU3CollarTreeGaugePlaquetteCost
+    x₀ R u_col u_ext u_in p
+  have hd : 0 ≤ d := (su3_class_cost_bounds _).1
+  have hK : 0 ≤ data.Ktree := data.Ktree_pos.le
+  have hr : 0 ≤ r := data.radius_nonneg
+  have hKd : 0 ≤ data.Ktree * d := mul_nonneg hK hd
+  have hrd : r ≤ data.Ktree * d := le_trans he (by simpa [d] using hcycle)
+  have hprod : 0 ≤ (data.Ktree * d - r) * (data.Ktree * d + r) :=
+    mul_nonneg (sub_nonneg.mpr hrd) (add_nonneg hKd hr)
+  have hsquare : r ^ 2 / data.Ktree ^ 2 ≤ d ^ 2 := by
+    apply (div_le_iff₀ (sq_pos_of_pos data.Ktree_pos)).2
+    nlinarith [hprod]
+  have hscaled : data.cquad * (r / data.Ktree) ^ 2 ≤ data.cquad * d ^ 2 := by
+    rw [div_pow]
+    exact mul_le_mul_of_nonneg_left hsquare data.cquad_pos.le
+  have hquad := data.plaquette_quadratic_lower u_in p hp
+  simpa [d] using hscaled.trans hquad
+
+theorem literalSU3CollarGaussianFixedFibreBadBound_of_cycle_data
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    {β r z : ℝ} (hβ : 0 ≤ β) (hz : 0 < z)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (data : LiteralSU3CollarTreeGaugeQuadraticGapData
+      x₀ R β r u_col u_ext)
+    (gaussianMeasurability :
+      LiteralSU3GaussianWeightMeasurabilitySource x₀ R β u_col u_ext)
+    (hfloor : z ≤ ∫ u_in,
+      literalSU3CollarGaussianWeight x₀ R β u_col u_ext u_in ∂
+        (su3CollarInternalHaar L x₀ R)) :
+    ∫ u_in, (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext)ᶜ.indicator
+      (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u_in ∂
+      (su3CollarInternalHaar L x₀ R) ≤
+      Real.exp (-(data.cquad * (r / data.Ktree) ^ 2)) / z * ∫ u_in,
+        literalSU3CollarGaussianWeight x₀ R β u_col u_ext u_in ∂
+          (su3CollarInternalHaar L x₀ R) := by
+  apply literalSU3CollarFullGaussianFixedFibreBadBound_of_gap
+    x₀ R hβ (mul_nonneg data.cquad_pos.le (sq_nonneg _)) hz
+    u_col u_ext gaussianMeasurability
+  · intro u_in hnot
+    have hquad := su3CollarQuadAction_ge_of_not_mem_chartGoodFibre
+      x₀ R u_col u_ext data u_in hnot
+    exact hquad.trans (le_add_of_nonneg_right
+      (su3CollarRestAction_nonneg L x₀ R
+        (su3CollarInsertOnes x₀ R (fun _ => 1) u_col u_ext) hβ))
+  · exact hfloor
+
 /-! ## Branch bookkeeping on the actual normalized fibre
 
 The following two results are deliberately separated from the physical tail

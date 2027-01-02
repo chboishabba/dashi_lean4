@@ -1,0 +1,18 @@
+import YangMills.LiteralSU3FractionalUVAndGap
+
+open RequestProject.YangMills
+
+#check log_rpow_three_halves_le
+#check fractional_log_sqrt_remainder_le
+#check LiteralSU3FractionalUVComparisonSource.quarter_bound
+#check vacuum_orthogonal_recovery_orthogonal
+#check vacuum_orthogonal_recovery_close
+#check generator_gap_of_hasDerivAt_slope
+#check generator_gap_of_hasDerivAt_semigroup
+#check LiteralSU3SmallBetaCharacterSource.polymer_decay
+#check LiteralSU3SmallBetaCharacterSource.kp_summable
+
+#print axioms log_rpow_three_halves_le
+#print axioms vacuum_orthogonal_recovery_orthogonal
+#print axioms generator_gap_of_hasDerivAt_semigroup
+#print axioms LiteralSU3SmallBetaCharacterSource.polymer_decay

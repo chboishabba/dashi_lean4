@@ -178,7 +178,7 @@ theorem literalSU3CollarQuadAction_aemeasurable_on_chart
 
 /-- The literal good-fibre pointwise error, now exposed as a branch theorem. -/
 theorem literalSU3CollarGoodFiber_pointwise_error
-    {L R : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L)
+    {L R : ℕ} [NeZero L] (hRL : R + 3 ≤ L) (x₀ : FourDimensionalTorusSite L)
     {β r : ℝ} (hβ : 0 ≤ β) (hr : 0 ≤ r)
     (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
     (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
@@ -187,10 +187,10 @@ theorem literalSU3CollarGoodFiber_pointwise_error
     |literalSU3CollarWilsonWeight x₀ R β u_col u_ext u_in -
         literalSU3CollarGaussianWeight x₀ R β u_col u_ext u_in| ≤
       literalSU3CollarWeightErrorConstant R β r :=
-  literalSU3Collar_good_fiber_pointwise_error hβ hr u_col u_ext u_in hgood
+  literalSU3Collar_good_fiber_pointwise_error hRL x₀ hβ hr u_col u_ext u_in hgood
 
 theorem literalSU3CollarGoodFiber_indicator_error
-    {L R : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L)
+    {L R : ℕ} [NeZero L] (hRL : R + 3 ≤ L) (x₀ : FourDimensionalTorusSite L)
     {β r : ℝ} (hβ : 0 ≤ β) (hr : 0 ≤ r)
     (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
     (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
@@ -204,14 +204,14 @@ theorem literalSU3CollarGoodFiber_indicator_error
   by_cases hgood : u_in ∈ literalSU3CollarGoodFiber x₀ R r u_col
   · simp only [Set.indicator_of_mem hgood]
     exact literalSU3CollarGoodFiber_pointwise_error
-      x₀ hβ hr u_col u_ext u_in hgood
+      hRL x₀ hβ hr u_col u_ext u_in hgood
   · simp only [Set.indicator_of_notMem hgood, sub_zero, abs_zero]
     exact (abs_nonneg _).trans (by
       unfold literalSU3CollarWeightErrorConstant
       positivity)
 
 theorem literalSU3CollarGoodBranch_ratio_bound
-    {L R : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L)
+    {L R : ℕ} [NeZero L] (hRL : R + 3 ≤ L) (x₀ : FourDimensionalTorusSite L)
     {β r M : ℝ} (hβ : 0 ≤ β) (hr : 0 ≤ r) (hM : 0 ≤ M)
     (F : (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) → ℝ)
     (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
@@ -287,7 +287,7 @@ theorem literalSU3CollarGoodBranch_ratio_bound
     ((literalSU3CollarGoodFiber x₀ R r u_col).indicator
       (literalSU3CollarGaussianWeight x₀ R β u_col u_ext))
     hM hF
-    (literalSU3CollarGoodFiber_indicator_error x₀ hβ hr u_col u_ext)
+    (literalSU3CollarGoodFiber_indicator_error hRL x₀ hβ hr u_col u_ext)
     hFw hFq hw hq hZw hZq hNq
 
 end RequestProject.YangMills

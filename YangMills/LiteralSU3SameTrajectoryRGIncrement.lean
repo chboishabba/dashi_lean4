@@ -25,7 +25,8 @@ selected trajectory, not a global contraction assertion over unrelated
 cutoffs.
 -/
 
-open Filter
+open Filter MeasureTheory
+open scoped BigOperators Topology
 
 namespace RequestProject.YangMills
 
@@ -133,7 +134,7 @@ structure LiteralSU3SameTrajectoryRGIncrement where
 /-- The finite-prefix value carried by the same RG trajectory. -/
 noncomputable def sameTrajectoryPartialValue
     (src : LiteralSU3SameTrajectoryRGIncrement) (n : ℕ) : ℝ :=
-  ∑ m in Finset.range n, src.increment m
+  ∑ m ∈ Finset.range n, src.increment m
 
 /-- The limiting value of the same trajectory. -/
 noncomputable def sameTrajectoryContinuumValue

@@ -94,14 +94,20 @@ private theorem measurable_literalSU3CollarInsertOnes
   · simp only [dif_neg ht]
     by_cases h_in : IsCollarInternalCubeLink x₀ R x μ
     · simp only [dif_pos h_in]
-      exact (measurable_pi_apply ⟨⟨(x, μ), ht⟩, h_in⟩).comp measurable_fst
+      exact (measurable_pi_apply
+        (⟨⟨(x, μ), ht⟩, h_in⟩ : SU3CollarInternalNonTreeIndex L x₀ R)).comp
+        measurable_fst
     · simp only [dif_neg h_in]
       by_cases h_cube : IsCubeLink x₀ (R + 2) x μ
       · simp only [dif_pos h_cube]
-        exact (measurable_pi_apply ⟨⟨(x, μ), ht⟩, h_cube, h_in⟩).comp
+        exact (measurable_pi_apply
+          (⟨⟨(x, μ), ht⟩, h_cube, h_in⟩ :
+            SU3CollarBoundaryNonTreeIndex L x₀ R)).comp
           (measurable_fst.comp measurable_snd)
       · simp only [dif_neg h_cube]
-        exact (measurable_pi_apply ⟨⟨(x, μ), ht⟩, h_cube⟩).comp
+        exact (measurable_pi_apply
+          (⟨⟨(x, μ), ht⟩, h_cube⟩ :
+            SU3CollarExternalNonTreeIndex L x₀ R)).comp
           (measurable_snd.comp measurable_snd)
 
 theorem measurable_literalSU3CollarWilsonWeight
@@ -115,8 +121,7 @@ theorem measurable_literalSU3CollarWilsonWeight
       su3CollarInsertOnes x₀ R u_in u_col u_ext) := by
     exact measurable_literalSU3CollarInsertOnes L x₀ R |>.comp
       (measurable_id.prodMk (measurable_const.prodMk measurable_const))
-  exact Real.measurable_exp.comp
-    ((su3_four_dimensional_class_action_measurable L β).comp hinsert).neg
+  exact (su3_four_dimensional_class_action_measurable L β).comp hinsert
 
 theorem literalSU3CollarWilsonWeight_denominator_floor
     {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
@@ -152,8 +157,9 @@ theorem literalSU3CollarWilsonWeight_denominator_floor
     have hact' : fourDimensionalClassAction L su3ClassCost
         (su3CollarInsertOnes x₀ R u_in u_col u_ext) β ≤
         12 * β * (L ^ 4 : ℝ) := by
-      simpa [su3_four_dimensional_plaquette_set_card, mul_assoc,
-        mul_comm, mul_left_comm] using hact
+      rw [su3_four_dimensional_plaquette_set_card] at hact
+      push_cast at hact
+      linarith
     unfold literalSU3CollarDenominatorFloor w
     dsimp [literalSU3CollarWilsonWeight]
     exact Real.exp_le_exp.mpr (neg_le_neg hact')
@@ -162,8 +168,7 @@ theorem literalSU3CollarWilsonWeight_denominator_floor
         ∫ _u_in, literalSU3CollarDenominatorFloor L β ∂μ := by
       rw [integral_const, probReal_univ, one_smul]
     _ ≤ ∫ u_in, w u_in ∂μ :=
-      integral_mono (integrable_const _) hw_int
-        (Filter.Eventually.of_forall hpoint)
+      integral_mono (integrable_const _) hw_int hpoint
 
 theorem literalSU3CollarDenominatorFloor_pos
     (L : ℕ) (β : ℝ) :
@@ -174,7 +179,7 @@ theorem literalSU3CollarDenominatorFloor_pos
 /-! ## The literal good-fibre pointwise estimate -/
 
 theorem literalSU3Collar_good_fiber_pointwise_error
-    {L R : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L)
+    {L R : ℕ} [NeZero L] (hRL : R + 3 ≤ L) (x₀ : FourDimensionalTorusSite L)
     {β r : ℝ} (hβ : 0 ≤ β) (hr : 0 ≤ r)
     (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
     (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
@@ -191,7 +196,16 @@ theorem literalSU3Collar_good_fiber_pointwise_error
     hβ hr
     (by
       intro x μ hxm
-      simpa using hcubegood x μ hxm)
+      have heq_link :
+          su3CubeTreeGaugeLinks x₀ (R + 2)
+            (su3CollarInsertOnes x₀ R u_in u_col u_ext) x μ =
+          su3CubeTreeGaugeLinks x₀ (R + 2)
+            (su3CollarInsertOnes x₀ R u_in u_col (fun _ => 1)) x μ := by
+        rw [su3_collar_insertOnes_eq_tree_gauge_fixed hRL x₀ u_in u_col u_ext,
+          su3_collar_insertOnes_eq_tree_gauge_fixed hRL x₀ u_in u_col (fun _ => 1)]
+        exact su3CollarInsertOnes_eq_on_cube_public x₀ R u_in u_col u_ext (fun _ => 1) hxm
+      rw [heq_link]
+      exact hcubegood x μ hxm)
   have hrest0 := su3CollarRestAction_nonneg L x₀ R
     (su3CollarInsertOnes x₀ R (fun _ => 1) u_col u_ext) hβ
   have hrestle : Real.exp (-(su3CollarRestAction L x₀ R
@@ -205,7 +219,7 @@ theorem literalSU3Collar_good_fiber_pointwise_error
       literalSU3CollarWilsonWeight x₀ R β u_col u_ext u_in -
         literalSU3CollarGaussianWeight x₀ R β u_col u_ext u_in =
       (Real.exp (-(su3CollarInAction L x₀ R
-        (su3CollarInsertOnes x₀ R u_in u_col (fun _ => 1)) β)) -
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) β)) -
         Real.exp (-(su3CubeQuadAction L x₀ (R + 2)
           (su3CollarInsertOnes x₀ R u_in u_col u_ext) β))) *
         Real.exp (-(su3CollarRestAction L x₀ R
@@ -213,19 +227,22 @@ theorem literalSU3Collar_good_fiber_pointwise_error
     unfold literalSU3CollarWilsonWeight literalSU3CollarGaussianWeight
     rw [su3_collar_action_split L x₀ R]
     simp only [neg_add, Real.exp_add]
-    rw [su3_collar_inAction_indep_ext L x₀ R u_in u_col u_ext (fun _ => 1) β]
     rw [su3_collar_restAction_indep_in L x₀ R u_in (fun _ => 1) u_col u_ext β]
     ring
   rw [hrewrite, abs_mul, abs_of_nonneg hrestnn]
   calc
     |Real.exp (-(su3CollarInAction L x₀ R
-        (su3CollarInsertOnes x₀ R u_in u_col (fun _ => 1)) β)) -
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) β)) -
         Real.exp (-(su3CubeQuadAction L x₀ (R + 2)
           (su3CollarInsertOnes x₀ R u_in u_col u_ext) β))| *
         Real.exp (-(su3CollarRestAction L x₀ R
           (su3CollarInsertOnes x₀ R (fun _ => 1) u_col u_ext) β)) ≤
         literalSU3CollarWeightErrorConstant R β r * 1 :=
-      mul_le_mul hweight hrestle (abs_nonneg _) (by positivity)
+      mul_le_mul hweight hrestle hrestnn
+        (by
+          have hconst := su3FourFactorProdConst_nonneg hr
+          unfold literalSU3CollarWeightErrorConstant
+          positivity)
     _ = literalSU3CollarWeightErrorConstant R β r := by ring
 
 /-! ## Concrete `C` and contraction `q` -/
@@ -252,7 +269,7 @@ theorem literalSU3Collar_concrete_Q_nonneg
   unfold literalSU3CollarContractionQ literalSU3CollarNormalizedErrorConstant
     literalSU3CollarWeightErrorConstant literalSU3CollarDenominatorFloor
   have hconst : 0 ≤ su3FourFactorProdConst r := by
-    exact su3FourFactorProdConst_nonneg r
+    exact su3FourFactorProdConst_nonneg hr
   have hE : 0 ≤ 6 * (R + 3 : ℝ) ^ 4 * β *
       (su3FourFactorProdConst r * r ^ 3) := by positivity
   positivity

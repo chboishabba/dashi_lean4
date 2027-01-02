@@ -1,4 +1,4 @@
-import YangMills.LiteralSU3CollarGaussianConditional
+import YangMills.LiteralSU3CollarConditionalCancellation
 
 noncomputable section
 
@@ -88,18 +88,30 @@ theorem su3_collar_gibbs_fubini_identity
     dsimp [split_fn, su3CollarSplitCombine]
     by_cases h_in : IsCollarInternalCubeLink x₀ R e.1.1 e.1.2
     · simp only [dif_pos h_in]
-      exact (measurable_pi_apply ⟨e, h_in⟩).comp measurable_fst
+      exact (measurable_pi_apply
+        (⟨e, h_in⟩ : SU3CollarInternalNonTreeIndex L x₀ R)).comp measurable_fst
     · simp only [dif_neg h_in]
       by_cases h_cube : IsCubeLink x₀ (R + 2) e.1.1 e.1.2
       · simp only [dif_pos h_cube]
-        exact (measurable_pi_apply ⟨e, h_cube, h_in⟩).comp
+        exact (measurable_pi_apply
+          (⟨e, h_cube, h_in⟩ : SU3CollarBoundaryNonTreeIndex L x₀ R)).comp
           (measurable_fst.comp measurable_snd)
       · simp only [dif_neg h_cube]
-        exact (measurable_pi_apply ⟨e, h_cube⟩).comp
+        exact (measurable_pi_apply
+          (⟨e, h_cube⟩ : SU3CollarExternalNonTreeIndex L x₀ R)).comp
           (measurable_snd.comp measurable_snd)
+  change (∫ y, (G_weight ∘ su3CubeTreeGaugeInsertOnes x₀ (R + 2)) y ∂Measure.map split_fn
+    ((su3CollarInternalHaar L x₀ R).prod
+      ((su3CollarBoundaryHaar L x₀ R).prod (su3CollarExternalHaar L x₀ R)))) = _
   rw [integral_map hsplit_meas.aemeasurable
     (hG_weight_meas.comp
       (su3_cube_tree_gauge_insertOnes_measurable L x₀ (R + 2))).aestronglyMeasurable]
+  haveI : IsProbabilityMeasure (su3CollarInternalHaar L x₀ R) := by
+    dsimp [su3CollarInternalHaar]; infer_instance
+  haveI : IsProbabilityMeasure (su3CollarBoundaryHaar L x₀ R) := by
+    dsimp [su3CollarBoundaryHaar]; infer_instance
+  haveI : IsProbabilityMeasure (su3CollarExternalHaar L x₀ R) := by
+    dsimp [su3CollarExternalHaar]; infer_instance
   have hG_prod_int :
       Integrable
         (fun p :
@@ -116,7 +128,7 @@ theorem su3_collar_gibbs_fubini_identity
       (max M 0) ?_
     refine Filter.Eventually.of_forall fun p => ?_
     dsimp [G_weight]
-    rw [Real.norm_eq_abs, abs_mul,
+    rw [abs_mul,
       abs_of_pos (su3_wilson_weight_bounded L β hβ _).1]
     have hG1 :
         |G (su3CollarInsertOnes x₀ R p.1 p.2.1 p.2.2)| ≤ max M 0 :=
@@ -133,15 +145,5 @@ theorem su3_collar_gibbs_fubini_identity
         ((su3CollarBoundaryHaar L x₀ R).prod
           (su3CollarExternalHaar L x₀ R)))) = _
   rw [MeasureTheory.integral_prod_symm _ hG_prod_int]
-  refine integral_congr_ae (Filter.Eventually.of_forall fun q => ?_)
-  have hnum_eq :
-      (∫ u_in, G_weight (su3CollarInsertOnes x₀ R u_in q.1 q.2)
-          ∂(su3CollarInternalHaar L x₀ R)) =
-        ∫ u_in, G (su3CollarInsertOnes x₀ R u_in q.1 q.2) *
-          Real.exp (-(fourDimensionalClassAction L su3ClassCost
-            (su3CollarInsertOnes x₀ R u_in q.1 q.2) β))
-          ∂(su3CollarInternalHaar L x₀ R) := by
-    rfl
-  rw [hnum_eq]
 
 end RequestProject.YangMills

@@ -134,7 +134,7 @@ theorem literalSU3CollarChartGoodFibre_indicator_weight_error
   · have hneutral := literalSU3CollarChartGoodFibre_subset_literalSU3CollarGoodFiber
       x₀ R hRL u_col u_ext u_in hu
     simpa [Set.indicator_of_mem hu] using
-      literalSU3Collar_good_fiber_pointwise_error x₀ hβ hr u_col u_ext u_in hneutral
+      literalSU3Collar_good_fiber_pointwise_error hRL x₀ hβ hr u_col u_ext u_in hneutral
   · simp [Set.indicator_of_notMem hu]
 
 theorem literalSU3CollarFullWilsonGoodFibreFloor_of_internal_floor

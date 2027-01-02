@@ -1359,6 +1359,32 @@ def literalSU3UVNormalizedCollarExtractionPrefix_of_weld_source
   intro m hm
   exact hbound m hm
 
+def literalSU3UVChartExtractionFamily_of_even_small_field_collar
+    {L : ℕ} [NeZero L] (hEven : Even L)
+    {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    (hRL : R + 3 ≤ L) {δ : ℝ} (hδ : 0 < δ)
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    (source : LiteralSU3WeakCouplingUVWeldSource) (mStar : ℕ)
+    (hbeta : ∀ (m : ℕ) (_ : m ≤ mStar),
+      su3GaussianCubeBeta (R + 2) δ ≤ source.beta m)
+    (hcol : ∀ (m : ℕ) (_ : m ≤ mStar),
+      u_col ∈ su3CollarSmallFieldColSet L x₀ R (source.beta m))
+    (gaussian : ∀ (m : ℕ) (_ : m ≤ mStar),
+      LiteralSU3GaussianWeightMeasurabilitySource
+        x₀ R (source.beta m) u_col u_ext)
+    (c_ext : ℝ) :
+    ∀ (m : ℕ) (_ : m ≤ mStar),
+      LiteralSU3CoarsePlaquetteCollarExtractionRefSource
+        x₀ R (source.beta m) u_col u_ext
+          (fun u_in => literalSU3CollarChartTruncatedGaussianWeight
+            x₀ R (source.beta m) u_col u_ext
+              (su3GaussianScaleRadius (R + 2) (source.beta m)) u_in) := by
+  intro m hm
+  exact literalSU3CoarsePlaquetteCollarExtractionRefSource_of_even_small_field_collar
+    hEven x₀ R hRL hδ (hbeta m hm) u_col u_ext (hcol m hm)
+      (gaussian m hm) c_ext
+
 /-! A constructor that makes the chart-specific carrier explicit.  The
 normalised estimate is the only place where the branch integrals live; the
 coarse holonomy and the reference-weight equality are then recorded in the

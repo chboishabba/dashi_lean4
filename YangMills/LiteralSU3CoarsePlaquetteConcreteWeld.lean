@@ -794,6 +794,523 @@ def literalSU3CoarsePlaquetteCollarExtractionRefSource.of_comparison
     extraction := LinearMap.mulLeft ℝ c_ext
     extraction_bound := by intro x; simp [abs_mul] }
 
+/-! ## Concrete chart witnesses and the existing RG-step consumer
+
+The generic estimate above is deliberately parameterised by literal branch
+integrals.  The following lemmas supply the two routine witnesses that are
+often lost when the reference is changed to the chart-truncated Gaussian:
+the bounded observable numerator on either branch, and the good-branch ratio
+after rewriting the truncated reference back to the full Gaussian on `G`.
+No global logarithm or unqualified exterior fibre is introduced here.
+-/
+
+theorem literalSU3_indicator_numerator_abs_le
+    {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    {F w : X → ℝ} {s : Set X} {M : ℝ}
+    (hM : 0 ≤ M) (hF : ∀ x, |F x| ≤ M)
+    (hw : Integrable w μ)
+    (hFw : Integrable (fun x => s.indicator (fun y => F y * w y) x) μ)
+    (hs : MeasurableSet s) (hw_nonneg : ∀ x, 0 ≤ w x) :
+    |∫ x, s.indicator (fun y => F y * w y) x ∂μ| ≤
+      M * ∫ x, s.indicator w x ∂μ := by
+  have hsw : Integrable (s.indicator w) μ := hw.indicator hs
+  have hpoint : ∀ x, |s.indicator (fun y => F y * w y) x| ≤
+      M * s.indicator w x := by
+    intro x
+    by_cases hx : x ∈ s
+    · simp only [Set.indicator_of_mem hx, abs_mul]
+      exact mul_le_mul (hF x) (abs_of_nonneg (hw_nonneg x))
+        (abs_nonneg _) hM
+    · simp [Set.indicator_of_notMem hx]
+  calc
+    |∫ x, s.indicator (fun y => F y * w y) x ∂μ| ≤
+        ∫ x, |s.indicator (fun y => F y * w y) x| ∂μ :=
+      abs_integral_le_integral_abs _
+    _ ≤ ∫ x, M * s.indicator w x ∂μ :=
+      integral_mono hFw.norm (hsw.const_mul M)
+        (Filter.Eventually.of_forall hpoint)
+    _ = M * ∫ x, s.indicator w x ∂μ := by
+      rw [integral_const_mul]
+
+theorem literalSU3ChartTruncatedGaussian_good_branch_ratio_of_fixed_fibre
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    {β r M zW zG err : ℝ} (hβ : 0 ≤ β) (hr : 0 ≤ r)
+    (hM : 0 ≤ M) (hzW : 0 < zW) (hzG : 0 < zG) (herr : 0 ≤ err)
+    (F : (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) → ℝ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hF : ∀ u_in, |F u_in| ≤ M)
+    (hpoint : ∀ u_in,
+      |(literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+          (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u_in -
+       (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+          (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u_in| ≤ err)
+    (hFw : Integrable
+      ((literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (fun u_in => F u_in *
+          literalSU3CollarWilsonWeight x₀ R β u_col u_ext u_in))
+      (su3CollarInternalHaar L x₀ R))
+    (hFq : Integrable
+      ((literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (fun u_in => F u_in *
+          literalSU3CollarGaussianWeight x₀ R β u_col u_ext u_in))
+      (su3CollarInternalHaar L x₀ R))
+    (hw : Integrable
+      ((literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarWilsonWeight x₀ R β u_col u_ext))
+      (su3CollarInternalHaar L x₀ R))
+    (hq : Integrable
+      ((literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext))
+      (su3CollarInternalHaar L x₀ R))
+    (hfloorW : zW ≤ ∫ u_in,
+      (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u_in ∂
+        (su3CollarInternalHaar L x₀ R))
+    (hfloorG : zG ≤ ∫ u_in,
+      (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u_in ∂
+        (su3CollarInternalHaar L x₀ R))
+    (hNq : |(∫ u_in, F u_in *
+      (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u_in ∂
+        (su3CollarInternalHaar L x₀ R)) /
+      (∫ u_in, (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u_in ∂
+        (su3CollarInternalHaar L x₀ R))| ≤ M) :
+    |(∫ u_in, F u_in *
+      (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u_in ∂
+        (su3CollarInternalHaar L x₀ R)) /
+      (∫ u_in, (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u_in ∂
+        (su3CollarInternalHaar L x₀ R)) -
+     (∫ u_in, F u_in *
+      (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarChartTruncatedGaussianWeight
+          x₀ R β u_col u_ext r) u_in ∂
+        (su3CollarInternalHaar L x₀ R)) /
+      (∫ u_in, (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarChartTruncatedGaussianWeight
+          x₀ R β u_col u_ext r) u_in ∂
+        (su3CollarInternalHaar L x₀ R))| ≤ 2 * M * (err / zW) := by
+  have h := literalSU3CollarGoodBranchNormalizedErrorBound
+    x₀ R hβ hr hM hzW hzG herr F u_col u_ext hF hpoint
+    hFw hFq hw hq hfloorW hfloorG hNq
+  have hqeq := literalSU3CollarChartTruncatedGaussianWeight_good_indicator_eq
+    x₀ R β r u_col u_ext
+  rw [hqeq, hqeq]
+  exact h
+
+/-! This is the concrete constructor for the chart-truncated reference.  Its
+inputs are the literal full-fibre bad mass and the literal good-fibre ratio;
+the two observable numerator bounds are derived from the bounded coarse
+observable rather than postulated as unrelated scalars. -/
+
+theorem literalSU3NormalizedWilsonFibreEstimate_of_chart_truncated_branch_data
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    {β r M δW ε zW : ℝ}
+    (hβ : 0 ≤ β) (hr : 0 ≤ r) (hM : 0 ≤ M)
+    (hδW : 0 ≤ δW) (hε : 0 ≤ ε) (hzW : 0 < zW)
+    (F : (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) → ℝ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hF : ∀ u_in, |F u_in| ≤ M)
+    (hFw : Integrable (fun u => F u *
+      literalSU3CollarWilsonWeight x₀ R β u_col u_ext u)
+      (su3CollarInternalHaar L x₀ R))
+    (hFq : Integrable (fun u => F u *
+      literalSU3CollarChartTruncatedGaussianWeight x₀ R β u_col u_ext r u)
+      (su3CollarInternalHaar L x₀ R))
+    (hw : Integrable (literalSU3CollarWilsonWeight x₀ R β u_col u_ext)
+      (su3CollarInternalHaar L x₀ R))
+    (hq : Integrable
+      (literalSU3CollarChartTruncatedGaussianWeight x₀ R β u_col u_ext r)
+      (su3CollarInternalHaar L x₀ R))
+    (hFmeas : Measurable F)
+    (hbadMass : ∫ u, (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext)ᶜ.indicator
+      (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u ∂
+      (su3CollarInternalHaar L x₀ R) ≤ δW *
+      ∫ u, literalSU3CollarWilsonWeight x₀ R β u_col u_ext u ∂
+      (su3CollarInternalHaar L x₀ R))
+    (hGoodNumerator : |∫ u, (literalSU3CollarGoodFibre x₀ R r u_col u_ext).indicator
+      (fun y => F y * literalSU3CollarWilsonWeight x₀ R β u_col u_ext y) u ∂
+      (su3CollarInternalHaar L x₀ R)| ≤ M *
+      ∫ u, (literalSU3CollarGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u ∂
+      (su3CollarInternalHaar L x₀ R))
+    (hGoodDenom : 0 < ∫ u, (literalSU3CollarGoodFibre x₀ R r u_col u_ext).indicator
+      (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u ∂
+      (su3CollarInternalHaar L x₀ R))
+    (hGoodRatio : |(∫ u, (literalSU3CollarGoodFibre x₀ R r u_col u_ext).indicator
+      (fun y => F y * literalSU3CollarWilsonWeight x₀ R β u_col u_ext y) u ∂
+      (su3CollarInternalHaar L x₀ R)) /
+      (∫ u, (literalSU3CollarGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u ∂
+        (su3CollarInternalHaar L x₀ R)) -
+      (∫ u, (literalSU3CollarGoodFibre x₀ R r u_col u_ext).indicator
+        (fun y => F y * literalSU3CollarChartTruncatedGaussianWeight
+          x₀ R β u_col u_ext r y) u ∂
+        (su3CollarInternalHaar L x₀ R)) /
+      (∫ u, (literalSU3CollarGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarChartTruncatedGaussianWeight
+          x₀ R β u_col u_ext r) u ∂
+        (su3CollarInternalHaar L x₀ R))| ≤ ε)
+    (hNq : |(∫ u, F u *
+      literalSU3CollarChartTruncatedGaussianWeight
+        x₀ R β u_col u_ext r u ∂(su3CollarInternalHaar L x₀ R)) /
+      (∫ u, literalSU3CollarChartTruncatedGaussianWeight
+        x₀ R β u_col u_ext r u ∂(su3CollarInternalHaar L x₀ R))| ≤ M)
+    (hqpos : 0 < ∫ u,
+      literalSU3CollarChartTruncatedGaussianWeight
+        x₀ R β u_col u_ext r u ∂(su3CollarInternalHaar L x₀ R)) :
+    LiteralSU3NormalizedWilsonFibreEstimate
+      (su3CollarInternalHaar L x₀ R) := by
+  let μ := su3CollarInternalHaar L x₀ R
+  let G := literalSU3CollarChartGoodFibre x₀ R r u_col u_ext
+  let w := literalSU3CollarWilsonWeight x₀ R β u_col u_ext
+  let q := literalSU3CollarChartTruncatedGaussianWeight x₀ R β u_col u_ext r
+  have hG : MeasurableSet G := measurableSet_literalSU3CollarChartGoodFibre
+    x₀ R r u_col u_ext
+  have hWpos : 0 < ∫ u, w u ∂μ := by
+    exact lt_of_lt_of_le (literalSU3CollarDenominatorFloor_pos L β)
+      (literalSU3Collar_local_denominator_floor x₀ R hβ u_col u_ext)
+  have hqbad : ∫ u, Gᶜ.indicator q u ∂μ = 0 := by
+    simpa [μ, G, q] using
+      literalSU3CollarChartTruncatedGaussianWeight_bad_integral_eq_zero
+        x₀ R β r u_col u_ext
+  have hqbadF : ∫ u, Gᶜ.indicator (fun y => F y * q y) u ∂μ = 0 := by
+    have hfun : Gᶜ.indicator (fun y => F y * q y) = 0 := by
+      funext u
+      by_cases hu : u ∈ G
+      · simp [Set.indicator_of_notMem hu]
+      · simp [Set.indicator_of_mem (show u ∈ Gᶜ from hu),
+          literalSU3CollarChartTruncatedGaussianWeight,
+          Set.indicator_of_notMem hu]
+    rw [hfun]
+    simp
+  have hbadNum : |∫ u, Gᶜ.indicator (fun y => F y * w y) u ∂μ| ≤
+      M * ∫ u, Gᶜ.indicator w u ∂μ := by
+    exact literalSU3_indicator_numerator_abs_le μ hM hF hw
+      (hFw.indicator hG.compl) hG.compl
+      (by intro u; dsimp [w]; exact (Real.exp_pos _).le)
+  exact literalSU3NormalizedWilsonFibreEstimate_of_truncated_integral_data
+    μ F w q G hM hδW hε hF hG hFw hFq hw hq hWpos le_rfl rfl hqpos
+    hNq hbadMass hbadNum hGoodNumerator hGoodDenom hGoodRatio hqbad hqbadF
+
+/-! The selected-fibre constructor below supplies the branch witnesses from
+the literal collar theorems.  Its only geometric input is the positive mass
+of the selected chart fibre; the Wilson bad mass, both restricted floors, the
+pointwise chart error, and the bounded branch numerators are all derived on
+the same internal Haar fibre. -/
+
+theorem literalSU3NormalizedWilsonFibreEstimate_of_selected_chart_collar
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (hRL : R + 3 ≤ L) {β r : ℝ} (hβ : 0 ≤ β) (hr : 0 < r)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hmass : 0 <
+      ((su3CollarInternalHaar L x₀ R)
+        (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext)).toReal)
+    (gaussianMeasurability :
+      LiteralSU3GaussianWeightMeasurabilitySource x₀ R β u_col u_ext) :
+    LiteralSU3NormalizedWilsonFibreEstimate
+      (su3CollarInternalHaar L x₀ R) := by
+  let μ := su3CollarInternalHaar L x₀ R
+  let G := literalSU3CollarChartGoodFibre x₀ R r u_col u_ext
+  let F : (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) → ℝ :=
+    fun u_in => literalSU3CoarsePlaquetteObservable
+      (literalSU3CollarCoarsePlaquetteHolonomy x₀ R u_col u_ext u_in)
+  let w := literalSU3CollarWilsonWeight x₀ R β u_col u_ext
+  let q := literalSU3CollarChartTruncatedGaussianWeight
+    x₀ R β u_col u_ext r
+  have hG : MeasurableSet G := by
+    exact measurableSet_literalSU3CollarChartGoodFibre x₀ R r u_col u_ext
+  have hFmeas : Measurable F := by
+    simpa [F, literalSU3CoarsePlaquetteObservable] using
+      (su3_class_cost_continuous.measurable.comp
+        (measurable_literalSU3CollarCoarsePlaquetteHolonomy
+          x₀ R u_col u_ext))
+  have hF : ∀ u_in, |F u_in| ≤ (2 : ℝ) := by
+    intro u_in
+    exact literalSU3CollarCoarsePlaquetteHolonomy_observable_abs_le
+      x₀ R u_col u_ext u_in
+  have hM : (0 : ℝ) ≤ 2 := by norm_num
+  have hw : Integrable w μ := by
+    simpa [w, μ] using
+      literalSU3CollarWilsonWeight_integrable x₀ R hβ u_col u_ext
+  have hFw : Integrable (fun u => F u * w u) μ := by
+    refine Integrable.of_bound
+      ((hFmeas.mul (measurable_literalSU3CollarWilsonWeight
+        x₀ R β u_col u_ext)).aestronglyMeasurable) 2 ?_
+    filter_upwards [] with u
+    rw [Real.norm_eq_abs, abs_mul, abs_of_pos
+      (su3_wilson_weight_bounded L β hβ
+        (su3CollarInsertOnes x₀ R u u_col u_ext)).1]
+    exact mul_le_mul (hF u)
+      (su3_wilson_weight_bounded L β hβ
+        (su3CollarInsertOnes x₀ R u u_col u_ext)).2
+      (by positivity) hM
+  have hqFull : Integrable
+      (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) μ := by
+    exact literalSU3CollarGaussianWeight_integrable x₀ R hβ u_col u_ext
+      gaussianMeasurability
+  have hFqFull : Integrable
+      (fun u => F u * literalSU3CollarGaussianWeight
+        x₀ R β u_col u_ext u) μ := by
+    refine Integrable.of_bound
+      ((hFmeas.mul gaussianMeasurability.measurable).aestronglyMeasurable) 2 ?_
+    filter_upwards [] with u
+    rw [Real.norm_eq_abs, abs_mul, abs_of_nonneg
+      (literalSU3CollarGaussianWeight_nonneg x₀ R hβ u_col u_ext u)]
+    exact mul_le_mul (hF u)
+      (literalSU3CollarGaussianWeight_le_one x₀ R hβ u_col u_ext u)
+      (by positivity) hM
+  have hq : Integrable q μ := by
+    have h := hqFull.indicator hG
+    convert h using 1
+    funext u
+    by_cases hu : u ∈ G
+    · simp [q, Set.indicator_of_mem hu]
+    · simp [q, Set.indicator_of_notMem hu]
+  have hFq : Integrable (fun u => F u * q u) μ := by
+    have h := hFqFull.indicator hG
+    convert h using 1
+    funext u
+    by_cases hu : u ∈ G
+    · simp [q, Set.indicator_of_mem hu]
+    · simp [q, Set.indicator_of_notMem hu]
+  let floorW := literalSU3CollarWilsonGoodFibreDenominatorFloor
+    x₀ R hβ u_col u_ext hmass
+  have hfloorWint :
+      Real.exp (-(2 * β * ((su3CubePlaquetteSet L x₀ (R + 2)).card : ℝ))) *
+        (μ G).toReal ≤ ∫ u, Real.exp (-(su3CollarInAction L x₀ R
+          (su3CollarInsertOnes x₀ R u u_col u_ext) β)) ∂μ := by
+    simpa [floorW, μ, G] using floorW.2.2
+  have hzWint : 0 < Real.exp (-(2 * β *
+      ((su3CubePlaquetteSet L x₀ (R + 2)).card : ℝ))) * (μ G).toReal := by
+    have hμ : 0 < (μ G).toReal := by simpa [μ, G] using hmass
+    exact mul_pos (Real.exp_pos _) hμ
+  let zWint := Real.exp (-(2 * β *
+      ((su3CubePlaquetteSet L x₀ (R + 2)).card : ℝ))) * (μ G).toReal
+  let floorG := literalSU3RestrictedGaussianFloorData.of_good_fibre
+    x₀ R hβ hr u_col u_ext hmass
+  have hGfloor := literalSU3CollarFullGaussianGoodFibreFloor_of_restricted_floor
+    floorG
+  have hzG : 0 < Real.exp (-floorG.action_upper_constant) * (μ G).toReal := by
+    simpa [μ, G] using hGfloor.1
+  have hfloorG : Real.exp (-floorG.action_upper_constant) * (μ G).toReal ≤
+      ∫ u, G.indicator (literalSU3CollarGaussianWeight
+        x₀ R β u_col u_ext) u ∂μ := by
+    simpa [μ, G] using hGfloor.2
+  have hgap : ∀ u,
+      u ∉ G → β * su3CollarCubeEpsilon R r ≤
+        su3CollarInAction L x₀ R
+          (su3CollarInsertOnes x₀ R u u_col u_ext) β := by
+    intro u hu
+    exact su3CollarInAction_ge_of_not_mem_chartGoodFibre
+      x₀ R hRL hβ hr u u_col u_ext hu
+  let δW := Real.exp (- (β * su3CollarCubeEpsilon R r)) / zWint
+  have hδW : 0 ≤ δW := by
+    dsimp [δW]
+    positivity
+  have hbadMass : ∫ u, Gᶜ.indicator w u ∂μ ≤
+      δW * ∫ u, w u ∂μ := by
+    simpa [δW, w, μ, G, zWint] using
+      (literalSU3CollarFullWeightFixedFibreBadBound
+        x₀ R hβ (by positivity) hzWint u_col u_ext hgap hfloorWint)
+  have hGoodDenom : 0 < ∫ u, G.indicator w u ∂μ := by
+    have h := literalSU3CollarFullWilsonGoodFibreFloor_of_internal_floor
+      x₀ R hβ hzWint u_col u_ext hfloorWint
+    exact lt_of_lt_of_le h.1 (by simpa [w, μ, G] using h.2)
+  let zWgood := Real.exp (-(su3CollarRestAction L x₀ R
+      (su3CollarInsertOnes x₀ R (fun _ => 1) u_col u_ext) β)) * zWint
+  have hzWgood : 0 < zWgood := by
+    dsimp [zWgood]
+    exact mul_pos (Real.exp_pos _) hzWint
+  have hGoodWFloor : zWgood ≤ ∫ u, G.indicator w u ∂μ := by
+    have h := literalSU3CollarFullWilsonGoodFibreFloor_of_internal_floor
+      x₀ R hβ hzWint u_col u_ext hfloorWint
+    simpa [zWgood, w, μ, G] using h.2
+  have hpoint : ∀ u,
+      |G.indicator w u - G.indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u| ≤
+        literalSU3CollarWeightErrorConstant R β r := by
+    intro u
+    simpa [w, μ, G] using
+      literalSU3CollarChartGoodFibre_indicator_weight_error
+        x₀ R hRL hβ hr u_col u_ext u
+  have hFwG : Integrable (G.indicator (fun u => F u * w u)) μ :=
+    hFw.indicator hG
+  have hFqG : Integrable (G.indicator
+      (fun u => F u * literalSU3CollarGaussianWeight
+        x₀ R β u_col u_ext u)) μ := hFqFull.indicator hG
+  have hwG : Integrable (G.indicator w) μ := hw.indicator hG
+  have hqG : Integrable (G.indicator
+      (literalSU3CollarGaussianWeight x₀ R β u_col u_ext)) μ :=
+    hqFull.indicator hG
+  have hNqG : |(∫ u, F u * G.indicator
+      (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u ∂μ) /
+      (∫ u, G.indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u ∂μ)| ≤ 2 := by
+    have hn := literalSU3_indicator_numerator_abs_le μ hM hF hqFull hFqG hG
+      (by intro u; exact literalSU3CollarGaussianWeight_nonneg
+        x₀ R hβ u_col u_ext u)
+    have hz : 0 < ∫ u, G.indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u ∂μ :=
+      lt_of_lt_of_le hzG hfloorG
+    have hn' : |∫ u, F u * G.indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u ∂μ| ≤
+        2 * ∫ u, G.indicator
+          (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u ∂μ := by
+      convert hn using 1
+      apply integral_congr_ae
+      filter_upwards [] with u
+      by_cases hu : u ∈ G
+      · simp [Set.indicator_of_mem hu]
+      · simp [Set.indicator_of_notMem hu]
+    rw [abs_div, abs_of_pos hz]
+    exact (div_le_iff₀ hz).2 (by simpa [mul_comm] using hn')
+  let ε : ℝ := 2 * 2 *
+    (literalSU3CollarWeightErrorConstant R β r / zWgood)
+  have hε : 0 ≤ ε := by
+    dsimp [ε]
+    positivity
+  have hGoodRatio : |(∫ u, G.indicator (fun y => F y * w y) u ∂μ) /
+      (∫ u, G.indicator w u ∂μ) -
+      (∫ u, G.indicator (fun y => F y * q y) u ∂μ) /
+      (∫ u, G.indicator q u ∂μ)| ≤
+      ε := by
+    have h := literalSU3ChartTruncatedGaussian_good_branch_ratio_of_fixed_fibre
+      x₀ R hβ hr hM hzWgood hzG
+      (by positivity) F u_col u_ext hF hpoint hFwG hFqG hwG hqG
+      hGoodWFloor hfloorG hNqG
+    simpa [ε, w, q, μ, G,
+      literalSU3CollarChartTruncatedGaussianWeight] using h
+  have hqpos : 0 < ∫ u, q u ∂μ := by
+    change 0 < ∫ u, G.indicator
+      (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u ∂μ
+    exact lt_of_lt_of_le hzG hfloorG
+  have hNq : |(∫ u, F u * q u ∂μ) /
+      (∫ u, q u ∂μ)| ≤ 2 := by
+    change |(∫ u, F u * G.indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u ∂μ) /
+      (∫ u, G.indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u ∂μ)| ≤ 2
+    exact hNqG
+  exact literalSU3NormalizedWilsonFibreEstimate_of_chart_truncated_branch_data
+    (ε := ε) x₀ R hβ hr hM hδW hε
+    (literalSU3CollarDenominatorFloor_pos L β)
+    F u_col u_ext hF hFw hFq hw hq hFmeas hbadMass
+    (by exact literalSU3_indicator_numerator_abs_le μ hM hF hw
+      (hFw.indicator hG.compl) hG.compl
+      (by intro u; exact (Real.exp_pos _).le))
+    hGoodDenom hGoodRatio hNq hqpos
+
+theorem literalSU3CoarsePlaquetteCollarExtractionRefSource_of_selected_chart_collar
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    (hRL : R + 3 ≤ L) {β r : ℝ} (hβ : 0 ≤ β) (hr : 0 < r)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hmass : 0 <
+      ((su3CollarInternalHaar L x₀ R)
+        (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext)).toReal)
+    (gaussianMeasurability :
+      LiteralSU3GaussianWeightMeasurabilitySource x₀ R β u_col u_ext)
+    (c_ext : ℝ) :
+    LiteralSU3CoarsePlaquetteCollarExtractionRefSource x₀ R β u_col u_ext
+      (fun u_in => literalSU3CollarChartTruncatedGaussianWeight
+        x₀ R β u_col u_ext r u_in) := by
+  let normalized :=
+    literalSU3NormalizedWilsonFibreEstimate_of_selected_chart_collar
+      x₀ R hRL hβ hr u_col u_ext hmass gaussianMeasurability
+  exact literalSU3CoarsePlaquetteCollarExtractionRefSource_of_estimate
+    normalized (literalSU3CollarCoarsePlaquetteHolonomy x₀ R u_col u_ext)
+    (by intro u_in; rfl) (by intro u_in; rfl) c_ext
+
+/-! A constructor that makes the chart-specific carrier explicit.  The
+normalised estimate is the only place where the branch integrals live; the
+coarse holonomy and the reference-weight equality are then recorded in the
+typed extraction carrier rather than copied into unrelated scalar fields. -/
+
+def literalSU3CoarsePlaquetteCollarIntegralRefData_of_estimate
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {β : ℝ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    {q : LiteralSU3CollarFibre x₀ R → ℝ}
+    (normalized : LiteralSU3NormalizedWilsonFibreEstimate
+      (su3CollarInternalHaar L x₀ R))
+    (W_coarse : LiteralSU3CollarFibre x₀ R → SU3Matrix)
+    (hq : ∀ u_in, normalized.q u_in = q u_in)
+    (hF : ∀ u_in, normalized.F u_in =
+      literalSU3CoarsePlaquetteObservable (W_coarse u_in)) :
+    LiteralSU3CoarsePlaquetteCollarIntegralRefData
+      x₀ R β u_col u_ext q :=
+  { W_coarse := W_coarse
+    normalized := normalized
+    q_eq := hq
+    observable_eq := hF }
+
+def literalSU3CoarsePlaquetteCollarExtractionRefSource_of_estimate
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {β : ℝ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    {q : LiteralSU3CollarFibre x₀ R → ℝ}
+    (normalized : LiteralSU3NormalizedWilsonFibreEstimate
+      (su3CollarInternalHaar L x₀ R))
+    (W_coarse : LiteralSU3CollarFibre x₀ R → SU3Matrix)
+    (hq : ∀ u_in, normalized.q u_in = q u_in)
+    (hF : ∀ u_in, normalized.F u_in =
+      literalSU3CoarsePlaquetteObservable (W_coarse u_in))
+    (c_ext : ℝ) :
+    LiteralSU3CoarsePlaquetteCollarExtractionRefSource
+      x₀ R β u_col u_ext q :=
+  LiteralSU3CoarsePlaquetteCollarExtractionRefSource.of_comparison
+    (literalSU3CoarsePlaquetteCollarIntegralRefData_of_estimate
+      normalized W_coarse hq hF) c_ext
+
+/-! This is the actual existing RG-step carrier.  It consumes the same branch
+values as the reference extraction and therefore provides the honest bridge to
+`LiteralSU3SameTrajectoryRGIncrement`; no absent `oneStepRGNormEstimate` name
+is invented here. -/
+
+def LiteralSU3CoarsePlaquetteCollarExtractionRefSource.toStepDatum
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {β : ℝ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    {q : LiteralSU3CollarFibre x₀ R → ℝ}
+    (source : LiteralSU3CoarsePlaquetteCollarExtractionRefSource
+      x₀ R β u_col u_ext q) : LiteralSU3CollarStepDatum :=
+  let n := source.comparison.normalized
+  { M := n.M
+    δ := n.δ
+    ε := n.ε
+    hM := n.hM
+    hδ := n.hδ
+    hε := n.hε
+    Wbad := n.Wbad
+    Qbad := n.Qbad
+    Wgood := n.Wgood
+    Qgood := n.Qgood
+    hWbad := n.hWbad
+    hQbad := n.hQbad
+    hGood := n.hGood }
+
+theorem LiteralSU3CoarsePlaquetteCollarExtractionRefSource.toStepDatum_increment_bound
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {β : ℝ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    {q : LiteralSU3CollarFibre x₀ R → ℝ}
+    (source : LiteralSU3CoarsePlaquetteCollarExtractionRefSource
+      x₀ R β u_col u_ext q) :
+    |source.toStepDatum.increment| ≤ source.toStepDatum.bound := by
+  exact literalSU3CollarStepDatum_increment_bound source.toStepDatum
+
+
 /-! ## The finite tree-gauge coercivity seam
 
 The collar carrier has a concrete finite index type for internal non-tree

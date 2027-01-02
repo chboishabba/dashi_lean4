@@ -390,4 +390,165 @@ theorem literalSU3CollarFixedFibreBadPartitionBound
     ∫ u_in, Gᶜ.indicator w u_in ∂μ ≤ Real.exp (-ε) := hbad
     _ ≤ Real.exp (-ε) / z * ∫ u, w u ∂μ := hratio
 
+/-! The preceding estimate is an internal-fibre statement.  This theorem
+records the exact same estimate for the full Wilson density: the rest action
+is a positive scalar on the fixed `(u_col,u_ext)` fibre and therefore cancels
+from the ratio. -/
+theorem literalSU3CollarFullWeightFixedFibreBadBound
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    {β r ε z : ℝ} (hβ : 0 ≤ β) (hε : 0 ≤ ε) (hz : 0 < z)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hgap : ∀ u_in,
+      u_in ∉ literalSU3CollarChartGoodFibre x₀ R r u_col u_ext →
+      ε ≤ su3CollarInAction L x₀ R
+        (su3CollarInsertOnes x₀ R u_in u_col u_ext) β)
+    (hfloor : z ≤ ∫ u_in, Real.exp (-(su3CollarInAction L x₀ R
+      (su3CollarInsertOnes x₀ R u_in u_col u_ext) β)) ∂
+      (su3CollarInternalHaar L x₀ R)) :
+    ∫ u_in, (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext)ᶜ.indicator
+      (fun u => literalSU3CollarWilsonWeight x₀ R β u_col u_ext u) u_in ∂
+      (su3CollarInternalHaar L x₀ R) ≤
+      Real.exp (-ε) / z * ∫ u_in,
+        literalSU3CollarWilsonWeight x₀ R β u_col u_ext u_in ∂
+          (su3CollarInternalHaar L x₀ R) := by
+  let μ := su3CollarInternalHaar L x₀ R
+  let G := literalSU3CollarChartGoodFibre x₀ R r u_col u_ext
+  let w : (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) → ℝ :=
+    fun u => Real.exp (-(su3CollarInAction L x₀ R
+      (su3CollarInsertOnes x₀ R u u_col u_ext) β))
+  let c : ℝ := Real.exp (-(su3CollarRestAction L x₀ R
+      (su3CollarInsertOnes x₀ R (fun _ => 1) u_col u_ext) β))
+  have hc : 0 ≤ c := (Real.exp_pos _).le
+  have hfac : ∀ u,
+      literalSU3CollarWilsonWeight x₀ R β u_col u_ext u = c * w u := by
+    intro u
+    unfold literalSU3CollarWilsonWeight
+    rw [su3_collar_action_split L x₀ R]
+    rw [su3_collar_inAction_indep_ext L x₀ R u u_col u_ext (fun _ => 1) β]
+    rw [su3_collar_restAction_indep_in L x₀ R u (fun _ => 1) u_col u_ext β]
+    dsimp [c, w]
+    rw [neg_add, Real.exp_add]
+    ring
+  have hinternal := literalSU3CollarFixedFibreBadPartitionBound
+    x₀ R hβ hε hz u_col u_ext hgap hfloor
+  have hbadfac :
+      (∫ u, Gᶜ.indicator
+        (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u ∂μ) =
+        c * (∫ u, Gᶜ.indicator w u ∂μ) := by
+    calc
+      (∫ u, Gᶜ.indicator
+        (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u ∂μ) =
+          ∫ u, c * (Gᶜ.indicator w u) ∂μ := by
+            apply integral_congr_ae
+            filter_upwards [] with u
+            by_cases hu : u ∈ G
+            · simp [Set.indicator_of_notMem hu]
+            · simp [Set.indicator_of_mem hu, hfac u]
+      _ = c * (∫ u, Gᶜ.indicator w u ∂μ) := by
+        rw [MeasureTheory.integral_const_mul]
+  have hfullfac :
+      (∫ u, literalSU3CollarWilsonWeight x₀ R β u_col u_ext u ∂μ) =
+        c * (∫ u, w u ∂μ) := by
+    calc
+      (∫ u, literalSU3CollarWilsonWeight x₀ R β u_col u_ext u ∂μ) =
+          ∫ u, c * w u ∂μ := by
+            apply integral_congr_ae
+            filter_upwards [] with u
+            exact hfac u
+      _ = c * (∫ u, w u ∂μ) := by
+        rw [MeasureTheory.integral_const_mul]
+  calc
+    (∫ u, Gᶜ.indicator
+      (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u ∂μ) =
+        c * (∫ u, Gᶜ.indicator w u ∂μ) := hbadfac
+    _ ≤ c * (Real.exp (-ε) / z * (∫ u, w u ∂μ)) := by
+      exact mul_le_mul_of_nonneg_left hinternal hc
+    _ = Real.exp (-ε) / z * (c * (∫ u, w u ∂μ)) := by ring
+    _ = Real.exp (-ε) / z *
+        (∫ u, literalSU3CollarWilsonWeight x₀ R β u_col u_ext u ∂μ) := by
+      rw [hfullfac]
+
+/-! Ratio comparison on an arbitrary measurable good fibre.  The concrete
+chart fibre can be used here without silently identifying it with the neutral
+exterior fibre used by the older `literalSU3CollarGoodBranch_ratio_bound`.
+The pointwise estimate is an explicit source argument, so the theorem is
+usable once the selected-fibre Wilson/Gaussian error has been supplied. -/
+theorem literalSU3CollarGoodBranchNormalizedErrorBound
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    {β r M zW zG err : ℝ} (hβ : 0 ≤ β) (hr : 0 ≤ r)
+    (hM : 0 ≤ M) (hzW : 0 < zW) (hzG : 0 < zG) (herr : 0 ≤ err)
+    (F : (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) → ℝ)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hF : ∀ u_in, |F u_in| ≤ M)
+    (hpoint : ∀ u_in,
+      |(literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+          (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u_in -
+       (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+          (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u_in| ≤ err)
+    (hFw : Integrable (fun u_in => F u_in *
+      (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u_in)
+      (su3CollarInternalHaar L x₀ R))
+    (hFq : Integrable (fun u_in => F u_in *
+      (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u_in)
+      (su3CollarInternalHaar L x₀ R))
+    (hw : Integrable ((literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+      (literalSU3CollarWilsonWeight x₀ R β u_col u_ext))
+      (su3CollarInternalHaar L x₀ R))
+    (hq : Integrable ((literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+      (literalSU3CollarGaussianWeight x₀ R β u_col u_ext))
+      (su3CollarInternalHaar L x₀ R))
+    (hfloorW : zW ≤ ∫ u_in,
+      (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u_in ∂
+        (su3CollarInternalHaar L x₀ R))
+    (hfloorG : zG ≤ ∫ u_in,
+      (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u_in ∂
+        (su3CollarInternalHaar L x₀ R))
+    (hNq : |(∫ u_in, F u_in *
+      (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u_in ∂
+        (su3CollarInternalHaar L x₀ R)) /
+      (∫ u_in, (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u_in ∂
+        (su3CollarInternalHaar L x₀ R))| ≤ M) :
+    |(∫ u_in, F u_in *
+      (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u_in ∂
+        (su3CollarInternalHaar L x₀ R)) /
+      (∫ u_in, (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u_in ∂
+        (su3CollarInternalHaar L x₀ R)) -
+     (∫ u_in, F u_in *
+      (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u_in ∂
+        (su3CollarInternalHaar L x₀ R)) /
+      (∫ u_in, (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u_in ∂
+        (su3CollarInternalHaar L x₀ R))| ≤ 2 * M * (err / zW) := by
+  let μ := su3CollarInternalHaar L x₀ R
+  let G := literalSU3CollarChartGoodFibre x₀ R r u_col u_ext
+  let w := G.indicator (literalSU3CollarWilsonWeight x₀ R β u_col u_ext)
+  let q := G.indicator (literalSU3CollarGaussianWeight x₀ R β u_col u_ext)
+  have hZw : 0 < ∫ u, w u ∂μ := lt_of_lt_of_le hzW hfloorW
+  have hZq : 0 < ∫ u, q u ∂μ := lt_of_lt_of_le hzG hfloorG
+  have hratio := normalized_integral_ratio_of_pointwise_error_source
+    μ F w q hM hF hpoint hFw hFq hw hq hZw hZq hNq
+  have hden : err / (∫ u, w u ∂μ) ≤ err / zW := by
+    apply (div_le_div_iff₀ hZw hzW).2
+    exact mul_le_mul_of_nonneg_left hfloorW herr
+  calc
+    |(∫ u_in, F u_in * w u_in ∂μ) / (∫ u, w u ∂μ) -
+        (∫ u_in, F u_in * q u_in ∂μ) / (∫ u, q u ∂μ)| ≤
+        (M * err) / (∫ u, w u ∂μ) +
+          M * (err / (∫ u, w u ∂μ)) := hratio
+    _ = 2 * M * (err / (∫ u, w u ∂μ)) := by ring
+    _ ≤ 2 * M * (err / zW) :=
+      mul_le_mul_of_nonneg_left hden (by positivity)
+    _ = 2 * M * (err / zW) := rfl
+
 end RequestProject.YangMills

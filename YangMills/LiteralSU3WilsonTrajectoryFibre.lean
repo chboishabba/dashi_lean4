@@ -311,4 +311,37 @@ theorem LiteralSU3IndexedWilsonTrajectoryWeld.partialResidual_eq_rg
       source.fibre.residual 0 + ∑ m in Finset.range n, source.rg.increment m := by
   simp [LiteralSU3IndexedWilsonFibre.partialResidual, source.increment_same]
 
+/-! The concrete normalized source exposes the exact bound consumed by the
+geometric majorant and the resulting same-trajectory convergence. -/
+
+theorem LiteralSU3NormalizedCollarTrajectoryInput.increment_bound
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    (source : LiteralSU3NormalizedCollarTrajectoryInput x₀ R u_col u_ext)
+    (m : ℕ) :
+    |(source.normalized m).toStepDatum.increment| ≤
+      2 * (source.normalized m).M * (source.normalized m).δ +
+        (source.normalized m).ε :=
+  (source.normalized m).toStepDatum_increment_bound
+
+theorem LiteralSU3NormalizedCollarTrajectoryInput.tsum_bound
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    (source : LiteralSU3NormalizedCollarTrajectoryInput x₀ R u_col u_ext) :
+    (∑' m, |(source.normalized m).toStepDatum.increment|) ≤
+      source.C / (1 - source.q) :=
+  source.toUniformMajorant.tsum_bound
+
+theorem LiteralSU3NormalizedCollarTrajectoryInput.partialValue_tendsto
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    (source : LiteralSU3NormalizedCollarTrajectoryInput x₀ R u_col u_ext) :
+    Tendsto
+      (sameTrajectoryPartialValue source.toRG)
+      atTop (𝓝 (sameTrajectoryContinuumValue source.toRG)) :=
+  sameTrajectory_partialValue_tendsto source.toRG
+
 end RequestProject.YangMills

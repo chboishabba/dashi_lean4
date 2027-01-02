@@ -17,4 +17,8 @@ namespace RequestProject.YangMills
 #print axioms LiteralSU3IndexedWilsonTrajectoryWeld.fibre_increment_bound
 #print axioms literalSU3IndexedWilsonFibre_of_literalCollar_denominator_floor
 
+#check LiteralSU3NormalizedCollarTrajectoryInput.increment_bound
+#check LiteralSU3NormalizedCollarTrajectoryInput.tsum_bound
+#check LiteralSU3NormalizedCollarTrajectoryInput.partialValue_tendsto
+
 end RequestProject.YangMills

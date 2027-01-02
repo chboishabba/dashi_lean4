@@ -215,3 +215,10 @@ source-native proof of that geometric majorant, not a carrier-conversion gap.
 The divergent chart branch and PR #133 remain unmerged. The collar branch contains no terminal Clay axiom-wrapper files from that PR.
 
 `clayYangMillsPromoted` remains `false`.
+
+
+The trajectory source now exposes its concrete normalized increment bound,
+absolute-sum bound, and finite-prefix convergence directly.  Thus the
+remaining all-scale input is exactly the numerical source bound supplying
+`C`, `q`, and the beta/IR estimates; summability and scalar trajectory
+convergence are no longer separate weld obligations.

@@ -298,7 +298,7 @@ theorem LiteralSU3RestrictedGaussianFloorData.denominator_floor
             (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext)).toReal ≤
         ∫ u_in, literalSU3CollarGaussianWeight x₀ R β u_col u_ext u_in ∂
           ((su3CollarInternalHaar L x₀ R).restrict
-            (literalSU3CollarGoodFibre x₀ R r u_col u_ext)) := by
+            (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext)) := by
   let μ := (su3CollarInternalHaar L x₀ R).restrict
     (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext)
   have hconst : Integrable

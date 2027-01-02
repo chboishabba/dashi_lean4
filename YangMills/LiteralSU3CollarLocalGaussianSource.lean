@@ -496,10 +496,9 @@ theorem literalSU3CollarNormalizedErrorConstant_uniform_lt_one
     nlinarith
   have hquot : ε / z ≤ (1 : ℝ) / (8 * max M 1) := by
     apply (div_le_iff₀ hz).2
-    have h1 : ε ≤ z / (8 * max M 1) := hεsmall
-    have h2 : z * ((1 : ℝ) / (8 * max M 1)) = z / (8 * max M 1) := by ring
-    rw [← h2]
-    exact h1
+    calc
+      ε ≤ z / (8 * max M 1) := hεsmall
+      _ = ((1 : ℝ) / (8 * max M 1)) * z := by ring
   have hεterm : 2 * M * ε / z ≤ (1 : ℝ) / 4 := by
     have h1 : M * (ε / z) ≤ max M 1 * (ε / z) :=
       mul_le_mul_of_nonneg_right hMle (div_nonneg hε hz.le)

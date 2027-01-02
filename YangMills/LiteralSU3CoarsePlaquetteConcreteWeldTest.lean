@@ -16,6 +16,7 @@ namespace RequestProject.YangMills
 #check literalSU3_integral_add_compl_indicator
 #check literalSU3CollarFullGaussianFixedFibreBadBound_of_gap
 #check literalSU3CollarNormalizedSource_of_trivial_branch_data
+#check literalSU3CollarNormalizedSource_sharp_of_branch_data
 #check literalSU3CoarsePlaquetteCollarIntegralData_of_trivial_branch_data
 
 #print axioms measurable_literalSU3CollarCoarsePlaquetteHolonomy
@@ -24,6 +25,7 @@ namespace RequestProject.YangMills
 #print axioms literalSU3_integral_add_compl_indicator
 #print axioms literalSU3CollarFullGaussianFixedFibreBadBound_of_gap
 #print axioms literalSU3CollarNormalizedSource_of_trivial_branch_data
+#print axioms literalSU3CollarNormalizedSource_sharp_of_branch_data
 #print axioms literalSU3CoarsePlaquetteCollarIntegralData_of_trivial_branch_data
 
 end RequestProject.YangMills

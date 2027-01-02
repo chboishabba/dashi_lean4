@@ -609,6 +609,113 @@ theorem truncated_reference_corrected_good_branch_error_bound
     |wFull - qGood| ≤ M * δ + ε := by
   exact (abs_sub_le _ _).trans (add_le_add hnorm hgood)
 
+/-! Generic assembly of the actual branch integrals.  The hypotheses are
+literal integral equalities and inequalities, so this adapter does not hide a
+normalization or replace a fibre by a different carrier. -/
+
+theorem literalSU3NormalizedWilsonFibreEstimate_of_truncated_integral_data
+    {X : Type*} [MeasurableSpace X] (μ : Measure X)
+    [IsProbabilityMeasure μ]
+    (F w q : X → ℝ) (G : Set X)
+    {M δ ε zFull : ℝ}
+    (hM : 0 ≤ M) (hδ : 0 ≤ δ) (hε : 0 ≤ ε)
+    (hF : ∀ x, |F x| ≤ M)
+    (hG : MeasurableSet G)
+    (hFw : Integrable (fun x => F x * w x) μ)
+    (hFq : Integrable (fun x => F x * q x) μ)
+    (hw : Integrable w μ) (hq : Integrable q μ)
+    (hzFull : 0 < zFull)
+    (hfloor : zFull ≤ ∫ x, w x ∂μ)
+    (hden : zFull = ∫ x, w x ∂μ)
+    (hqpos : 0 < ∫ x, q x ∂μ)
+    (hNq : |(∫ x, F x * q x ∂μ) / (∫ x, q x ∂μ)| ≤ M)
+    (hbadMass :
+      ∫ x, Gᶜ.indicator w x ∂μ ≤
+        δ * ∫ x, w x ∂μ)
+    (hbadNumerator :
+      |∫ x, Gᶜ.indicator (fun y => F y * w y) x ∂μ| ≤
+        M * ∫ x, Gᶜ.indicator w x ∂μ)
+    (hGoodNumerator :
+      |∫ x, G.indicator (fun y => F y * w y) x ∂μ| ≤
+        M * ∫ x, G.indicator w x ∂μ)
+    (hGoodDenom : 0 < ∫ x, G.indicator w x ∂μ)
+    (hGoodRatio :
+      |(∫ x, G.indicator (fun y => F y * w y) x ∂μ) /
+          (∫ x, G.indicator w x ∂μ) -
+        (∫ x, G.indicator (fun y => F y * q y) x ∂μ) /
+          (∫ x, G.indicator q x ∂μ)| ≤ ε)
+    (hQbad :
+      ∫ x, Gᶜ.indicator q x ∂μ = 0)
+    (hQbadF :
+      ∫ x, Gᶜ.indicator (fun y => F y * q y) x ∂μ = 0) :
+    LiteralSU3NormalizedWilsonFibreEstimate μ := by
+  let Wbad : ℝ :=
+    (∫ x, Gᶜ.indicator (fun y => F y * w y) x ∂μ) /
+      (∫ x, w x ∂μ)
+  let Wgood : ℝ :=
+    (∫ x, G.indicator (fun y => F y * w y) x ∂μ) /
+      (∫ x, w x ∂μ)
+  let Qbad : ℝ := 0
+  let Qgood : ℝ :=
+    (∫ x, G.indicator (fun y => F y * q y) x ∂μ) /
+      (∫ x, G.indicator q x ∂μ)
+  have hWsplit := literalSU3_integral_add_compl_indicator μ hG hFw
+  have hWsplitW := literalSU3_integral_add_compl_indicator μ hG hw
+  have hQsplitF := literalSU3_integral_add_compl_indicator μ hG hFq
+  have hQsplit := literalSU3_integral_add_compl_indicator μ hG hq
+  have hWdecomp :
+      (∫ x, F x * w x ∂μ) / (∫ x, w x ∂μ) = Wbad + Wgood := by
+    dsimp [Wbad, Wgood]
+    rw [← hWsplit]
+    ring
+  have hQdecomp :
+      (∫ x, F x * q x ∂μ) / (∫ x, q x ∂μ) = Qbad + Qgood := by
+    dsimp [Qbad, Qgood]
+    rw [← hQsplitF, ← hQsplit]
+    rw [hQbad, hQbadF]
+    ring
+  have hWbad : |Wbad| ≤ M * δ := by
+    dsimp [Wbad]
+    apply truncated_reference_bad_normalized_numerator_bound
+      hM hδ hzFull hbadNumerator
+    calc
+      ∫ x, Gᶜ.indicator w x ∂μ ≤ δ * ∫ x, w x ∂μ := hbadMass
+      _ = δ * zFull := by rw [hden]
+  have hNorm :
+      |(∫ x, G.indicator (fun y => F y * w y) x ∂μ) /
+          (∫ x, w x ∂μ) -
+        (∫ x, G.indicator (fun y => F y * w y) x ∂μ) /
+          (∫ x, G.indicator w x ∂μ)| ≤ M * δ := by
+    have hbadMass' :
+        ∫ x, Gᶜ.indicator w x ∂μ ≤
+          δ * (∫ x, G.indicator w x ∂μ +
+            ∫ x, Gᶜ.indicator w x ∂μ) := by
+      rw [← hWsplitW]
+      exact hbadMass
+    have h0 := abs_good_full_div_sub_good_div_le
+      (a := ∫ x, G.indicator (fun y => F y * w y) x ∂μ)
+      (zGood := ∫ x, G.indicator w x ∂μ)
+      (zBad := ∫ x, Gᶜ.indicator w x ∂μ)
+      hGoodDenom (by positivity) hM hδ hGoodNumerator hbadMass'
+    rw [← hWsplitW] at h0
+    exact h0
+  have hGood :
+      |Wgood - Qgood| ≤ M * δ + ε := by
+    dsimp [Wgood, Qgood]
+    exact truncated_reference_corrected_good_branch_error_bound
+      hM hδ hε hNorm hGoodRatio
+  refine {
+    F := F, w := w, q := q, good := G, M := M, δ := δ,
+    ε := M * δ + ε, hM := hM, hδ := hδ,
+    hε := add_nonneg (mul_nonneg hM hδ) hε,
+    z := zFull, hz := hzFull, hfloor := hfloor,
+    hFw := hFw, hFq := hFq, hw := hw, hq := hq,
+    hZw := by rw [hden]; exact lt_of_lt_of_le hzFull hfloor,
+    hZq := hqpos, hF := hF, hNq := hNq,
+    Wbad := Wbad, Wgood := Wgood, Qbad := Qbad, Qgood := Qgood,
+    hWdecomp := hWdecomp, hQdecomp := hQdecomp,
+    hWbad := hWbad, hQbad := by simp [Qbad], hGood := hGood }
+
 /-! q-parameterized extraction.  This is the same typed linear extraction as
 the full-Gaussian specialization, but its comparison is supplied by the
 reference carrier above. -/

@@ -1,0 +1,23 @@
+import YangMills.LiteralSU3SourceObligationWeld
+
+namespace RequestProject.YangMills
+
+#check LiteralSU3ExactSourceBundle
+#check LiteralSU3ExactSourceBundle.coarseExtraction
+#check LiteralSU3ExactSourceBundle.d1
+#check LiteralSU3ExactSourceBundle.e1Source
+#check LiteralSU3ExactSourceBundle.d2Source
+#check LiteralSU3ExactSourceBundle.n1Source
+#check LiteralSU3ExactSourceBundle.conditionalCertificate
+#check LiteralSU3ExactSourceBundle.infrared_tail_summable
+#check LiteralSU3ExactSourceBundle.e1_os2_and_probability
+#check LiteralSU3ExactSourceBundle.e1_os0_to_os5
+#check LiteralSU3ExactSourceBundle.d2_positive_gap
+#check LiteralSU3ExactSourceBundle.n1_continuum_lower
+
+#print axioms LiteralSU3ExactSourceBundle.conditionalCertificate
+#print axioms LiteralSU3ExactSourceBundle.e1_os2_and_probability
+#print axioms LiteralSU3ExactSourceBundle.d2_positive_gap
+#print axioms LiteralSU3ExactSourceBundle.n1_continuum_lower
+
+end RequestProject.YangMills

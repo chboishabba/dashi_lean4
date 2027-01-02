@@ -137,6 +137,61 @@ theorem literalSU3CollarChartGoodFibre_indicator_weight_error
       literalSU3Collar_good_fiber_pointwise_error x₀ hβ hr u_col u_ext u_in hneutral
   · simp [Set.indicator_of_notMem hu]
 
+theorem literalSU3CollarFullWilsonGoodFibreFloor_of_internal_floor
+    {L : ℕ} [NeZero L] (x₀ : FourDimensionalTorusSite L) (R : ℕ)
+    {β r zW : ℝ} (hβ : 0 ≤ β) (hzW : 0 < zW)
+    (u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix)
+    (u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix)
+    (hfloor : zW ≤ ∫ u_in,
+      (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (fun u => Real.exp (-(su3CollarInAction L x₀ R
+          (su3CollarInsertOnes x₀ R u u_col u_ext) β))) u_in ∂
+        (su3CollarInternalHaar L x₀ R)) :
+    let c := Real.exp (-(su3CollarRestAction L x₀ R
+      (su3CollarInsertOnes x₀ R (fun _ => 1) u_col u_ext) β))
+    0 < c * zW ∧ c * zW ≤ ∫ u_in,
+      (literalSU3CollarChartGoodFibre x₀ R r u_col u_ext).indicator
+        (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u_in ∂
+        (su3CollarInternalHaar L x₀ R) := by
+  let μ := su3CollarInternalHaar L x₀ R
+  let G := literalSU3CollarChartGoodFibre x₀ R r u_col u_ext
+  let c := Real.exp (-(su3CollarRestAction L x₀ R
+    (su3CollarInsertOnes x₀ R (fun _ => 1) u_col u_ext) β))
+  let w : (SU3CollarInternalNonTreeIndex L x₀ R → SU3Matrix) → ℝ :=
+    fun u => Real.exp (-(su3CollarInAction L x₀ R
+      (su3CollarInsertOnes x₀ R u u_col u_ext) β))
+  have hc : 0 < c := by
+    dsimp [c]
+    exact Real.exp_pos _
+  have hfac : ∀ u, literalSU3CollarWilsonWeight x₀ R β u_col u_ext u = c * w u := by
+    intro u
+    unfold literalSU3CollarWilsonWeight
+    rw [su3_collar_action_split L x₀ R]
+    rw [su3_collar_restAction_indep_in L x₀ R u (fun _ => 1) u_col u_ext β]
+    simp only [neg_add, Real.exp_add]
+    rfl
+  have hmul :
+      (∫ u, G.indicator
+        (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u ∂μ) =
+        c * (∫ u, G.indicator w u ∂μ) := by
+    calc
+      (∫ u, G.indicator
+          (literalSU3CollarWilsonWeight x₀ R β u_col u_ext) u ∂μ) =
+          ∫ u, c * (G.indicator w u) ∂μ := by
+            apply integral_congr_ae
+            filter_upwards [] with u
+            by_cases hu : u ∈ G
+            · simp [Set.indicator_of_mem hu, hfac u]
+            · simp [Set.indicator_of_notMem hu]
+      _ = c * (∫ u, G.indicator w u ∂μ) := by
+        rw [MeasureTheory.integral_const_mul]
+  have hfloor' : zW ≤ ∫ u, G.indicator w u ∂μ := by
+    simpa [μ, G, w] using hfloor
+  dsimp [c]
+  refine ⟨hc.mul_pos hzW, ?_⟩
+  rw [hmul]
+  exact mul_le_mul_of_nonneg_left hfloor' hc.le
+
 def literalSU3CoarsePlaquetteCollarIntegralData_of_normalized
     {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
     {β : ℝ}

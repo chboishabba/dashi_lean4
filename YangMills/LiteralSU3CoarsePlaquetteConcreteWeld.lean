@@ -192,6 +192,35 @@ theorem literalSU3CollarFullWilsonGoodFibreFloor_of_internal_floor
   rw [hmul]
   exact mul_le_mul_of_nonneg_left hfloor' hc.le
 
+theorem literalSU3CollarFullGaussianGoodFibreFloor_of_restricted_floor
+    {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
+    {β r : ℝ}
+    {u_col : SU3CollarBoundaryNonTreeIndex L x₀ R → SU3Matrix}
+    {u_ext : SU3CollarExternalNonTreeIndex L x₀ R → SU3Matrix}
+    (source : LiteralSU3RestrictedGaussianFloorData
+      x₀ R β r u_col u_ext) :
+    let μ := su3CollarInternalHaar L x₀ R
+    let G := literalSU3CollarChartGoodFibre x₀ R r u_col u_ext
+    0 < Real.exp (-source.action_upper_constant) * (μ G).toReal ∧
+      Real.exp (-source.action_upper_constant) * (μ G).toReal ≤
+        ∫ u_in, G.indicator
+          (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u_in ∂μ := by
+  let μ := su3CollarInternalHaar L x₀ R
+  let G := literalSU3CollarChartGoodFibre x₀ R r u_col u_ext
+  have hfloor := source.denominator_floor
+  have hG : MeasurableSet G := by
+    exact measurableSet_literalSU3CollarChartGoodFibre x₀ R r u_col u_ext
+  have htrans :
+      (∫ u_in, literalSU3CollarGaussianWeight x₀ R β u_col u_ext u_in ∂
+        (μ.restrict G)) =
+      ∫ u_in, G.indicator
+        (literalSU3CollarGaussianWeight x₀ R β u_col u_ext) u_in ∂μ := by
+    rw [MeasureTheory.integral_indicator hG]
+  refine ⟨?_, ?_⟩
+  · simpa [μ, G] using hfloor.1
+  · rw [← htrans]
+    simpa [μ, G] using hfloor.2
+
 def literalSU3CoarsePlaquetteCollarIntegralData_of_normalized
     {L : ℕ} [NeZero L] {x₀ : FourDimensionalTorusSite L} {R : ℕ}
     {β : ℝ}
